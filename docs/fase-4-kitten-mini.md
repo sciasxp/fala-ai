@@ -44,7 +44,16 @@ Plano para pôr as vozes do Kitten 2 mini no motor neural sem tirar o Kokoro. Es
 4. **Destaque de palavra.** `wordEvents` com as durações do Kitten: confira quantas amostras por quadro saem e o deslocamento inicial, que no Kokoro é `LEAD_FRAMES`.
 5. **Banca curta.** Kitten com o normalizador contra Kitten sem ele, nos mesmos textos. Depois, validação no Zigzag.
 
-## Em aberto
+## Decidido para o passo 3 (2026-11-23)
 
-- Quais vozes do Kitten entram (pt, es, en) e qual vira o padrão em cada idioma.
-- Se o download do Kitten é separado do do Kokoro, ou se um dos dois é baixado sob demanda ao escolher a voz.
+- **Vozes:** as 4 pt-BR do Kitten (Beatriz, Camila, Rafael, Thiago). Só pt: o fonemizador em JS foi validado em pt; es passaria pelo espeak (validação nova) e en usa outro frontend (misaki, léxico, BART), não portado.
+- **Padrão em pt-BR:** Kitten Beatriz. O Kokoro continua escolhível.
+- **Download:** por modelo, sob demanda. Ao ativar a voz neural, baixa só o modelo da voz padrão (Kitten: ONNX de 79 MB, vozes e o pacote de dados do espeak de 900 KB); o outro modelo é baixado quando o usuário escolhe uma voz dele, com o mesmo aviso de progresso.
+
+## Para a sessão do passo 3
+
+- Ler antes: `entrypoints/engine/core.ts` (download, cache `kokoro-v1`, pool de workers, `useEspeak`), `entrypoints/engine/worker.ts`, `lib/neural/assets.ts` (`DOWNLOAD_FILES`, `NEURAL_VOICES`), e quem chama `synth`/`download`.
+- Kitten no motor: `createEspeakTie` com o pacote de dados do Kitten (ver passo 1) → `normalizePtBR` → `phonemize` de `kitten.ts` → `tokens` (já com pad, "…" e pad) → estilo `voice[min(len(tokens) - 1, 509)]` → ORT. Pós-processamento do kittenml (`_chunk`): corta a pausa inicial (menos no 1º trecho) e a final pelas durações, fade de 5 ms, 0,15 s de silêncio entre trechos.
+- O pacote de dados do espeak do Kitten hoje só existe em `bench/models/kitten-mini/espeak/` (gerado por `bench/kitten_g2p_ref.py`): decidir se vai no pacote da extensão (como o `data.data` do Kokoro) ou no download do modelo.
+- As vozes do `.npz` já foram convertidas a `.bin` float32 [510, 256] para Beatriz e Rafael por `bench/kitten_ref.py`; faltam Camila e Thiago.
+- `wordEvents` do Kitten é o passo 4: por enquanto o Kitten pode sair sem destaque de palavra, ou com o mesmo cálculo do Kokoro marcado como provisório.
