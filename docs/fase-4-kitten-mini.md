@@ -19,18 +19,21 @@ Plano para pôr as vozes do Kitten 2 mini no motor neural sem tirar o Kokoro. Es
 
 | | Kokoro | Kitten mini |
 |---|---|---|
-| Tokens | `[0] + ids + [0]` | `[0] + ids + [10] + [0]` (10 = "…"); "(" e ")" viram "," |
+| Tokens | `[0] + ids + [0]` | `[0] + ids + [10] + [0]` (10 = "…"); "(" e ")" são tokens (12 e 13) |
 | Linha de estilo | `voice[n_tokens - 1]`, sem os pads | `pack[min(len(tok) - 1, 509)]`, com pads e token final |
-| Fonemas | espeak `pt-br` sem tie, NFD | espeak `pt-br` com `tie='^'`, `with_stress`, `preserve_punctuation` e o mapa do misaki `EspeakG2P` (versão None): a^ɪ→I, a^ʊ→W, d^z→ʣ, d^ʒ→ʤ, e^ɪ→A, o^ʊ→O, ə^ʊ→Q, s^s→S, t^s→ʦ, t^ʃ→ʧ, ɔ^ɪ→Y; depois tira "^" e "-" e aplica o FOLD do `phonemize_v1`/`v2` |
+| Fonemas | espeak `pt-br` sem tie, NFD, dados do `espeak-phonemizer` | espeak `pt-br` com `tie='^'`, `with_stress`, `preserve_punctuation` e o mapa do misaki `EspeakG2P` (versão None): a^ɪ→I, a^ʊ→W, d^z→ʣ, d^ʒ→ʤ, e^ɪ→A, o^ʊ→O, ə^ʊ→Q, s^s→S, t^s→ʦ, t^ʃ→ʧ, ɔ^ɪ→Y; depois tira "^" e "-" e aplica o FOLD do `phonemize_v1`/`v2`; dados do espeak-ng do `espeakng_loader` 0.2.4 |
 | Trechos | até 510 tokens | até 350 fonemas (`MAX_PHON`), cortados em fim de frase |
 | Pós-processamento | — | corta a pausa inicial (exceto no 1º trecho) e a final pelas durações; fade de 5 ms |
 | Vozes pt-BR | pf_dora, pm_alex | Beatriz, Camila, Rafael, Thiago (`voices_pt.npz`; cada uma é float32 [510,256]) |
 
 ## Passos (um por vez, cada um verificado)
 
-1. **Fonemizador do Kitten em JS** (`lib/neural/kitten.ts`). Primeiro, confira se o `espeak-phonemizer` devolve o tie ("^"). Se não devolver, os ditongos e as africadas do mapa precisam de outra estratégia. Aceite: tokens idênticos aos do Python (`bench/kitten_ref.py` grava `models/kitten-mini/ref.json`) nos 6 textos pt da banca e numa amostra maior de frases.
-2. **Normalizador pt-BR ampliado** (`lib/neural/normalize.ts`, vale para os dois motores). Faltam: siglas (INSS, TI, Gov.br), estrangeirismos (iPhone, backend, login) e números (10,75%, 0,25, 6.400, 1.578). Hoje ele só trata R$, horas e 4 siglas. Testes em `tests/unit/neural-normalize.test.ts`.
-3. **Motor com dois modelos.** O `core.ts` ganha a escolha do modelo pela voz. O download passa a ser por modelo (Kitten: ONNX de 79 MB, de uma revisão fixa do HF `KittenML/kitten-tts-2-mini`, mais as vozes). As vozes do `.npz` precisam virar `.bin`, ou o `.npz` precisa ser lido no navegador. As vozes entram em `NEURAL_VOICES`; o prefixo e os ids ainda estão por definir.
+1. ~~**Fonemizador do Kitten em JS**~~ (feito em 2026-11-23). `lib/neural/kitten.ts` porta o frontend do kittenml (o `phonemizer` com preserve_punctuation e tie, o `EspeakG2P` do misaki, o FOLD e os trechos de 350). `lib/neural/espeak.ts` abre o espeak WASM do `espeak-phonemizer` sem o wrapper do pacote: o modo com tie (`0x02 | 0x80 | 0x361 << 8`) e mais de uma instância. Achados:
+   - **Dados do espeak.** O Kitten foi treinado com o espeak-ng do `espeakng_loader` 0.2.4, cujos dados são de outra revisão que os do `espeak-phonemizer` ("muito": mwˈiŋtʊ × mˈũɪ̃tʊ). Com os dados do Python, o WASM dá a mesma saída. `bench/kitten_g2p_ref.py` grava esse pacote (pt_dict, en_dict, tabelas e a voz pt-BR; 900 KB) em `models/kitten-mini/espeak/`.
+   - **Binário.** O espeak do WASM é mais novo que o 1.52: põe "ʲ" depois de um i antes de vogal (tirado em `kitten.ts`; o 1.52 nunca o emite em pt) e trata de outro jeito símbolos, emoji e outros alfabetos: lê "✕" como "símbolo dois sete um cinco", descreve o tom de pele e o U+FE0F dos emoji ("coração vermelho"), não troca de língua em α, π, ß.
+   - **Aceite.** Tokens idênticos aos do Python em 345 de 348 textos (`tests/unit/kitten.test.ts` contra `models/kitten-mini/g2p.json`): os 6 da banca, `bench/kitten_frases.json` e as linhas dos `.md` do repositório. Os 3 pulados têm "✕".
+2. **Normalizador pt-BR ampliado** (`lib/neural/normalize.ts`, vale para os dois motores). Faltam: siglas (INSS, TI, Gov.br), estrangeirismos (iPhone, backend, login) e números (10,75%, 0,25, 6.400, 1.578). Hoje ele só trata R$, horas e 4 siglas. Testes em `tests/unit/neural-normalize.test.ts`. Também: símbolos e emoji, que o espeak do WASM lê como "símbolo 2715" (no Kokoro também) e descreve diferente do espeak do treino do Kitten (ver passo 1).
+3. **Motor com dois modelos.** O `core.ts` ganha a escolha do modelo pela voz. O download passa a ser por modelo (Kitten: ONNX de 79 MB, de uma revisão fixa do HF `KittenML/kitten-tts-2-mini`, mais as vozes). As vozes do `.npz` precisam virar `.bin`, ou o `.npz` precisa ser lido no navegador. As vozes entram em `NEURAL_VOICES`; o prefixo e os ids ainda estão por definir. O Kitten precisa do pacote de dados do espeak dele (900 KB, do passo 1) e de uma instância própria do espeak (`createEspeakTie`); o Kokoro segue com os dados do `espeak-phonemizer`.
 4. **Destaque de palavra.** `wordEvents` com as durações do Kitten: confira quantas amostras por quadro saem e o deslocamento inicial, que no Kokoro é `LEAD_FRAMES`.
 5. **Banca curta.** Kitten com o normalizador contra Kitten sem ele, nos mesmos textos. Depois, validação no Zigzag.
 
