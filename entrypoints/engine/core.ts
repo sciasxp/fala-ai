@@ -1,24 +1,28 @@
 // Núcleo do motor neural, comum ao iframe (main.ts, Zigzag) e ao offscreen document (Chrome). Fonemiza com o espeak,
-// sintetiza com o Kokoro q8 num pool de workers WASM e devolve, por trecho da frase, o áudio e os eventos de palavra.
-// A reprodução fica em playback.ts.
+// sintetiza com o Kokoro q8 ou o Kitten 2 mini (o modelo é o da voz) num pool de workers WASM por modelo e devolve, por
+// trecho da frase, o áudio e os eventos de palavra. A reprodução fica em playback.ts.
 import { getPhonemes, initialize, setVoice } from 'espeak-phonemizer';
 import espeakData from 'espeak-phonemizer/dist/data/data.data?url'; // sem o ru.data (8,6 MB)
 import espeakManifest from 'espeak-phonemizer/dist/data/manifest.json?url';
 import espeakWasm from 'espeak-phonemizer/dist/wasm/espeak-ng.wasm?url';
-import { DOWNLOAD_FILES, MODEL_PATH, voicePath } from '@/lib/neural/assets';
+import { KITTEN_VOICES_PATH, modelOf, MODELS, voicePath, type ModelId } from '@/lib/neural/assets';
+import kittenData from '@/lib/neural/kitten-espeak/data.data?url';
+import kittenManifest from '@/lib/neural/kitten-espeak/manifest.json';
+import { createEspeakTie } from '@/lib/neural/espeak';
+import { finishChunk, prepare as kittenPrepare, styleFor as kittenStyle, wordEvents as kittenWordEvents, withGaps, type EspeakTie } from '@/lib/neural/kitten';
 import { inputIds, prepare, styleFor, wordEvents } from '@/lib/neural/kokoro';
+import { readNpz } from '@/lib/neural/npz';
 import { normalizePtBR } from '@/lib/neural/normalize';
 import type { EngineMessage, EngineRequest, SpeechEvent } from '@/lib/messages';
 import { createPlayback } from './playback';
 import type { WorkerRequest, WorkerResponse } from './worker';
 
 /**
- * Kokoro com timestamps, numa revisão fixa: as durações por token vêm daqui. No e2e, o offscreen recebe outra base no
- * parâmetro `hf` (o Playwright não intercepta os pedidos dele).
+ * No e2e, o offscreen recebe outra base para os dois modelos no parâmetro `hf` (o Playwright não intercepta os pedidos
+ * dele); os caminhos de um e de outro não se repetem.
  */
-const HF = (import.meta.env.MODE === 'e2e' && new URLSearchParams(location.search).get('hf'))
-  || 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped/resolve/dd4401a9add81ac692d20e240d22ec9dda82cc29/';
-const CACHE = 'kokoro-v1';
+const HF_OVERRIDE = (import.meta.env.MODE === 'e2e' && new URLSearchParams(location.search).get('hf')) || null;
+const url = (model: ModelId, path: string) => (HF_OVERRIDE ?? MODELS[model].base) + path;
 const ESPEAK: Record<string, string> = { pt: 'pt-br', es: 'es', en: 'en-us' };
 
 export interface SynthChunk {
@@ -32,14 +36,15 @@ const storing = new Map<string, Promise<void>>();
  * Garante o arquivo do Hugging Face no Cache Storage da extensão. O corpo vai direto para o cache, sem ficar inteiro
  * na memória, e `onBytes` conta os bytes no caminho. Um arquivo pedido de novo enquanto baixa espera o mesmo download.
  */
-function store(path: string, onBytes?: (n: number) => void): Promise<void> {
-  let p = storing.get(path);
+function store(model: ModelId, path: string, onBytes?: (n: number) => void): Promise<void> {
+  const key = `${model}:${path}`;
+  let p = storing.get(key);
   if (!p) {
     p = (async () => {
-      const url = HF + path;
-      const cache = await caches.open(CACHE);
-      if (await cache.match(url)) return;
-      const net = await fetch(url);
+      const href = url(model, path);
+      const cache = await caches.open(MODELS[model].cache);
+      if (await cache.match(href)) return;
+      const net = await fetch(href);
       if (!net.ok || !net.body) throw new Error(`${path}: HTTP ${net.status}`);
       const counted = net.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
         transform(chunk, out) {
@@ -47,17 +52,17 @@ function store(path: string, onBytes?: (n: number) => void): Promise<void> {
           out.enqueue(chunk);
         },
       }));
-      await cache.put(url, new Response(counted));
-    })().finally(() => storing.delete(path));
-    storing.set(path, p);
+      await cache.put(href, new Response(counted));
+    })().finally(() => storing.delete(key));
+    storing.set(key, p);
   }
   return p;
 }
 
 /** Arquivo do Hugging Face, do cache (baixado antes, se faltar). */
-async function asset(path: string): Promise<Uint8Array> {
-  await store(path);
-  const res = await (await caches.open(CACHE)).match(HF + path);
+async function asset(model: ModelId, path: string): Promise<Uint8Array> {
+  await store(model, path);
+  const res = await (await caches.open(MODELS[model].cache)).match(url(model, path));
   if (!res) throw new Error(`${path}: fora do cache`);
   return new Uint8Array(await res.arrayBuffer());
 }
@@ -67,8 +72,8 @@ interface Pool {
 }
 
 /** Workers com uma sessão cada; cada trecho vai para o primeiro livre. */
-async function createPool(): Promise<Pool> {
-  const model = await asset(MODEL_PATH);
+async function createPool(id: ModelId): Promise<Pool> {
+  const model = await asset(id, MODELS[id].model);
   const size = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1));
   const workers = await Promise.all(
     Array.from({ length: size }, () => new Promise<Worker>((resolve, reject) => {
@@ -115,13 +120,32 @@ async function createPool(): Promise<Pool> {
 
 let espeakReady: Promise<void> | null = null;
 let espeakVoice = '';
-let pool: Promise<Pool> | null = null;
-/** O pool de workers; se a criação falhar, a próxima chamada tenta de novo em vez de repetir a falha. */
-const getPool = () => (pool ??= createPool().catch((e: unknown) => {
-  pool = null;
-  throw e;
-}));
+const pools = new Map<ModelId, Promise<Pool>>();
+/** O pool de workers do modelo; se a criação falhar, a próxima chamada tenta de novo em vez de repetir a falha. */
+function getPool(id: ModelId): Promise<Pool> {
+  let p = pools.get(id);
+  if (!p) {
+    pools.set(id, (p = createPool(id).catch((e: unknown) => {
+      pools.delete(id);
+      throw e;
+    })));
+  }
+  return p;
+}
 const voices = new Map<string, Promise<Float32Array>>();
+let kittenPack: Promise<Record<string, Float32Array>> | null = null;
+let kittenEspeak: Promise<EspeakTie> | null = null;
+
+/** O espeak do Kitten: instância própria, com tie e os dados da revisão do treino (que vão na extensão). */
+function useKittenEspeak(): Promise<EspeakTie> {
+  return (kittenEspeak ??= (async () => {
+    const data = new Uint8Array(await (await fetch(kittenData)).arrayBuffer());
+    return createEspeakTie(espeakWasm, { files: kittenManifest.files, data }, 'pt-br');
+  })().catch((e: unknown) => {
+    kittenEspeak = null;
+    throw e;
+  }));
+}
 
 async function useEspeak(lang: string) {
   espeakReady ??= initialize({ wasm: espeakWasm, manifest: espeakManifest, data: espeakData });
@@ -136,13 +160,43 @@ async function useEspeak(lang: string) {
 function voice(name: string): Promise<Float32Array> {
   if (!/^[a-z]{2}_[a-z]+$/.test(name)) throw new Error(`voz inválida: ${name}`);
   let v = voices.get(name);
-  if (!v) voices.set(name, (v = asset(voicePath(name)).then((b) => new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4))));
+  if (!v) {
+    if (modelOf(name) === 'kitten') {
+      // As vozes do Kitten vêm num .npz só; `kt_beatriz` é a entrada `beatriz`.
+      kittenPack ??= asset('kitten', KITTEN_VOICES_PATH).then(readNpz).catch((e: unknown) => {
+        kittenPack = null;
+        throw e;
+      });
+      v = kittenPack.then((pack) => {
+        const row = pack[name.slice(3)];
+        if (!row) throw new Error(`voz ${name} fora do .npz`);
+        return row;
+      });
+    } else v = asset('kokoro', voicePath(name)).then((b) => new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4));
+    voices.set(name, v);
+    v.catch(() => voices.delete(name)); // falha não fica guardada
+  }
   return v;
+}
+
+/** Kitten: só pt-BR. */
+async function synthKitten(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
+  const [v, p, espeak] = await Promise.all([voice(voiceName), getPool('kitten'), useKittenEspeak()]);
+  const parts = await Promise.all(
+    kittenPrepare(text, lang, espeak, normalizePtBR).map(async (chunk, i) => {
+      const { tokens } = chunk;
+      const { audio, durations } = await p.run(BigInt64Array.from(tokens, BigInt), kittenStyle(v, tokens.length), speed);
+      return { audio: finishChunk(audio, durations, i === 0), events: kittenWordEvents(chunk, durations, audio.length, i === 0) };
+    }),
+  );
+  const audios = withGaps(parts.map((c) => c.audio));
+  return parts.map((c, i) => ({ audio: audios[i]!, events: c.events }));
 }
 
 /** Sintetiza uma frase. Trechos de uma frase longa saem em paralelo no pool e voltam na ordem. */
 export async function synth(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
-  const [v, p] = await Promise.all([voice(voiceName), getPool(), useEspeak(lang)]);
+  if (modelOf(voiceName) === 'kitten') return synthKitten(text, lang, voiceName, speed);
+  const [v, p] = await Promise.all([voice(voiceName), getPool('kokoro'), useEspeak(lang)]);
   const phonemize = lang.startsWith('pt') ? (t: string) => getPhonemes(normalizePtBR(t)) : getPhonemes;
   return Promise.all(
     prepare(text, lang, phonemize).map(async (chunk) => {
@@ -153,11 +207,12 @@ export async function synth(text: string, lang: string, voiceName: string, speed
 }
 
 /**
- * Baixa o modelo e as vozes, avisando a fração baixada de 1% em 1%, e abre a sessão para o idioma da página. O que já
- * está no cache conta como baixado.
+ * Baixa o modelo pedido e as vozes dele, avisando a fração baixada de 1% em 1%, e
+ * abre a sessão. O que já está no cache conta como baixado.
  */
-async function download(lang: string, progress: (pct: number) => void) {
-  const total = DOWNLOAD_FILES.reduce((n, f) => n + f.bytes, 0);
+async function download(model: ModelId, lang: string, progress: (pct: number) => void) {
+  const files = MODELS[model].files;
+  const total = files.reduce((n, f) => n + f.bytes, 0);
   let done = 0;
   let last = -1;
   const report = (bytes: number) => {
@@ -165,13 +220,16 @@ async function download(lang: string, progress: (pct: number) => void) {
     if (pct !== last) progress((last = pct) / 100);
   };
   report(0);
-  for (const f of DOWNLOAD_FILES) {
+  step?.(`download ${model}: início`);
+  for (const f of files) {
     let part = 0;
-    await store(f.path, (n) => report(done + (part += n)));
+    await store(model, f.path, (n) => report(done + (part += n)));
     done += f.bytes;
     report(done);
+    step?.(`download ${model}: ${f.path} no cache`);
   }
-  await Promise.all([getPool(), useEspeak(lang)]);
+  await Promise.all([getPool(model), model === 'kitten' ? useKittenEspeak() : useEspeak(lang)]);
+  step?.(`download ${model}: sessão pronta`);
 }
 
 // No e2e, o rastro de cada fala fica em `trace`, com o tempo em ms desde a abertura da página do motor.
@@ -191,7 +249,7 @@ export function createEngineHost(send: (msg: EngineMessage) => void): (m: Engine
     step?.(`mensagem ${m.type}${m.type === 'speak' ? ` ${m.id}` : ''}`);
     if (m.type === 'speak') playback.speak(m);
     else if (m.type === 'download') {
-      download(m.lang, (pct) => send({ from: 'fala-engine', type: 'progress', pct })).then(
+      download(m.model, m.lang, (pct) => send({ from: 'fala-engine', type: 'progress', pct })).then(
         () => send({ from: 'fala-engine', type: 'downloaded' }),
         (e: unknown) => send({ from: 'fala-engine', type: 'download-failed', error: String((e as Error)?.message ?? e) }),
       );

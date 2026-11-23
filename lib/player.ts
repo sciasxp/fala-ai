@@ -4,7 +4,6 @@
 // Tudo num Shadow DOM, para não herdar nem vazar CSS da página.
 
 import { t, uiLang } from './i18n';
-import { DOWNLOAD_BYTES } from './neural/assets';
 import { isQuality, voiceLabel, type GroupedVoices, type VoiceGroup } from './voices';
 
 /** Download da voz natural: oferta nos Ajustes, progresso, falha (com novo pedido) ou pronta (some dos Ajustes). */
@@ -12,6 +11,8 @@ export interface DownloadState {
   phase: 'offer' | 'downloading' | 'failed' | 'ready';
   /** Fração baixada, de 0 a 1. */
   pct: number;
+  /** Tamanho do download oferecido: o modelo da voz natural padrão do idioma da página. */
+  bytes: number;
 }
 
 export interface PlayerState {
@@ -234,7 +235,7 @@ const LANG = uiLang();
 const fmt = (n: number) => n.toLocaleString(LANG); // separador de milhar e decimal do idioma da interface
 const fmtPct = (n: number) => n.toLocaleString(LANG, { style: 'percent' });
 /** Tamanho do download da voz natural, em MB decimais (como o Finder mostra). */
-const DOWNLOAD_SIZE = (DOWNLOAD_BYTES / 1e6).toLocaleString(LANG, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 0 });
+const sizeOf = (bytes: number) => (bytes / 1e6).toLocaleString(LANG, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 0 });
 const PLAY_KEYS = { hint: t('keySpace'), aria: 'Space' };
 
 /** "45 s", "12 min" ou "1 h 5 min", no idioma da interface. */
@@ -613,9 +614,9 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
       const d = s.download;
       natural.hidden = d.phase === 'ready';
       naturalText.textContent = d.phase === 'downloading' ? t('naturalProgress', fmtPct(d.pct))
-        : d.phase === 'failed' ? t('naturalFailedShort') : t('naturalOffer', DOWNLOAD_SIZE);
+        : d.phase === 'failed' ? t('naturalFailedShort') : t('naturalOffer', sizeOf(d.bytes));
       naturalBtn.textContent = d.phase === 'failed' ? t('retry') : t('naturalDownload');
-      naturalBtn.setAttribute('aria-label', d.phase === 'failed' ? t('retry') : t('naturalDownloadLabel', DOWNLOAD_SIZE));
+      naturalBtn.setAttribute('aria-label', d.phase === 'failed' ? t('retry') : t('naturalDownloadLabel', sizeOf(d.bytes)));
       // O botão some durante o download: o foco, se estava nele, vai para o seletor de voz em vez de se perder.
       if (downloading && root.activeElement === naturalBtn) voice.focus();
       naturalBtn.hidden = downloading;

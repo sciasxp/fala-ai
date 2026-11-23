@@ -1,0 +1,32 @@
+{
+ "files": {
+  "phontab": {
+   "offset": 0,
+   "length": 58652
+  },
+  "phondata": {
+   "offset": 58652,
+   "length": 554740
+  },
+  "phonindex": {
+   "offset": 613392,
+   "length": 43316
+  },
+  "intonations": {
+   "offset": 656708,
+   "length": 2312
+  },
+  "pt_dict": {
+   "offset": 659020,
+   "length": 76389
+  },
+  "en_dict": {
+   "offset": 735409,
+   "length": 168204
+  },
+  "lang/roa/pt-BR": {
+   "offset": 903613,
+   "length": 109
+  }
+ }
+}

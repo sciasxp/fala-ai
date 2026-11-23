@@ -52,8 +52,8 @@ export type ContentMessage =
 export type EngineRequest =
   | { to: 'fala-engine'; type: 'speak'; id: number; text: string; lang: string; voice: string; speed: number; volume: number; next: string[] }
   | { to: 'fala-engine'; type: 'pause' | 'resume' | 'stop' }
-  /** Baixa o modelo e as vozes para o cache e já abre a sessão, para a primeira frase natural não esperar. */
-  | { to: 'fala-engine'; type: 'download'; lang: string };
+  /** Baixa o modelo e as vozes dele para o cache e já abre a sessão, para a primeira frase natural não esperar. */
+  | { to: 'fala-engine'; type: 'download'; model: 'kokoro' | 'kitten'; lang: string };
 
 export type EngineMessage =
   | { from: 'fala-engine'; type: 'ready' }

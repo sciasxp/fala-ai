@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VoiceInfo } from '../../lib/messages';
-import { DOWNLOAD_BYTES, DOWNLOAD_FILES } from '../../lib/neural/assets';
+import { downloadBytes, MODELS, modelForLang, modelOf } from '../../lib/neural/assets';
 import { groupVoices, isQuality, NEURAL_DEFAULT, NEURAL_VOICES, pickVoice, voiceLabel } from '../../lib/voices';
 
 const v = (voiceName: string, lang: string, word = true, remote = false): VoiceInfo => ({
@@ -95,6 +95,7 @@ describe('vozes naturais', () => {
 
   it('rótulo: nome, "Natural" e região', () => {
     expect(NEURAL_VOICES.map((x) => voiceLabel(x))).toEqual([
+      'Beatriz (Natural, Brasil)', 'Camila (Natural, Brasil)', 'Rafael (Natural, Brasil)', 'Thiago (Natural, Brasil)',
       'Dora (Natural, Brasil)', 'Alex (Natural, Brasil)', 'Dora (Natural, Espanha)', 'Heart (Natural, Estados Unidos)',
     ]);
     expect(isQuality(NEURAL_VOICES[0]!)).toBe(true);
@@ -102,7 +103,9 @@ describe('vozes naturais', () => {
 
   it('depois do download, vêm acima das Premium e Aprimoradas, no grupo que destaca cada palavra', () => {
     const { primary, more } = groupVoices(withNatural, 'pt-BR');
-    expect(names(primary)[0]).toEqual(['neural:pf_dora', 'neural:pm_alex', 'Luciana (Aprimorada)']);
+    expect(names(primary)[0]).toEqual([
+      'neural:kt_beatriz', 'neural:kt_camila', 'neural:kt_rafael', 'neural:kt_thiago', 'neural:pf_dora', 'neural:pm_alex', 'Luciana (Aprimorada)',
+    ]);
     expect(names(more)).toEqual([
       ['neural:ef_dora'],
       ['neural:af_heart', 'Samantha (Enhanced)'],
@@ -114,13 +117,20 @@ describe('vozes naturais', () => {
       expect(pickVoice(withNatural, base, { lang: name })).toBe(name);
     }
     expect(pickVoice(voices, 'pt-BR', { lang: NEURAL_DEFAULT.pt })).toBe('Luciana (Aprimorada)');
-    expect(pickVoice(withNatural, 'pt-BR', {})).toBe('neural:pf_dora'); // sem preferência: a padrão, não a Alex
+    expect(NEURAL_DEFAULT.pt).toBe('neural:kt_beatriz');
+    expect(pickVoice(withNatural, 'pt-BR', { lang: NEURAL_DEFAULT.pt })).toBe('neural:kt_beatriz');
+    expect(pickVoice(withNatural, 'pt-BR', {})).toBe('neural:kt_beatriz'); // sem preferência: a padrão, não a Camila
   });
 
-  it('o download inclui o modelo e uma voz de cada natural', () => {
-    expect(DOWNLOAD_FILES.map((f) => f.path)).toEqual([
+  it('cada modelo baixa o modelo e as vozes dele; o padrão do idioma decide qual vem primeiro', () => {
+    expect(MODELS.kokoro.files.map((f) => f.path)).toEqual([
       'onnx/model_quantized.onnx', 'voices/pf_dora.bin', 'voices/pm_alex.bin', 'voices/ef_dora.bin', 'voices/af_heart.bin',
     ]);
-    expect(Math.round(DOWNLOAD_BYTES / 1e6)).toBe(94);
+    expect(MODELS.kitten.files.map((f) => f.path)).toEqual(['kitten_tts_2_mini.onnx', 'voices_pt.npz']);
+    expect(Math.round(downloadBytes('kokoro') / 1e6)).toBe(94);
+    expect(Math.round(downloadBytes('kitten') / 1e6)).toBe(90);
+    expect([modelForLang('pt-BR'), modelForLang('es'), modelForLang('en-US'), modelForLang('de')]).toEqual(['kitten', 'kokoro', 'kokoro', 'kitten']);
+    expect(NEURAL_VOICES.map((v) => modelOf(v.voiceName.slice('neural:'.length)))).toEqual([...Array(4).fill('kitten'), ...Array(4).fill('kokoro')]);
   });
+
 });

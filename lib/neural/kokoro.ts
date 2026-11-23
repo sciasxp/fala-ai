@@ -79,7 +79,7 @@ const phonemesOf = (clauses: Clause[]) =>
     .join(' ');
 
 const segmenters = new Map<string, Intl.Segmenter>();
-function words(text: string, lang: string): { start: number; end: number }[] {
+export function words(text: string, lang: string): { start: number; end: number }[] {
   let s = segmenters.get(lang);
   if (!s) segmenters.set(lang, (s = new Intl.Segmenter(lang, { granularity: 'word' })));
   return [...s.segment(text)].filter((w) => w.isWordLike).map((w) => ({ start: w.index, end: w.index + w.segment.length }));
@@ -165,7 +165,7 @@ function groups(sizes: number[], endsClause: boolean[]): [number, number][] {
  * Alinha `a` (rotulada por `labels`) a `b` pela distância de edição e devolve o rótulo de cada token de `b`
  * (-1 se ele não corresponde a nenhum token de `a`).
  */
-function align(a: readonly number[], labels: readonly number[], b: readonly number[]): number[] {
+export function align(a: readonly number[], labels: readonly number[], b: readonly number[]): number[] {
   const n = a.length;
   const m = b.length;
   const w = m + 1;
