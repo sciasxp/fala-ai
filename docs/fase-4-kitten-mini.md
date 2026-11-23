@@ -55,6 +55,9 @@ Plano para pôr as vozes do Kitten 2 mini no motor neural sem tirar o Kokoro. Es
    - **Deslocamento: 3 quadros, como no Kokoro.** A energia não serviu (as pausas internas não chegam a silêncio). Com o Whisper (`bench/browser/lead.bench.ts` grava áudio e instantes previstos de 30 frases; `bench/.venv-mlx/bin/python bench/lead_whisper.py` compara), a mediana de Whisper − previsto deu −4,2 (Beatriz) e −4,0 (Rafael) quadros contra −3,6 no Kokoro, cujo valor é 3: o Kitten fica ~0,5 quadro (12 ms) além, abaixo da resolução.
    - As vozes do Kitten anunciam `word` e voltam ao grupo "destaca cada palavra", no topo; sem preferência salva, a Beatriz é a escolhida em pt.
 5. **Banca curta.** Kitten com o normalizador contra Kitten sem ele, nos mesmos textos. Depois, validação no Zigzag.
+   - Rodada 4 montada em 2026-11-23: `bench/browser/r4.bench.ts` gera, pelo caminho do motor (`prepare`, `finishChunk`, `withGaps`), `kittennorm` (com `normalizePtBR`) e `kittencru` (texto cru), Beatriz e Rafael, nos 6 textos pt de `bench/texts.json`; `build_page.py r4` monta `bench/escuta-r4/index.html` às cegas (24 amostras, chave em `bench/out/r4/key.json`). Notas em `bench/out/r4/notas.json`.
+   - **Resultado (2026-11-23).** As notas seguem a voz, não o normalizador: Rafael 4 e Beatriz 3 nos 6 textos, com e sem. Os erros marcados caem de 4 amostras (sem: INSS, iPhone e backend no pt2; R$ 49,90 e 21h30 no pt5, nas duas vozes) para 1 (com: "login" no pt2, só no Rafael). O fonema de "lóguin" sai certo (lˈɔɡin, o mesmo nas duas vozes): o erro é da síntese do Rafael nessa frase, não do texto. O normalizador fica.
+   - Falta a validação no Zigzag.
 
 ## Decidido para o passo 3 (2026-11-23)
 
