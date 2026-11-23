@@ -1,6 +1,14 @@
 # Fase 4 — Kitten 2 mini ao lado do Kokoro
 
-Plano para pôr as vozes do Kitten 2 mini no motor neural sem tirar o Kokoro. Estado em 2026-11-23.
+Plano para pôr as vozes do Kitten 2 mini no motor neural sem tirar o Kokoro.
+
+## Status final (2026-11-23)
+
+- **Passos 1 a 5 feitos.** Falta só a validação no Zigzag (manual, na conta do usuário).
+- **Na `main`** (merge `d935948`, enviado ao GitHub; a branch `feat/kitten-mini` foi apagada no local e no remoto).
+- **Testes:** vitest 560 passando e 3 pulados (os textos com "✕" do fonemizador); e2e do motor neural 9 de 9 depois da última correção; os 17 do leitor passaram na rodada completa anterior a ela (o screenshot do README é pulado). Não houve rodada completa depois da correção, que só mexe em `reader.ts`.
+- **No produto:** 4 vozes do Kitten em pt-BR (Beatriz é a padrão), com destaque de palavra, ao lado das 4 do Kokoro. A voz natural baixa só o modelo da voz padrão do idioma (pt: Kitten, 90 MB; es e en: Kokoro, 94 MB); o outro modelo é baixado, com progresso, quando a pessoa escolhe uma voz dele.
+- **Em aberto:** "login" saiu errado uma vez no Rafael na banca (o fonema está certo; ver passo 5). Kitten só em pt: es e en continuam só no Kokoro (ver "Decidido para o passo 3").
 
 ## Decisão (2026-11-23)
 
@@ -40,35 +48,27 @@ Plano para pôr as vozes do Kitten 2 mini no motor neural sem tirar o Kokoro. Es
    - **Domínios.** O "." de Gov.br e .com.br vira " ponto ": o fonemizador do Kitten o toma por pontuação.
    - **Símbolos.** Os 1.636 caracteres que algum dos dois lê pelo código ("✕" → "símbolo dois sete um cinco") são tirados; a lista (`lib/neural/symbols.ts`) é gerada por `bench/simbolos.ts`, que varre os blocos de símbolos e emoji nos dois espeaks. Emoji com nome continuam lidos pelo nome.
    - `bench/siglas_sonda.ts` mostra como os dois espeaks leem uma lista de palavras.
-3. **Motor com dois modelos** (feito em 2026-11-23). O que entrou:
+3. ~~**Motor com dois modelos**~~ (feito em 2026-11-23). O que entrou:
    - `lib/neural/assets.ts` tem `MODELS` (cache, base do HF numa revisão fixa, arquivos e tamanhos) por modelo; `modelOf` decide o modelo pelo prefixo da voz (`kt_` = Kitten). Kitten: `KittenML/kitten-tts-2-mini` na revisão `8e89ae2`, `kitten_tts_2_mini.onnx` (82,7 MB) e `voices_pt.npz` (6,8 MB), cache `kitten-mini-v1`. O Kokoro segue em `kokoro-v1`.
-   - Vozes `neural:kt_beatriz|camila|rafael|thiago` (`lib/voices.ts`), padrão em pt. Sem `word` em `eventTypes` até o passo 4, então entram no grupo "destaca só a frase".
+   - Vozes `neural:kt_beatriz|camila|rafael|thiago` (`lib/voices.ts`), padrão em pt. Saíram sem `word` neste passo; o passo 4 o acrescentou.
    - `lib/neural/npz.ts` lê o `.npz` no navegador (zip sem compressão, `.npy` float32): não há `.bin` para hospedar. O `.npz` traz 13 vozes; só as 4 do catálogo são usadas.
    - O pacote de dados do espeak do Kitten (900 KB) foi copiado para `lib/neural/kitten-espeak/` e vai na extensão (`?url`, como o do Kokoro); `bench/kitten_g2p_ref.py` continua sendo o que o gera.
    - `core.ts`: um pool de workers por modelo, `synthKitten` (espeak com tie → `normalizePtBR` → `phonemize` → tokens → estilo → ORT → `finishChunk` e `withGaps` de `kitten.ts`). O worker lê as durações em int64 (Kitten) ou float (Kokoro).
    - O download de "ativar a voz natural" baixa só o modelo da voz padrão do idioma (pt: Kitten, 90 MB; es e en: Kokoro, 94 MB). O tamanho oferecido sai de `downloadBytes(modelForLang(lang))`.
    - **Segundo modelo.** Escolher no seletor uma voz de um modelo não baixado baixa o modelo com o progresso de sempre (`downloadModel` em `reader.ts`) e só então troca; até lá a voz atual segue. Os modelos baixados ficam em `neuralModels` (quem tinha só `neuralModel: 'ready'` conta como Kokoro); a voz inicial só vem de um modelo baixado. Falha do segundo modelo vira aviso no cartão; a do primeiro mantém a oferta com "tentar de novo". O pedido `download` do motor leva o `model`.
-   - Testes: `tests/unit/kitten-audio.test.ts` (estilo, corte e fade, silêncio, `.npz` contra os `.bin` do numpy), `tests/unit/kitten-synth.test.ts` (frase de 2 trechos pelo ORT no Node; ~30 s, pulado sem os modelos) e o e2e em `tests/e2e/engine.spec.ts` (download só do Kitten em pt-BR, leitura com Kitten, Kokoro baixado sob demanda). O e2e passou em 2026-11-23 (9 de 9 no motor neural), depois de corrigir a troca de voz no fim do download do segundo modelo, que não redesenhava o player.
+   - Testes: `tests/unit/kitten-audio.test.ts` (estilo, corte e fade, silêncio, `.npz` contra os `.bin` do numpy), `tests/unit/kitten-synth.test.ts` (frase de 2 trechos pelo ORT no Node; ~30 s, pulado sem os modelos) e o e2e em `tests/e2e/engine.spec.ts` (download só do Kitten em pt-BR, leitura com Kitten, Kokoro baixado sob demanda). O e2e passou em 2026-11-23, depois de corrigir a troca de voz no fim do download do segundo modelo, que não redesenhava o player.
 4. ~~**Destaque de palavra**~~ (feito em 2026-11-23). `prepare` e `wordEvents` em `kitten.ts`:
    - Os trechos e tokens continuam os do kittenml (texto normalizado inteiro); cada palavra do texto original é fonemizada sozinha e alinhada à frase pela distância de edição (`align` do Kokoro), e o índice global é levado ao trecho onde cai. Palavra sem token próprio (o "R" de "R$ 49,90") começa com a seguinte.
    - 600 amostras por quadro, como no Kokoro. O instante desconta a pausa inicial que `finishChunk` corta nos trechos depois do primeiro.
    - **Deslocamento: 3 quadros, como no Kokoro.** A energia não serviu (as pausas internas não chegam a silêncio). Com o Whisper (`bench/browser/lead.bench.ts` grava áudio e instantes previstos de 30 frases; `bench/.venv-mlx/bin/python bench/lead_whisper.py` compara), a mediana de Whisper − previsto deu −4,2 (Beatriz) e −4,0 (Rafael) quadros contra −3,6 no Kokoro, cujo valor é 3: o Kitten fica ~0,5 quadro (12 ms) além, abaixo da resolução.
    - As vozes do Kitten anunciam `word` e voltam ao grupo "destaca cada palavra", no topo; sem preferência salva, a Beatriz é a escolhida em pt.
-5. **Banca curta.** Kitten com o normalizador contra Kitten sem ele, nos mesmos textos. Depois, validação no Zigzag.
+5. ~~**Banca curta**~~ (feita em 2026-11-23). Kitten com o normalizador contra Kitten sem ele, nos mesmos textos. Depois, validação no Zigzag.
    - Rodada 4 montada em 2026-11-23: `bench/browser/r4.bench.ts` gera, pelo caminho do motor (`prepare`, `finishChunk`, `withGaps`), `kittennorm` (com `normalizePtBR`) e `kittencru` (texto cru), Beatriz e Rafael, nos 6 textos pt de `bench/texts.json`; `build_page.py r4` monta `bench/escuta-r4/index.html` às cegas (24 amostras, chave em `bench/out/r4/key.json`). Notas em `bench/out/r4/notas.json`.
    - **Resultado (2026-11-23).** As notas seguem a voz, não o normalizador: Rafael 4 e Beatriz 3 nos 6 textos, com e sem. Os erros marcados caem de 4 amostras (sem: INSS, iPhone e backend no pt2; R$ 49,90 e 21h30 no pt5, nas duas vozes) para 1 (com: "login" no pt2, só no Rafael). O fonema de "lóguin" sai certo (lˈɔɡin, o mesmo nas duas vozes): o erro é da síntese do Rafael nessa frase, não do texto. O normalizador fica.
-   - Falta a validação no Zigzag.
+   - **Falta a validação no Zigzag**: ler um artigo com o Kitten e com o Kokoro no iframe (o caminho do Zigzag, sem offscreen), conferir o destaque de palavra e o download do segundo modelo.
 
 ## Decidido para o passo 3 (2026-11-23)
 
 - **Vozes:** as 4 pt-BR do Kitten (Beatriz, Camila, Rafael, Thiago). Só pt: o fonemizador em JS foi validado em pt; es passaria pelo espeak (validação nova) e en usa outro frontend (misaki, léxico, BART), não portado.
 - **Padrão em pt-BR:** Kitten Beatriz. O Kokoro continua escolhível.
-- **Download:** por modelo, sob demanda. Ao ativar a voz neural, baixa só o modelo da voz padrão (Kitten: ONNX de 79 MB, vozes e o pacote de dados do espeak de 900 KB); o outro modelo é baixado quando o usuário escolhe uma voz dele, com o mesmo aviso de progresso.
-
-## Para a sessão do passo 3
-
-- Ler antes: `entrypoints/engine/core.ts` (download, cache `kokoro-v1`, pool de workers, `useEspeak`), `entrypoints/engine/worker.ts`, `lib/neural/assets.ts` (`DOWNLOAD_FILES`, `NEURAL_VOICES`), e quem chama `synth`/`download`.
-- Kitten no motor: `createEspeakTie` com o pacote de dados do Kitten (ver passo 1) → `normalizePtBR` → `phonemize` de `kitten.ts` → `tokens` (já com pad, "…" e pad) → estilo `voice[min(len(tokens) - 1, 509)]` → ORT. Pós-processamento do kittenml (`_chunk`): corta a pausa inicial (menos no 1º trecho) e a final pelas durações, fade de 5 ms, 0,15 s de silêncio entre trechos.
-- O pacote de dados do espeak do Kitten hoje só existe em `bench/models/kitten-mini/espeak/` (gerado por `bench/kitten_g2p_ref.py`): decidir se vai no pacote da extensão (como o `data.data` do Kokoro) ou no download do modelo.
-- As vozes do `.npz` já foram convertidas a `.bin` float32 [510, 256] para Beatriz e Rafael por `bench/kitten_ref.py`; faltam Camila e Thiago.
-- `wordEvents` do Kitten é o passo 4: por enquanto o Kitten pode sair sem destaque de palavra, ou com o mesmo cálculo do Kokoro marcado como provisório.
+- **Download:** por modelo, sob demanda. Ao ativar a voz neural, baixa só o modelo da voz padrão (Kitten: ONNX de 82,7 MB e vozes de 6,8 MB; o pacote de dados do espeak, de 900 KB, acabou indo na extensão); o outro modelo é baixado quando o usuário escolhe uma voz dele, com o mesmo aviso de progresso.
