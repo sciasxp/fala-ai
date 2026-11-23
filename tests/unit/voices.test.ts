@@ -101,10 +101,11 @@ describe('vozes naturais', () => {
     expect(isQuality(NEURAL_VOICES[0]!)).toBe(true);
   });
 
-  it('depois do download, vêm acima das Premium e Aprimoradas; as do Kitten, que ainda não destacam palavra, no grupo da frase', () => {
+  it('depois do download, vêm acima das Premium e Aprimoradas, no grupo que destaca cada palavra', () => {
     const { primary, more } = groupVoices(withNatural, 'pt-BR');
-    expect(names(primary)[0]).toEqual(['neural:pf_dora', 'neural:pm_alex', 'Luciana (Aprimorada)']);
-    expect(names(primary)[1]).toEqual(['neural:kt_beatriz', 'neural:kt_camila', 'neural:kt_rafael', 'neural:kt_thiago']);
+    expect(names(primary)[0]).toEqual([
+      'neural:kt_beatriz', 'neural:kt_camila', 'neural:kt_rafael', 'neural:kt_thiago', 'neural:pf_dora', 'neural:pm_alex', 'Luciana (Aprimorada)',
+    ]);
     expect(names(more)).toEqual([
       ['neural:ef_dora'],
       ['neural:af_heart', 'Samantha (Enhanced)'],
@@ -118,8 +119,7 @@ describe('vozes naturais', () => {
     expect(pickVoice(voices, 'pt-BR', { lang: NEURAL_DEFAULT.pt })).toBe('Luciana (Aprimorada)');
     expect(NEURAL_DEFAULT.pt).toBe('neural:kt_beatriz');
     expect(pickVoice(withNatural, 'pt-BR', { lang: NEURAL_DEFAULT.pt })).toBe('neural:kt_beatriz');
-    // Sem preferência salva, vale a primeira do grupo que destaca palavra, a Dora. Muda quando o Kitten destacar (passo 4).
-    expect(pickVoice(withNatural, 'pt-BR', {})).toBe('neural:pf_dora');
+    expect(pickVoice(withNatural, 'pt-BR', {})).toBe('neural:kt_beatriz'); // sem preferência: a padrão, não a Camila
   });
 
   it('cada modelo baixa o modelo e as vozes dele; o padrão do idioma decide qual vem primeiro', () => {

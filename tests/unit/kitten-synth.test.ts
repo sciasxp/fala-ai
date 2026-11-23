@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import * as ort from 'onnxruntime-web/wasm';
 import { describe, expect, it } from 'vitest';
 import { createEspeakTie } from '../../lib/neural/espeak';
-import { finishChunk, phonemize, SAMPLE_RATE, styleFor, tokens, withGaps } from '../../lib/neural/kitten';
+import { finishChunk, prepare, SAMPLE_RATE, styleFor, wordEvents, withGaps } from '../../lib/neural/kitten';
 import { normalizePtBR } from '../../lib/neural/normalize';
 import { readNpz } from '../../lib/neural/npz';
 
@@ -26,10 +26,10 @@ describe.skipIf(!present)('síntese do Kitten', () => {
     const sentence = 'O INSS pagou R$ 49,90 em 2026, e a Prof. Ana foi até a Av. Brasil buscar o relatório do IBGE sobre a chuva. '
       + 'Depois ela voltou para casa, fez um café bem forte e ficou lendo até a hora de dormir, sem pressa nenhuma. '
       + 'No dia seguinte acordou cedo, abriu a janela e viu que o sol tinha voltado, então saiu para caminhar pela praia com o cachorro.';
-    const phrases = phonemize(normalizePtBR(sentence), espeak);
-    expect(phrases.length).toBe(2);
-    const parts = await Promise.all(phrases.map(async (ps, i) => {
-      const t = tokens(ps);
+    const chunks0 = prepare(sentence, 'pt-BR', espeak, normalizePtBR);
+    expect(chunks0.length).toBe(2);
+    const parts = await Promise.all(chunks0.map(async (chunk, i) => {
+      const t = chunk.tokens;
       const out = await session.run({
         input_ids: new ort.Tensor('int64', BigInt64Array.from(t, BigInt), [1, t.length]),
         style: new ort.Tensor('float32', styleFor(pack.beatriz!, t.length), [1, 256]),
@@ -38,7 +38,14 @@ describe.skipIf(!present)('síntese do Kitten', () => {
       // Como o worker: as durações do Kitten vêm em int64.
       const durations = Float32Array.from(out.durations!.data as ArrayLike<number | bigint>, Number);
       expect(durations).toHaveLength(t.length);
-      return finishChunk(new Float32Array(out.waveform!.data as Float32Array), durations, i === 0);
+      const wave = new Float32Array(out.waveform!.data as Float32Array);
+      const audio = finishChunk(wave, durations, i === 0);
+      // Palavras em ordem (o "R" de "R$" começa junto com o número), dentro do áudio do trecho.
+      const at = wordEvents(chunk, durations, wave.length, i === 0).map((e) => e.at);
+      at.slice(1).forEach((x, k) => expect(x).toBeGreaterThanOrEqual(at[k]!));
+      expect(new Set(at).size).toBeGreaterThan(at.length - 3);
+      expect(at.at(-1)!).toBeLessThan(audio.length / SAMPLE_RATE);
+      return audio;
     }));
     const chunks = withGaps(parts);
     expect(chunks[0]!.length).toBe(parts[0]!.length + 0.15 * SAMPLE_RATE);

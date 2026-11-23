@@ -185,13 +185,14 @@ test.describe('motor neural', () => {
     await page.close();
   });
 
-  test('o leitor lê com o Kitten: frase a frase, até o fim, sem destaque de palavra', async () => {
+  test('o leitor lê com o Kitten: palavra a palavra, até o fim', async () => {
     test.setTimeout(180_000);
     const before = served.length;
     const { page, state, diagnose } = await readNeural(true, 'neural:kt_beatriz');
     await expect.poll(async () => (await state()).i, { timeout: 90_000 }).toBeGreaterThanOrEqual(1).catch(diagnose);
     await expect.poll(async () => (await state()).playing, { timeout: 150_000 }).toBe(false).catch(diagnose);
-    expect(await state()).toMatchObject({ i: 5, wordEvents: 0, error: null, stalls: 0 });
+    expect(await state()).toMatchObject({ i: 5, error: null, stalls: 0 });
+    expect((await state()).wordEvents).toBeGreaterThan(10);
     expect(served.length).toBe(before); // modelo e vozes vieram do cache
     expect(remote).toEqual([]);
     await page.close();

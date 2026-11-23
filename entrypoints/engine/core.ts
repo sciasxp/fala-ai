@@ -9,7 +9,7 @@ import { KITTEN_VOICES_PATH, modelOf, MODELS, voicePath, type ModelId } from '@/
 import kittenData from '@/lib/neural/kitten-espeak/data.data?url';
 import kittenManifest from '@/lib/neural/kitten-espeak/manifest.json';
 import { createEspeakTie } from '@/lib/neural/espeak';
-import { finishChunk, phonemize as kittenPhonemize, styleFor as kittenStyle, tokens as kittenTokens, withGaps, type EspeakTie } from '@/lib/neural/kitten';
+import { finishChunk, prepare as kittenPrepare, styleFor as kittenStyle, wordEvents as kittenWordEvents, withGaps, type EspeakTie } from '@/lib/neural/kitten';
 import { inputIds, prepare, styleFor, wordEvents } from '@/lib/neural/kokoro';
 import { readNpz } from '@/lib/neural/npz';
 import { normalizePtBR } from '@/lib/neural/normalize';
@@ -179,22 +179,23 @@ function voice(name: string): Promise<Float32Array> {
   return v;
 }
 
-/** Kitten: só pt-BR. Sem destaque de palavra ainda (passo 4 da fase 4): os eventos de cada trecho saem vazios. */
-async function synthKitten(text: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
+/** Kitten: só pt-BR. */
+async function synthKitten(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
   const [v, p, espeak] = await Promise.all([voice(voiceName), getPool('kitten'), useKittenEspeak()]);
   const parts = await Promise.all(
-    kittenPhonemize(normalizePtBR(text), espeak).map(async (phonemes, i) => {
-      const tokens = kittenTokens(phonemes);
+    kittenPrepare(text, lang, espeak, normalizePtBR).map(async (chunk, i) => {
+      const { tokens } = chunk;
       const { audio, durations } = await p.run(BigInt64Array.from(tokens, BigInt), kittenStyle(v, tokens.length), speed);
-      return finishChunk(audio, durations, i === 0);
+      return { audio: finishChunk(audio, durations, i === 0), events: kittenWordEvents(chunk, durations, audio.length, i === 0) };
     }),
   );
-  return withGaps(parts).map((audio) => ({ audio, events: [] }));
+  const audios = withGaps(parts.map((c) => c.audio));
+  return parts.map((c, i) => ({ audio: audios[i]!, events: c.events }));
 }
 
 /** Sintetiza uma frase. Trechos de uma frase longa saem em paralelo no pool e voltam na ordem. */
 export async function synth(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
-  if (modelOf(voiceName) === 'kitten') return synthKitten(text, voiceName, speed);
+  if (modelOf(voiceName) === 'kitten') return synthKitten(text, lang, voiceName, speed);
   const [v, p] = await Promise.all([voice(voiceName), getPool('kokoro'), useEspeak(lang)]);
   const phonemize = lang.startsWith('pt') ? (t: string) => getPhonemes(normalizePtBR(t)) : getPhonemes;
   return Promise.all(

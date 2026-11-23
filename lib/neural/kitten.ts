@@ -4,6 +4,8 @@
 // misaki (mapa dos fonemas com tie para símbolos únicos), o FOLD do treino e o corte em trechos de até 350 fonemas.
 // O espeak entra como parâmetro: a fonemização com tie de espeak.ts, com os dados da revisão do treino.
 
+import { align, words as wordSpans, type ChunkWord } from './kokoro';
+import type { SpeechEvent } from '../messages';
 import { VOCAB } from './vocab';
 
 /** Texto → fonemas IPA com o tie U+0361, as cláusulas juntas por espaço (o `text_to_phonemes` do `phonemizer`). */
@@ -189,6 +191,12 @@ const STYLE_DIM = 256;
 /** Silêncio entre dois trechos da mesma frase. */
 const GAP_SAMPLES = 0.15 * SAMPLE_RATE;
 const FADE = 120; // ~5 ms
+/**
+ * O som sai uns 3 quadros (75 ms) antes do que as durações dizem, como no Kokoro. Medido com o Whisper em ~180
+ * palavras por voz (bench/browser/lead.bench.ts e bench/lead_whisper.py): mediana de 4,0 a 4,2 quadros no Kitten e
+ * 3,6 no Kokoro, cujo valor conhecido é 3; a diferença fica abaixo de um quadro.
+ */
+const LEAD_FRAMES = 3;
 
 /** Linha de estilo para uma entrada de n tokens (os pads e o "…" contam): `pack[min(n - 1, 509)]`, em cópia. */
 export function styleFor(pack: Float32Array, nTokens: number): Float32Array {
@@ -225,4 +233,82 @@ export function withGaps(parts: Float32Array[]): Float32Array[] {
     out.set(p);
     return out;
   });
+}
+
+// ---- destaque de palavra -----------------------------------------------------------------------------------------
+
+/** Um trecho do Kitten: os tokens de entrada (com os pads e o "…") e o primeiro token de cada palavra nele. */
+export interface KittenChunk {
+  tokens: number[];
+  /** `token` é o índice em `tokens`, já contando o pad inicial. */
+  words: ChunkWord[];
+}
+
+const SPACE = KITTEN_VOCAB[' ']!;
+/** Os tokens de um trecho sem o pad inicial e sem o "…" e o pad do fim. */
+const body = (t: number[]) => t.slice(1, -2);
+
+/**
+ * Prepara uma frase como o kittenml (os mesmos trechos e tokens de `phonemize`, sobre o texto normalizado) e acha o
+ * primeiro token de cada palavra do texto original: cada palavra é fonemizada sozinha e alinhada, por distância de
+ * edição, à sequência da frase inteira, como no Kokoro. `charIndex` aponta para `text`.
+ */
+export function prepare(text: string, lang: string, espeak: EspeakTie, normalize: (t: string) => string): KittenChunk[] {
+  const chunks = phonemize(normalize(text), espeak).map((ps) => ({ tokens: tokens(ps), words: [] as ChunkWord[] }));
+  if (!chunks.length) return [];
+  // A frase inteira, trecho após trecho, e de onde veio cada token.
+  const whole: number[] = [];
+  const from: [number, number][] = [];
+  chunks.forEach((c, k) => body(c.tokens).forEach((t, i) => {
+    whole.push(t);
+    from.push([k, i + 1]);
+  }));
+  if (!whole.length) return chunks; // só pontuação: nada para destacar
+
+  const ws = wordSpans(text, lang);
+  // Como no Kokoro: cada palavra leva o que vem até a próxima; a que sai muda vai junto com a seguinte.
+  let carry = '';
+  const solo: number[] = [];
+  const label: number[] = [];
+  ws.forEach((w, i) => {
+    const piece = carry + text.slice(w.start, ws[i + 1]?.start ?? text.length);
+    const toks = phonemize(normalize(piece), espeak).flatMap((ps) => body(tokens(ps)));
+    carry = toks.length ? '' : piece;
+    if (!toks.length) return;
+    if (solo.length) {
+      solo.push(SPACE);
+      label.push(-1);
+    }
+    for (const t of toks) {
+      solo.push(t);
+      label.push(i);
+    }
+  });
+  const owner = align(solo, label, whole);
+  const starts = ws.map((_, i) => owner.findIndex((o, k) => o === i && whole[k] !== SPACE));
+  // Palavra sem token (lida junto com a seguinte): começa com a seguinte.
+  for (let i = starts.length - 2; i >= 0; i--) if (starts[i]! < 0) starts[i] = starts[i + 1]!;
+  let at = 0;
+  ws.forEach((w, i) => {
+    if (starts[i]! >= 0) at = Math.max(at, starts[i]!); // mantém a ordem
+    const [k, token] = from[at]!;
+    chunks[k]!.words.push({ charIndex: w.start, length: w.end - w.start, token });
+  });
+  return chunks;
+}
+
+/**
+ * Instante (s, a partir do começo do áudio do trecho já cortado por `finishChunk`) em que cada palavra começa.
+ * `durations`: uma por token de entrada.
+ */
+export function wordEvents(chunk: KittenChunk, durations: ArrayLike<number>, samples: number, first: boolean): { at: number; event: SpeechEvent }[] {
+  if (durations.length !== chunk.tokens.length) throw new Error(`${durations.length} durações para ${chunk.tokens.length} tokens`);
+  const startFrame = [0];
+  for (let k = 0; k < durations.length; k++) startFrame.push(startFrame[k]! + durations[k]!);
+  const perFrame = Math.max(1, Math.round(samples / Math.max(startFrame.at(-1)!, 1)));
+  const lead = first ? 0 : Math.max(0, durations[0]! - 1) * perFrame; // o mesmo corte de finishChunk
+  return chunk.words.map((w) => ({
+    at: Math.max(0, (startFrame[w.token]! - LEAD_FRAMES) * perFrame - lead) / SAMPLE_RATE,
+    event: { type: 'word', charIndex: w.charIndex, length: w.length },
+  }));
 }
