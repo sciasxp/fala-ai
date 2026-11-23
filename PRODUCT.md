@@ -1,0 +1,65 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+Leitores de conteúdo web em português do Brasil, espanhol e inglês: qualquer pessoa que prefere ouvir a ler na tela, seja para estudar, fazer outra coisa ao mesmo tempo ou descansar a vista. Usam a extensão em artigos, documentação e textos longos abertos no navegador.
+
+## Product Purpose
+
+O Fala Aí é uma extensão de navegador que lê em voz alta o texto da página aberta e destaca, enquanto lê, a frase e a palavra atuais. Ela é inspirada no Speechify. Funciona quando a pessoa chega ao fim do que queria ouvir sem precisar ler na tela, e consegue acompanhar o texto pelo destaque quando quiser.
+
+## Positioning
+
+- Gratuita e sem conta: usa as vozes que já existem no sistema e no navegador, sem assinatura nem login.
+- Feita para pt-BR: a extração do texto, a divisão em frases e a escolha de voz são pensadas primeiro para o português do Brasil.
+- Funciona em navegadores baseados em WebKit, como o Zigzag, onde as extensões comuns do Chrome falham.
+
+## Operating Context
+
+- Navegador principal do autor: Zigzag 0.9.2 (WebKit/WKWebExtension) no macOS. Também deve funcionar no Chrome e nos navegadores baseados em Chromium.
+- A leitura começa pelo ícone da extensão ou pelo atalho ⌥⇧R. Também pode começar pelo menu do botão direito ("Ler esta página", "Ler seleção", "Ler a partir daqui") ou por ⌥-clique num trecho da página com o player aberto. ⌥⇧P leva o foco ao player.
+- O player é uma cápsula num canto da página, em qualquer site, claro ou escuro: play, tempo restante, Ajustes (voz, velocidade, lado) e fechar. Durante a fala ela recolhe ao play no anel de progresso, esmaecido, e se abre de novo com o ponteiro sobre ela.
+
+## Capabilities and Constraints
+
+- O manifest V3 pede `activeTab`, `scripting`, `tts`, `storage` e `contextMenus`. A extensão não tem acesso permanente a nenhum site: o leitor é injetado sob demanda.
+- A fala usa `chrome.tts` com as vozes do sistema. No macOS, as vozes Enhanced e Premium emitem eventos de palavra, o que permite o destaque palavra a palavra. Desde a v0.2.13, o seletor de voz só lista as vozes naturais, Premium, Enhanced e neurais de cada idioma. Num idioma sem nenhuma delas, fica a melhor voz disponível e, no macOS, a dica de como baixar vozes melhores.
+- A extração percorre o DOM vivo e ignora navegação, tabelas, figuras, notas de rodapé e links de edição.
+- Diferenças do Zigzag que o produto precisa respeitar: o Zigzag guarda uma cópia da extensão por versão, então um build novo só entra removendo e instalando de novo. Uma mensagem enviada a uma aba sem receptor nunca é respondida, e o `executeScript` não aceita um script que devolva uma Promise.
+- Idiomas: a interface existe em pt-BR, es e en (`public/_locales`) e segue o idioma do navegador. Testes de ponta a ponta no macOS só cobrem pt-BR, porque o Chromium ali ignora o idioma pedido.
+- Pendentes: suporte a PDF, Google Docs, vozes neurais na nuvem (fase 2) e app nativo via Native Messaging.
+
+## Brand Commitments
+
+- Nome: Fala Aí.
+- O ícone em `assets/icon.svg` e as cores do destaque (marca-texto amarelo na frase, âmbar na palavra) já existem. A direção visual está em DESIGN.md (North Star "O Dedo na Linha").
+- A extensão é inspirada no Speechify, mas não pode copiar nome, marca, interface nem código dele.
+
+## Evidence on Hand
+
+- Não existem usuários, depoimentos, métricas de uso nem avaliações em lojas. Não invente nada disso.
+- Testes automatizados: 132 unitários e 23 de ponta a ponta no Chromium (o E2E roda num terminal fora do Claude Code).
+- Críticas de design do Impeccable em `.impeccable/critique/` (23/40, depois 27/40 duas vezes) e as imagens de referência em `.impeccable/mocks/decision/`.
+- Validação manual no Zigzag: leitura longa de cerca de 4 min na Wikipédia, menu de contexto, ⌥-clique e play/pause; em 2026-11-19, a cápsula recolhida durante a fala (v0.2.8) e o destaque com tom medido em sites claros e escuros (v0.2.9); em 2026-11-23, a cápsula recolhida que se abre no hover (v0.2.12) e o seletor só com vozes de qualidade (v0.2.13).
+
+## Distribution
+
+Chrome Web Store e Extensões do Safari. A publicação nas lojas exige política de privacidade e passa pela revisão de cada uma. A versão para Safari precisa de um app contêiner no Xcode. Ainda não foi iniciada nenhuma das duas.
+
+## Product Principles
+
+1. Funcionar em qualquer página que a pessoa abrir, sem configuração prévia: o primeiro clique já lê.
+2. A leitura nunca atrapalha a página: nada de alterar o layout do site nem pedir permissões amplas.
+3. Ouvir e acompanhar juntos: o destaque da frase e da palavra é parte central do produto, não um enfeite.
+4. Português do Brasil primeiro, sem deixar o espanhol e o inglês de lado.
+5. Compatível com WebKit desde o início, não como adaptação posterior.
+
+## Accessibility & Inclusion
+
+O produto atende quem tem cansaço visual ou prefere ouvir, então o próprio player precisa ser acessível: navegação por teclado, foco visível, rótulos para leitores de tela e respeito a quem pede menos movimento.

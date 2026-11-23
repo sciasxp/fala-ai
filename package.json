@@ -1,0 +1,29 @@
+{
+  "name": "fala-ai",
+  "description": "Extensão de leitura em voz alta para navegadores Chromium e Zigzag",
+  "private": true,
+  "version": "0.2.13",
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "compile": "tsc --noEmit",
+    "postinstall": "wxt prepare",
+    "test": "vitest run",
+    "test:e2e": "wxt build --mode e2e && playwright test",
+    "icons": "node scripts/icons.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/chrome": "^0.3.7",
+    "@types/node": "^26.6.6",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.1",
+    "wxt": "^0.21.5"
+  },
+  "dependencies": {
+    "espeak-phonemizer": "^0.2.0",
+    "onnxruntime-web": "^1.31.1"
+  }
+}

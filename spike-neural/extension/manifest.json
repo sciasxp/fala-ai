@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Fala Aí — spike neural",
+  "version": "0.0.4",
+  "description": "Spike da fase 2: onde roda o Kokoro (inferência e áudio) no Zigzag.",
+  "permissions": ["activeTab", "scripting", "unlimitedStorage"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Spike neural: ler esta página com o Kokoro (⌥⇧N)" },
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+Shift+N" } } },
+  "web_accessible_resources": [{ "resources": ["engine.html", "engine.js", "engine-worker.js", "vocab.json", "vendor/*"], "matches": ["<all_urls>"] }],
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" }
+}

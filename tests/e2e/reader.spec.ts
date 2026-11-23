@@ -1,0 +1,468 @@
+import { expect, test, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { launch, type Harness } from './harness';
+
+interface ReaderState {
+  i: number; n: number; playing: boolean; paused: boolean; wordEvents: number;
+  latencyMs: number | null; stalls: number; error: string | null; voiceName: string; loading: boolean; uttId: number;
+  tone: 'light' | 'dark';
+}
+
+let h: Harness;
+let ctx: BrowserContext;
+let sw: Worker;
+let base: string;
+const runInTab = (url: string, msg: object) => h.runInTab(url, msg);
+
+test.beforeAll(async () => {
+  h = await launch('pt-BR');
+  ({ ctx, sw, base } = h);
+});
+
+test.afterAll(async () => {
+  await h?.close();
+});
+
+async function openAndToggle(
+  file: string,
+  { msg = { type: 'toggle' }, beforeRun }: { msg?: object; beforeRun?: (page: Page) => Promise<void> } = {},
+): Promise<{ page: Page; state: () => Promise<ReaderState>; text: string }> {
+  const page = await ctx.newPage();
+  const url = base + file;
+  await page.goto(url);
+  await beforeRun?.(page);
+  await runInTab(url, msg);
+  const host = page.locator('#fala-ai-host');
+  const state = async () => JSON.parse((await host.getAttribute('data-state')) ?? '{}') as ReaderState;
+  // O player aparece antes de as vozes carregarem; o texto só existe depois disso.
+  await expect.poll(async () => (await state()).loading, { timeout: 10_000 }).toBe(false);
+  const text = (await host.getAttribute('data-text')) ?? '';
+  return { page, state, text };
+}
+
+// Durante a fala a pílula recolhe e o ✕ fica sem largura; o foco nele abre a pílula de novo.
+const close = async (page: Page) => {
+  const btn = page.locator('#fala-ai-host').getByRole('button', { name: 'Fechar e parar a leitura' });
+  await btn.focus();
+  await btn.click();
+};
+
+// Seleciona do início de `from` ao fim de `to` (trechos de texto da página).
+const selectText = (from: string, to: string) => async (page: Page) => {
+  await page.evaluate(
+    ([a, b]) => {
+      const find = (needle: string) => {
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const at = (n as Text).data.indexOf(needle);
+          if (at >= 0) return { node: n, at };
+        }
+        throw new Error(`texto não encontrado: ${needle}`);
+      };
+      const start = find(a);
+      const end = find(b);
+      const r = document.createRange();
+      r.setStart(start.node, start.at);
+      r.setEnd(end.node, end.at + b.length);
+      getSelection()!.removeAllRanges();
+      getSelection()!.addRange(r);
+    },
+    [from, to] as const,
+  );
+};
+
+test('lê o artigo até o fim: palavra destacada, tempo restante e cartão de fim', async () => {
+  const { page, state, text } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+
+  for (const must of ['Uma tarde no parque', 'poesia brasileira', 'voltaram para casa']) expect(text).toContain(must);
+  for (const mustNot of ['Início', 'Portal de Teste', 'Publicidade', 'escondido', 'Rodapé']) expect(text).not.toContain(mustNot);
+  expect((await state()).n).toBe(5);
+
+  await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0);
+  // Pílula mostra o tempo que falta (texto curto: menos de 1 min).
+  await expect(host.locator('.status')).toHaveText('menos de 1 min restante');
+
+  await expect.poll(async () => (await state()).playing, { timeout: 90_000 }).toBe(false);
+  const final = await state();
+  console.log('estado final:', JSON.stringify(final));
+  expect(final.i).toBe(5);
+  expect(final.error).toBeNull();
+  expect(final.stalls).toBe(0);
+  expect(final.latencyMs).not.toBeNull();
+  expect(final.latencyMs!).toBeLessThan(300);
+
+  // Fim: cartão com resumo, play vira "Ouvir de novo", passada de marca-texto no anel.
+  // O "Fim da leitura" aparece uma vez na pílula; o cartão traz só o resumo. O leitor de tela ouve os dois.
+  await expect(host.locator('.status')).toHaveText('Fim da leitura');
+  await expect(host.locator('.message p')).toHaveText(/^5 frases ouvidas em \d+ s$/);
+  await expect(host.getByRole('status')).toHaveText(/^Fim da leitura\. 5 frases ouvidas em/);
+  await expect(host.locator('.ring')).toHaveClass(/done/);
+  await host.getByRole('button', { name: 'Ouvir de novo' }).click();
+  await expect.poll(async () => (await state()).i).toBe(0);
+  await expect(host.locator('.message')).toBeHidden();
+  await close(page);
+  await page.close();
+});
+
+test('destaque segue o tom do site: texto claro usa os estilos de fundo escuro', async () => {
+  const { page, state } = await openAndToggle('artigo.html', {
+    beforeRun: (p) => p.addStyleTag({ content: 'body { background: #0D1117; color: #C9D1D9; }' }).then(() => {}),
+  });
+  await expect.poll(async () => (await state()).playing).toBe(true);
+  expect((await state()).tone).toBe('dark');
+  await page.addStyleTag({ content: 'body { background: #fff; color: #222; }' }); // o site volta ao claro
+  await page.getByText('Quando a noite chegou').click({ modifiers: ['Alt'] }); // próxima frase mede o tom de novo
+  await expect.poll(async () => (await state()).tone).toBe('light');
+  await close(page);
+  await page.close();
+});
+
+test('extração ignora nota, infobox, citações, edição e figura; separa itens', async () => {
+  const { page, text } = await openAndToggle('wiki.html');
+  await close(page); // só interessa a extração
+
+  // Espaços internos vêm da formatação do HTML; o que importa são os blocos e o conteúdo.
+  const lines = text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim());
+  expect(lines).toEqual([
+    'Língua portuguesa',
+    'A língua portuguesa é uma língua românica flexiva. É falada por cerca de 260 milhões de pessoas.',
+    'A área ao quadrado mede 10 m2 no exemplo.',
+    'Brasil',
+    'Portugal',
+    'Primeira linha',
+    'Segunda linha',
+    'Galego',
+    'Mirandês',
+  ]);
+  await page.close();
+});
+
+test('pílula: pausa, retoma e fecha devolvendo o foco', async () => {
+  const { page, state } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0);
+
+  await host.getByRole('button', { name: 'Pausar' }).click();
+  expect((await state()).paused).toBe(true);
+  await host.getByRole('button', { name: 'Reproduzir' }).click();
+  expect((await state()).paused).toBe(false);
+
+  // Foco vindo da página: ao fechar, volta para o link de onde saiu.
+  await page.getByRole('link', { name: 'poesia brasileira' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(host.getByRole('button', { name: 'Pausar' })).toBeFocused();
+  await close(page);
+  expect((await state()).playing).toBe(false);
+  await expect(page.getByRole('link', { name: 'poesia brasileira' })).toBeFocused();
+  // O ✕ esconde o player de verdade (o all: initial do host já o manteve visível), e um novo "ler" o traz de volta.
+  await expect(host.locator('.pill')).toBeHidden();
+  await runInTab(page.url(), { type: 'toggle' });
+  await expect(host.locator('.pill')).toBeVisible();
+  await expect.poll(async () => (await state()).playing).toBe(true);
+  await close(page); // não deixa a fala rodando para o próximo teste
+  await page.close();
+});
+
+test('recolhe durante a fala: só o play no anel, esmaecido; abre ao pausar e com o teclado', async () => {
+  await sw.evaluate(() => chrome.storage.local.set({ hintAltClick: true })); // a dica seguraria a pílula aberta
+  const { page, state } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  const dock = host.locator('.dock');
+  const pill = host.locator('.pill');
+  const gear = host.getByRole('button', { name: 'Ajustes' });
+  const opacity = () => pill.evaluate((el) => getComputedStyle(el).opacity);
+  const width = async () => (await pill.boundingBox())!.width;
+  await page.mouse.move(5, 5); // longe do player: o ponteiro sobre a pílula aberta a seguraria
+  await expect.poll(async () => (await state()).playing).toBe(true);
+
+  await expect(dock).toHaveClass(/collapsed/, { timeout: 10_000 });
+  await expect(host.locator('.status')).toBeHidden();
+  await expect(gear).toBeHidden();
+  await expect(host.getByRole('button', { name: 'Pausar' })).toBeVisible();
+  await expect.poll(width).toBeLessThanOrEqual(64); // ao fim da animação
+  await expect.poll(opacity).toBe('0.7');
+  // O anel continua andando recolhido.
+  const bar = host.getByRole('progressbar');
+  const before = Number(await bar.getAttribute('aria-valuenow'));
+  await expect.poll(async () => Number(await bar.getAttribute('aria-valuenow')), { timeout: 30_000 }).toBeGreaterThan(before);
+  await expect(dock).toHaveClass(/collapsed/);
+
+  // Hover abre a pílula, e o play continua sob o cursor; ao sair, recolhe de novo.
+  const playBefore = await host.locator('.play').boundingBox();
+  await host.getByRole('button', { name: 'Pausar' }).hover();
+  await expect(dock).not.toHaveClass(/collapsed/);
+  await expect(gear).toBeVisible();
+  await expect.poll(opacity).toBe('1');
+  await expect.poll(width).toBeGreaterThan(200); // ao fim da animação
+  const playAfter = (await host.locator('.play').boundingBox())!;
+  expect(Math.abs(playAfter.x - playBefore!.x)).toBeLessThan(1);
+  await page.mouse.move(5, 5);
+  await expect(dock).toHaveClass(/collapsed/, { timeout: 5_000 });
+
+  // Teclado (⌥⇧P) abre a pílula; sair dela recolhe de novo.
+  await runInTab(page.url(), { type: 'focus' });
+  await expect(dock).not.toHaveClass(/collapsed/);
+  await expect(gear).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(gear).toBeFocused();
+  await page.getByRole('heading', { name: 'Portal de Teste' }).click();
+  await expect(dock).toHaveClass(/collapsed/, { timeout: 5_000 });
+
+  // Pausar abre a pílula com o tempo restante. O play fica na ponta do canto: o segundo clique cai nele de novo.
+  const playBox = async () => (await host.locator('.play').boundingBox())!;
+  const atCorner = await playBox();
+  await host.getByRole('button', { name: 'Pausar' }).click();
+  await expect(dock).not.toHaveClass(/collapsed/);
+  await expect(host.locator('.status')).toBeVisible();
+  await expect.poll(async () => (await pill.boundingBox())!.width).toBeGreaterThan(200); // ao fim da animação
+  expect(Math.abs((await playBox()).x - atCorner.x)).toBeLessThan(1);
+  await host.getByRole('button', { name: 'Reproduzir' }).click({ position: { x: 22, y: 22 } });
+  await expect.poll(async () => (await state()).paused).toBe(false);
+  await close(page);
+  await page.close();
+});
+
+test('pausa: eventos atrasados da fala não retomam a leitura sozinhos', async () => {
+  const { page, state } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0);
+  await host.getByRole('button', { name: 'Pausar' }).click();
+  const paused = await state();
+  expect(paused.paused).toBe(true);
+  // Simula o que o motor de voz ainda manda depois da pausa, enquanto a mensagem de pausa estava a caminho.
+  const late = (event: object) => runInTab(page.url(), { type: 'speech-event', id: paused.uttId, event });
+
+  // Uma palavra atrasada não religa o vigia de travamento. Antes ele disparava (≈ 2 s a cada 12 caracteres + 5 s)
+  // e lia de novo com o ícone ainda em "Reproduzir". A frase mais longa da página tem 75 caracteres: 17,5 s.
+  await late({ type: 'word', charIndex: 0, length: 1 });
+  const words = (await state()).wordEvents;
+  await page.waitForTimeout(20_000);
+  let now = await state();
+  expect(now).toMatchObject({ paused: true, stalls: 0, uttId: paused.uttId, wordEvents: words });
+
+  // A frase termina enquanto a pausa chegava: a próxima espera o play.
+  await late({ type: 'end' });
+  await expect.poll(async () => (await state()).i).toBe(paused.i + 1);
+  await page.waitForTimeout(2_000);
+  now = await state();
+  expect(now).toMatchObject({ paused: true, uttId: paused.uttId, wordEvents: words });
+  await expect(host.getByRole('button', { name: 'Reproduzir' })).toBeVisible();
+
+  // O play fala a próxima frase (no Chromium, a fala nova só sai se a pausa do motor for desfeita antes).
+  await host.getByRole('button', { name: 'Reproduzir' }).click();
+  await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(words);
+  expect(await state()).toMatchObject({ paused: false, playing: true });
+  await close(page);
+  await page.close();
+});
+
+test('"Ler seleção" lê só o trecho selecionado', async () => {
+  const { page, state } = await openAndToggle('artigo.html', {
+    msg: { type: 'read-selection', mode: 'only' },
+    beforeRun: selectText('Ana trouxe', 'para os amigos.'),
+  });
+  expect((await state()).n).toBe(1);
+  await expect.poll(async () => (await state()).playing, { timeout: 30_000 }).toBe(false);
+  expect((await state()).i).toBe(1);
+  await page.close();
+});
+
+test('"Ler a partir daqui" começa no meio da frase e segue até o fim', async () => {
+  const { page, state } = await openAndToggle('artigo.html', {
+    msg: { type: 'read-selection', mode: 'from' },
+    beforeRun: selectText('crianças corriam', 'crianças corriam'),
+  });
+  // "crianças corriam … devagar.", "Ana trouxe …", "Quando a noite …"
+  expect((await state()).n).toBe(3);
+  await close(page);
+  await page.close();
+});
+
+test('⌥-clique num trecho pula a leitura para a frase clicada', async () => {
+  const { page, state } = await openAndToggle('artigo.html');
+  await expect.poll(async () => (await state()).playing).toBe(true);
+  await page.getByText('Quando a noite chegou').click({ modifiers: ['Alt'] });
+  // Frases: título, "O sol…", "As crianças…", "Ana…", "Quando…" → índice 4.
+  await expect.poll(async () => (await state()).i).toBe(4);
+  expect((await state()).playing).toBe(true);
+  await close(page);
+  await page.close();
+});
+
+const hintSaved = () => sw.evaluate(() => chrome.storage.local.get('hintAltClick'));
+
+test('dica de ⌥-clique: aparece na primeira leitura, some ao dispensar e não volta', async () => {
+  await sw.evaluate(() => chrome.storage.local.remove('hintAltClick'));
+  const { page, state } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  await expect.poll(async () => (await state()).playing).toBe(true);
+  await expect(host.locator('.message p')).toContainText('Perdeu uma frase?');
+  await host.getByRole('button', { name: 'Entendi' }).click();
+  await expect(host.locator('.message')).toBeHidden();
+  await expect.poll(hintSaved).toEqual({ hintAltClick: true });
+
+  await close(page);
+  await runInTab(page.url(), { type: 'toggle' }); // segunda leitura: sem dica
+  await expect.poll(async () => (await state()).playing).toBe(true);
+  await expect(host.locator('.message')).toBeHidden();
+  await close(page);
+  await page.close();
+});
+
+test('usar o ⌥-clique também encerra a dica', async () => {
+  await sw.evaluate(() => chrome.storage.local.remove('hintAltClick'));
+  const { page, state } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  await expect.poll(async () => (await state()).playing).toBe(true);
+  await expect(host.locator('.message p')).toContainText('Perdeu uma frase?');
+  await page.getByText('Quando a noite chegou').click({ modifiers: ['Alt'] });
+  await expect.poll(async () => (await state()).i).toBe(4);
+  await expect(host.locator('.message')).toBeHidden();
+  await expect.poll(hintSaved).toEqual({ hintAltClick: true });
+  await close(page);
+  await page.close();
+});
+
+test('"Ler seleção" sem texto selecionado avisa num cartão', async () => {
+  const { page, state } = await openAndToggle('artigo.html', { msg: { type: 'read-selection', mode: 'only' } });
+  const host = page.locator('#fala-ai-host');
+  await expect(host.locator('.message p')).toHaveText('Selecione um trecho de texto da página.');
+  await expect(host.getByRole('status')).toHaveText('Selecione um trecho de texto da página.'); // anunciado também
+  await expect(host.getByRole('button', { name: 'Tentar de novo' })).toBeHidden(); // só no erro de "sem vozes"
+  await expect(host.locator('.status')).toHaveText('Sem texto'); // pílula curta; o motivo por extenso está no cartão
+  // Sem texto carregado o play não tem o que tocar; a saída é ler a página toda.
+  await expect(host.getByRole('button', { name: 'Reproduzir' })).toBeDisabled();
+  await host.getByRole('button', { name: 'Ler a página toda' }).click();
+  await expect.poll(async () => (await state()).playing).toBe(true);
+  expect((await state()).error).toBeNull();
+  await expect(host.getByRole('button', { name: 'Ler a página toda' })).toBeHidden();
+  await page.close();
+});
+
+test('Ajustes: abre da pílula, muda de lado (lembrado por site) e fecha com Esc devolvendo o foco', async () => {
+  const { page, state } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  await expect.poll(async () => (await state()).playing).toBe(true);
+
+  const gear = host.getByRole('button', { name: 'Ajustes' });
+  await gear.focus();
+  await page.keyboard.press('Enter');
+  const dialog = host.getByRole('dialog', { name: 'Ajustes' });
+  await expect(dialog).toBeVisible();
+  await expect(gear).toHaveAttribute('aria-expanded', 'true');
+  await expect(host.getByRole('combobox', { name: 'Voz' })).toBeFocused(); // pelo teclado, o foco entra no painel
+  await expect(dialog.locator('.keys')).toContainText('⌥⇧P vai para o player');
+  await expect(dialog.locator('.keys')).toContainText('Espaço ou ⌥⇧R pausa');
+
+  await dialog.getByRole('button', { name: 'Mover para a esquerda' }).click();
+  await expect(host.locator('.dock')).toHaveClass(/left/);
+
+  await host.getByRole('combobox', { name: 'Voz' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(gear).toBeFocused();
+  expect((await state()).playing).toBe(true); // Esc fecha os Ajustes, não para a leitura
+
+  // Clique fora também fecha.
+  await gear.click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(900, 100); // longe do player (que agora está à esquerda)
+  await expect(dialog).toBeHidden();
+
+  // O lado fica lembrado para o site.
+  await page.reload();
+  await runInTab(page.url(), { type: 'toggle' });
+  await expect(host.locator('.dock')).toHaveClass(/left/);
+  await sw.evaluate((hostname) => chrome.storage.local.remove(`layout:${hostname}`), new URL(page.url()).hostname);
+  await close(page);
+  await page.close();
+});
+
+test('teclado e leitor de tela: região, teclas, velocidade e anúncios só de estado', async () => {
+  const { page, state } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  await expect(host.getByRole('region', { name: 'Fala Aí' })).toBeVisible();
+  await expect.poll(async () => (await state()).playing).toBe(true);
+  await expect(host.getByRole('status')).toHaveText('Lendo');
+  await expect(host.getByRole('progressbar', { name: 'Progresso da leitura' })).toHaveAttribute('aria-valuetext', /^Frase \d de 5$/);
+  // O play fica ao lado da barra, não dentro dela: dentro de um progressbar o VoiceOver não o anunciaria.
+  await expect(host.getByRole('progressbar').getByRole('button')).toHaveCount(0);
+  await expect(host.getByRole('button', { name: /^(Pausar|Reproduzir)$/ })).toHaveCount(1);
+
+  const before = (await state()).i;
+  await host.getByRole('button', { name: 'Ajustes' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await state()).i).toBe(before + 1);
+
+  await page.keyboard.press('+');
+  await host.getByRole('button', { name: 'Ajustes' }).click();
+  await expect(host.getByRole('radio', { name: '1,25×' })).toHaveAttribute('aria-checked', 'true');
+  await host.getByRole('button', { name: 'Ajustes' }).focus();
+  await page.keyboard.press('-');
+  await expect(host.getByRole('radio', { name: '1×' })).toHaveAttribute('aria-checked', 'true');
+  await expect(host.getByRole('radio')).toHaveCount(5); // 0,75× a 2×
+  // Como num grupo de rádio: Home e End vão às pontas, ↑ e ↓ andam uma opção. Termina de volta em 1×.
+  await host.getByRole('radio', { name: '1×' }).focus();
+  await page.keyboard.press('End');
+  await expect(host.getByRole('radio', { name: '2×' })).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Home');
+  await expect(host.getByRole('radio', { name: '0,75×' })).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('ArrowUp');
+  await expect(host.getByRole('radio', { name: '1×' })).toHaveAttribute('aria-checked', 'true');
+
+  await host.getByRole('button', { name: 'Pausar' }).click();
+  await expect(host.getByRole('status')).toHaveText('Pausado');
+  await expect(host.getByRole('button', { name: 'Reproduzir' })).toHaveAttribute('aria-keyshortcuts', 'Space');
+
+  // Atalho global: foca o play.
+  await runInTab(page.url(), { type: 'focus' });
+  await expect(host.getByRole('button', { name: 'Reproduzir' })).toBeFocused();
+  await close(page);
+  await page.close();
+});
+
+test('vozes em grupos; voz de outro idioma fica lembrada só para o site', async () => {
+  const { page } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  await host.getByRole('button', { name: 'Ajustes' }).focus(); // a pílula pode já ter recolhido
+  await host.getByRole('button', { name: 'Ajustes' }).click();
+  const select = host.getByRole('combobox', { name: 'Voz' });
+  const labels = () => select.locator('optgroup').evaluateAll((els) => els.map((e) => (e as HTMLOptGroupElement).label));
+  // De início só o idioma da página; os outros ficam atrás da última opção.
+  expect(await labels()).toEqual(['Português (destaca cada palavra)']);
+  await expect(select.locator('option').last()).toHaveText('Mostrar vozes de outros idiomas…');
+  await select.selectOption('__more__');
+  expect(await labels()).toEqual(expect.arrayContaining(['Espanhol', 'Inglês']));
+  await expect(select.locator('option', { hasText: 'Zarvox' })).toHaveCount(0); // efeito sonoro, nunca listado
+  await expect(select.locator('option:checked')).toHaveText(/^Luciana \(Aprimorada, Brasil\)$/); // seleção mantida
+
+  const english = await select.locator('optgroup[label="Inglês"] option').first().getAttribute('value');
+  await select.selectOption(english!);
+  const hostname = new URL(page.url()).hostname;
+  const saved = await sw.evaluate((hn) => chrome.storage.local.get([`siteVoice:${hn}`, 'voice:pt']), hostname);
+  expect(saved[`siteVoice:${hostname}`]).toBe(english);
+  expect(saved['voice:pt']).toBeUndefined(); // a preferência de português não muda
+  await sw.evaluate((hn) => chrome.storage.local.remove(`siteVoice:${hn}`), hostname);
+  await close(page);
+  await page.close();
+});
+
+test('idioma sem voz de qualidade: só a melhor voz e a dica de como baixar outras', async () => {
+  const { page } = await openAndToggle('es.html');
+  const host = page.locator('#fala-ai-host');
+  await host.getByRole('button', { name: 'Ajustes' }).focus();
+  await host.getByRole('button', { name: 'Ajustes' }).click();
+  const select = host.getByRole('combobox', { name: 'Voz' });
+  const primary = select.locator('optgroup').first().locator('option');
+  const labels = await primary.allTextContents();
+  const quality = /Premium|Aprimorada|Enhanced|Mejorada|Natural|Neural/i;
+  if (labels.every((l) => quality.test(l))) {
+    // Esta máquina tem voz de qualidade em espanhol: sem ela não há o que mostrar.
+    test.skip(true, 'há voz de qualidade em espanhol instalada');
+  }
+  expect(labels).toHaveLength(1); // a voz padrão, sem remotas nem de personagem
+  // A dica de download só existe no macOS.
+  if (process.platform === 'darwin') await expect(host.getByText('Quer uma voz mais natural?')).toBeVisible();
+  await close(page);
+  await page.close();
+});

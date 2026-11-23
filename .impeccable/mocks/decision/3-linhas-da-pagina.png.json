@@ -1,0 +1,9 @@
+{
+  "prompt": "Structure: PAGE-LINES CAPSULE. A compact ink-navy capsule floating in the bottom-right corner of the page. Top row: amber circular play/pause button, the text '≈ 14 min restantes', gear icon (Ajustes) and close X. Below: the reading progress drawn as short horizontal dashes laid out like the lines of a page, one dash per paragraph, each dash's length proportional to the paragraph length, wrapping onto three rows: paragraphs already read are highlighter yellow, the current paragraph is a solid amber dash, paragraphs still to read are muted navy. Design system to keep exactly (see reference image of the current player): panel ink navy #1F2A44 with raised layers #2C3858/#3A4769, text paper #EEF1F7, muted graphite #A9B3C7, highlighter yellow #FFD84D, amber #FF9F1C for the play button and the currently spoken word, macOS system sans-serif, rounded 16px panels and 8px controls, filled SVG icons, soft diffuse shadow plus a 1px light outline. On the web page, the sentence being read has a translucent yellow highlighter background with a thin amber underline, and the current word is solid amber with dark navy text. Calm, warm, unobtrusive browser-extension UI over a real Portuguese news article page (white background, serif body text, a heading 'Uma tarde no parque'). UI copy in Brazilian Portuguese. Desktop browser window 1440x900, realistic product screenshot, no device frame, no marketing text.",
+  "createdAt": "2026-11-18T19:13:07.764Z",
+  "tool": "impeccable generate-image",
+  "model": "gpt-image-2.5-flare",
+  "refs": [
+    "/private/tmp/claude-501/-Users-sciasxp-Projetos-fala-ai-mac/2c4abde4-961e-4543-8be7-000019a1aaf3/scratchpad/ref-player.png"
+  ]
+}

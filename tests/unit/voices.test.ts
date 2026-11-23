@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import type { VoiceInfo } from '../../lib/messages';
+import { DOWNLOAD_BYTES, DOWNLOAD_FILES } from '../../lib/neural/assets';
+import { groupVoices, isQuality, NEURAL_DEFAULT, NEURAL_VOICES, pickVoice, voiceLabel } from '../../lib/voices';
+
+const v = (voiceName: string, lang: string, word = true, remote = false): VoiceInfo => ({
+  voiceName, lang, remote, eventTypes: word ? ['start', 'word', 'end'] : ['start', 'end'],
+});
+
+const voices = [
+  v('Rocko (português (Brasil))', 'pt-BR'),
+  v('Luciana', 'pt-BR'),
+  v('Luciana (Aprimorada)', 'pt-BR'),
+  v('Joana', 'pt-PT'),
+  v('Google português do Brasil', 'pt-BR', false, true),
+  v('Grandma (espanhol (México))', 'es-MX'),
+  v('Paulina', 'es-MX'),
+  v('Mónica', 'es-ES'),
+  v('Samantha (Enhanced)', 'en-US'),
+  v('Zarvox', 'en-US'),
+  v('Bad News', 'en-US'),
+  v('Amélie', 'fr-CA'),
+];
+const names = (g: { voices: VoiceInfo[] }[]) => g.map((x) => x.voices.map((y) => y.voiceName));
+
+describe('voiceLabel', () => {
+  it.each([
+    ['Luciana (Aprimorada)', 'pt-BR', 'Luciana (Aprimorada, Brasil)'],
+    ['Paulina', 'es-MX', 'Paulina (México)'],
+    ['Joana', 'pt-PT', 'Joana (Portugal)'],
+    ['Grandma (inglês (Estados Unidos))', 'en-US', 'Grandma (Estados Unidos)'],
+    ['Alex', 'en', 'Alex'],
+  ])('%s (%s) → %s', (name, lang, label) => {
+    expect(voiceLabel(v(name, lang))).toBe(label);
+  });
+
+  it('marca as vozes remotas, que precisam de internet', () => {
+    expect(voiceLabel(v('Google português do Brasil', 'pt-BR', false, true))).toBe('Google português do Brasil (Brasil, online)');
+    expect(voiceLabel(v('Google español', 'es-ES', false, true), 'es', 'en línea')).toBe('Google español (España, en línea)');
+  });
+});
+
+describe('isQuality', () => {
+  it('só Premium e Aprimorada locais contam como voz de qualidade', () => {
+    expect(isQuality(v('Luciana (Aprimorada)', 'pt-BR'))).toBe(true);
+    expect(isQuality(v('Zoe (Premium)', 'en-US'))).toBe(true);
+    expect(isQuality(v('Luciana', 'pt-BR'))).toBe(false);
+    expect(isQuality(v('Remota (Premium)', 'pt-BR', true, true))).toBe(false);
+  });
+});
+
+describe('groupVoices', () => {
+  it('só vozes de qualidade; idioma sem nenhuma fica com a melhor voz disponível; efeitos fora', () => {
+    const { primary, more } = groupVoices(voices, 'pt-BR');
+    expect(primary.map((g) => g.label)).toEqual(['Português (destaca cada palavra)']);
+    expect(names(primary)).toEqual([['Luciana (Aprimorada)']]);
+    expect(more.map((g) => g.label)).toEqual(['Espanhol', 'Inglês']);
+    expect(names(more)).toEqual([['Mónica'], ['Samantha (Enhanced)']]);
+  });
+
+  it('sem voz de qualidade no idioma: só a melhor voz, nunca a remota nem a de personagem', () => {
+    const plain = [v('Google US English', 'en-US', true, true), v('Rocko (inglês (EUA))', 'en-US'), v('Samantha', 'en-US'), v('Alex', 'en-US')];
+    expect(names(groupVoices(plain, 'en-US').primary)).toEqual([['Alex']]);
+    expect(pickVoice(plain, 'en-US', {})).toBe('Alex');
+  });
+
+  it('página em idioma fora do produto ainda lista as vozes dele primeiro', () => {
+    expect(groupVoices(voices, 'fr').primary).toEqual([{ label: 'Francês (destaca cada palavra)', voices: [voices[11]] }]);
+  });
+});
+
+describe('pickVoice', () => {
+  it('sem preferência: a melhor voz do idioma da página', () => {
+    expect(pickVoice(voices, 'pt-BR', {})).toBe('Luciana (Aprimorada)');
+    expect(pickVoice(voices, 'es-MX', {})).toBe('Mónica'); // não a voz de personagem
+  });
+  it('a escolha do site vence, mesmo de outro idioma', () => {
+    expect(pickVoice(voices, 'en', { site: 'Luciana' })).toBe('Luciana');
+  });
+  it('preferência de idioma só vale para páginas daquele idioma', () => {
+    expect(pickVoice(voices, 'pt-BR', { lang: 'Luciana (Aprimorada)' })).toBe('Luciana (Aprimorada)');
+    expect(pickVoice(voices, 'en-US', { lang: 'Luciana (Aprimorada)' })).toBe('Samantha (Enhanced)');
+  });
+  it('ignora voz salva que sumiu ou que é efeito sonoro', () => {
+    expect(pickVoice(voices, 'pt-BR', { site: 'Sumiu' })).toBe('Luciana (Aprimorada)');
+    expect(pickVoice(voices, 'en-US', { site: 'Zarvox' })).toBe('Samantha (Enhanced)');
+  });
+  it('sem voz do idioma da página: a melhor de outro idioma do produto', () => {
+    expect(pickVoice(voices, 'de', {})).toBe('Luciana (Aprimorada)'); // pt-BR primeiro, pela ordem do produto
+  });
+});
+
+describe('vozes naturais', () => {
+  const withNatural = [...voices, ...NEURAL_VOICES];
+
+  it('rótulo: nome, "Natural" e região', () => {
+    expect(NEURAL_VOICES.map((x) => voiceLabel(x))).toEqual([
+      'Dora (Natural, Brasil)', 'Alex (Natural, Brasil)', 'Dora (Natural, Espanha)', 'Heart (Natural, Estados Unidos)',
+    ]);
+    expect(isQuality(NEURAL_VOICES[0]!)).toBe(true);
+  });
+
+  it('depois do download, vêm acima das Premium e Aprimoradas, no grupo que destaca cada palavra', () => {
+    const { primary, more } = groupVoices(withNatural, 'pt-BR');
+    expect(names(primary)[0]).toEqual(['neural:pf_dora', 'neural:pm_alex', 'Luciana (Aprimorada)']);
+    expect(names(more)).toEqual([
+      ['neural:ef_dora'],
+      ['neural:af_heart', 'Samantha (Enhanced)'],
+    ]);
+  });
+
+  it('a padrão de cada idioma é a escolhida; a preferência natural salva sem o download não vale', () => {
+    for (const [base, name] of Object.entries(NEURAL_DEFAULT)) {
+      expect(pickVoice(withNatural, base, { lang: name })).toBe(name);
+    }
+    expect(pickVoice(voices, 'pt-BR', { lang: NEURAL_DEFAULT.pt })).toBe('Luciana (Aprimorada)');
+    expect(pickVoice(withNatural, 'pt-BR', {})).toBe('neural:pf_dora'); // sem preferência: a padrão, não a Alex
+  });
+
+  it('o download inclui o modelo e uma voz de cada natural', () => {
+    expect(DOWNLOAD_FILES.map((f) => f.path)).toEqual([
+      'onnx/model_quantized.onnx', 'voices/pf_dora.bin', 'voices/pm_alex.bin', 'voices/ef_dora.bin', 'voices/af_heart.bin',
+    ]);
+    expect(Math.round(DOWNLOAD_BYTES / 1e6)).toBe(94);
+  });
+});

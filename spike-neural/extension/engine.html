@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Spike neural</title>
+<style>
+  body { margin: 0; padding: 10px 12px; font: 12px/1.4 system-ui, sans-serif; color: #1d1b18; background: #fff; }
+  h1 { font-size: 13px; margin: 0 0 4px; }
+  #status { margin: 0 0 6px; font-weight: 600; }
+  #detalhe { margin: 0; color: #555; white-space: pre-wrap; max-height: 96px; overflow: auto; }
+  .botoes { position: absolute; top: 8px; right: 10px; display: flex; gap: 6px; }
+  button { font: inherit; padding: 4px 10px; border-radius: 999px; border: 1px solid #b45309; background: #fff; cursor: pointer; }
+  #tocar { background: #b45309; color: #fff; }
+</style>
+</head>
+<body>
+  <h1>Fala Aí · spike neural</h1>
+  <div class="botoes"><button id="tocar" hidden>Toque para ouvir</button><button id="copiar">Copiar relatório</button><button id="parar">Parar</button></div>
+  <p id="status">Iniciando…</p>
+  <p id="detalhe"></p>
+  <script type="module" src="engine.js"></script>
+</body>
+</html>

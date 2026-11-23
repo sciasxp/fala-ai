@@ -1,0 +1,245 @@
+{
+  "extName": {
+    "message": "Fala Aí"
+  },
+  "extDescription": {
+    "message": "Lee en voz alta el texto de la página y resalta cada palabra."
+  },
+  "actionTitle": {
+    "message": "Leer esta página en voz alta (⌥⇧R)",
+    "description": "Dica do ícone da extensão; ⌥⇧R é o atalho"
+  },
+  "commandFocus": {
+    "message": "Ir al reproductor de Fala Aí"
+  },
+  "menuReadPage": {
+    "message": "Leer esta página"
+  },
+  "menuReadSelection": {
+    "message": "Leer selección"
+  },
+  "menuReadFrom": {
+    "message": "Leer desde aquí"
+  },
+  "badgeCannotRead": {
+    "message": "Fala Aí no puede leer esta página"
+  },
+  "play": {
+    "message": "Reproducir"
+  },
+  "pause": {
+    "message": "Pausar"
+  },
+  "replay": {
+    "message": "Escuchar de nuevo"
+  },
+  "speed": {
+    "message": "Velocidad"
+  },
+  "voice": {
+    "message": "Voz"
+  },
+  "close": {
+    "message": "Cerrar y detener la lectura"
+  },
+  "moveLeft": {
+    "message": "Mover a la izquierda"
+  },
+  "moveRight": {
+    "message": "Mover a la derecha"
+  },
+  "progress": {
+    "message": "Progreso de la lectura"
+  },
+  "noText": {
+    "message": "Sin texto"
+  },
+  "statusPosition": {
+    "message": "Frase $CURRENT$ de $TOTAL$",
+    "description": "Posição da leitura no player",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusLoading": {
+    "message": "Preparando la lectura…"
+  },
+  "statusEmpty": {
+    "message": "No hay nada que leer en esta página"
+  },
+  "statusEnded": {
+    "message": "Fin de la lectura"
+  },
+  "announceReading": {
+    "message": "Leyendo"
+  },
+  "announcePaused": {
+    "message": "En pausa"
+  },
+  "keySpace": {
+    "message": "Espacio"
+  },
+  "noVoices": {
+    "message": "No hay voces disponibles. En macOS, instala voces en Ajustes del Sistema › Accesibilidad › Contenido leído."
+  },
+  "selectText": {
+    "message": "Selecciona un fragmento de texto de la página."
+  },
+  "speechError": {
+    "message": "No se pudo leer una frase. La lectura pasó a la próxima."
+  },
+  "voiceGroupWord": {
+    "message": "$LANG$ (resalta cada palabra)",
+    "description": "Grupo de vozes com destaque palavra a palavra",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "voiceGroupSentence": {
+    "message": "$LANG$ (resalta solo la frase)",
+    "description": "Grupo de vozes sem eventos de palavra",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "statusEndedSummary": {
+    "message": "$SENTENCES$ frases escuchadas en $DURATION$",
+    "description": "Resumo ao fim da leitura: frases ouvidas e tempo de fala",
+    "placeholders": {
+      "sentences": {
+        "content": "$1"
+      },
+      "duration": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusEndedSummaryOne": {
+    "message": "1 frase escuchada en $DURATION$",
+    "description": "Resumo ao fim da leitura: frases ouvidas e tempo de fala",
+    "placeholders": {
+      "duration": {
+        "content": "$1"
+      }
+    }
+  },
+  "moreVoices": {
+    "message": "Mostrar voces de otros idiomas…",
+    "description": "Última opção do seletor de voz: revela os outros idiomas"
+  },
+  "voiceOnline": {
+    "message": "en línea",
+    "description": "Marca en el nombre de una voz que necesita internet"
+  },
+  "voiceUpgradeMac": {
+    "message": "¿Quieres una voz más natural? Descarga una voz Premium o Mejorada en Ajustes del Sistema › Accesibilidad › Contenido leído › Voz del sistema."
+  },
+  "settings": {
+    "message": "Ajustes"
+  },
+  "timeLeft": {
+    "message": "≈ $TIME$ restantes",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "timeLeftUnderMinute": {
+    "message": "menos de 1 min restante"
+  },
+  "retry": {
+    "message": "Intentar de nuevo"
+  },
+  "readPage": {
+    "message": "Leer toda la página"
+  },
+  "shortcutsMac": {
+    "message": "⌥⇧P va al reproductor · Espacio o ⌥⇧R pausa · ← → cambia de frase · − + velocidad · ⌥-clic en una frase lee desde ahí"
+  },
+  "shortcutsOther": {
+    "message": "Alt+Shift+P va al reproductor · Espacio o Alt+Shift+R pausa · ← → cambia de frase · − + velocidad · Alt+clic en una frase lee desde ahí"
+  },
+  "statusNoVoices": {
+    "message": "Sin voces"
+  },
+  "hintAltClickMac": {
+    "message": "¿Se te pasó una frase? ⌥-clic en ella para leer desde ahí."
+  },
+  "hintAltClickOther": {
+    "message": "¿Se te pasó una frase? Alt+clic en ella para leer desde ahí."
+  },
+  "hintGotIt": {
+    "message": "Entendido"
+  },
+  "naturalOffer": {
+    "message": "Voz natural · $SIZE$",
+    "description": "Linha da voz natural nos Ajustes, antes do download",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "naturalDownload": {
+    "message": "Descargar",
+    "description": "Botão que baixa a voz natural"
+  },
+  "naturalDownloadLabel": {
+    "message": "Descargar la voz natural ($SIZE$)",
+    "description": "Nome acessível do botão que baixa a voz natural",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "naturalProgress": {
+    "message": "Descargando la voz natural… $PCT$",
+    "description": "Linha da voz natural nos Ajustes durante o download",
+    "placeholders": {
+      "pct": {
+        "content": "$1"
+      }
+    }
+  },
+  "naturalFailedShort": {
+    "message": "No se pudo descargar.",
+    "description": "Linha da voz natural nos Ajustes quando o download falha"
+  },
+  "naturalFailed": {
+    "message": "No se pudo descargar la voz natural. Inténtalo de nuevo en Ajustes.",
+    "description": "Cartão de erro quando o download da voz natural falha"
+  },
+  "naturalReady": {
+    "message": "Voz natural lista",
+    "description": "Anúncio para leitor de tela quando a voz natural fica pronta"
+  },
+  "statusNatural": {
+    "message": "Voz natural: $PCT$",
+    "description": "Pílula durante o download da voz natural (até 24 caracteres)",
+    "placeholders": {
+      "pct": {
+        "content": "$1"
+      }
+    }
+  },
+  "naturalFallback": {
+    "message": "La voz natural falló. La lectura siguió con $VOICE$.",
+    "description": "Cartão quando a voz natural falha e a leitura segue com uma voz do sistema",
+    "placeholders": {
+      "voice": {
+        "content": "$1"
+      }
+    }
+  }
+}

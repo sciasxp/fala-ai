@@ -1,0 +1,245 @@
+{
+  "extName": {
+    "message": "Fala Aí"
+  },
+  "extDescription": {
+    "message": "Reads the page aloud, highlighting each word as it goes."
+  },
+  "actionTitle": {
+    "message": "Read this page aloud (⌥⇧R)",
+    "description": "Dica do ícone da extensão; ⌥⇧R é o atalho"
+  },
+  "commandFocus": {
+    "message": "Go to the Fala Aí player"
+  },
+  "menuReadPage": {
+    "message": "Read this page"
+  },
+  "menuReadSelection": {
+    "message": "Read selection"
+  },
+  "menuReadFrom": {
+    "message": "Read from here"
+  },
+  "badgeCannotRead": {
+    "message": "Fala Aí can't read this page"
+  },
+  "play": {
+    "message": "Play"
+  },
+  "pause": {
+    "message": "Pause"
+  },
+  "replay": {
+    "message": "Listen again"
+  },
+  "speed": {
+    "message": "Speed"
+  },
+  "voice": {
+    "message": "Voice"
+  },
+  "close": {
+    "message": "Close and stop reading"
+  },
+  "moveLeft": {
+    "message": "Move to the left"
+  },
+  "moveRight": {
+    "message": "Move to the right"
+  },
+  "progress": {
+    "message": "Reading progress"
+  },
+  "noText": {
+    "message": "No text"
+  },
+  "statusPosition": {
+    "message": "Sentence $CURRENT$ of $TOTAL$",
+    "description": "Posição da leitura no player",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusLoading": {
+    "message": "Getting ready to read…"
+  },
+  "statusEmpty": {
+    "message": "Nothing to read on this page"
+  },
+  "statusEnded": {
+    "message": "Finished reading"
+  },
+  "announceReading": {
+    "message": "Reading"
+  },
+  "announcePaused": {
+    "message": "Paused"
+  },
+  "keySpace": {
+    "message": "Space"
+  },
+  "noVoices": {
+    "message": "No voices available. On macOS, add voices in System Settings › Accessibility › Spoken Content."
+  },
+  "selectText": {
+    "message": "Select some text on the page first."
+  },
+  "speechError": {
+    "message": "Couldn't read one sentence. Reading moved on to the next."
+  },
+  "voiceGroupWord": {
+    "message": "$LANG$ (highlights each word)",
+    "description": "Grupo de vozes com destaque palavra a palavra",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "voiceGroupSentence": {
+    "message": "$LANG$ (highlights the sentence only)",
+    "description": "Grupo de vozes sem eventos de palavra",
+    "placeholders": {
+      "lang": {
+        "content": "$1"
+      }
+    }
+  },
+  "statusEndedSummary": {
+    "message": "$SENTENCES$ sentences heard in $DURATION$",
+    "description": "Resumo ao fim da leitura: frases ouvidas e tempo de fala",
+    "placeholders": {
+      "sentences": {
+        "content": "$1"
+      },
+      "duration": {
+        "content": "$2"
+      }
+    }
+  },
+  "statusEndedSummaryOne": {
+    "message": "1 sentence heard in $DURATION$",
+    "description": "Resumo ao fim da leitura: frases ouvidas e tempo de fala",
+    "placeholders": {
+      "duration": {
+        "content": "$1"
+      }
+    }
+  },
+  "moreVoices": {
+    "message": "Show voices in other languages…",
+    "description": "Última opção do seletor de voz: revela os outros idiomas"
+  },
+  "voiceOnline": {
+    "message": "online",
+    "description": "Tag on the name of a voice that needs the internet"
+  },
+  "voiceUpgradeMac": {
+    "message": "Want a more natural voice? Download a Premium or Enhanced voice in System Settings › Accessibility › Spoken Content › System voice."
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "timeLeft": {
+    "message": "≈ $TIME$ left",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "timeLeftUnderMinute": {
+    "message": "under 1 min left"
+  },
+  "retry": {
+    "message": "Try again"
+  },
+  "readPage": {
+    "message": "Read the whole page"
+  },
+  "shortcutsMac": {
+    "message": "⌥⇧P goes to the player · Space or ⌥⇧R pauses · ← → changes sentence · − + speed · ⌥-click a sentence to read from there"
+  },
+  "shortcutsOther": {
+    "message": "Alt+Shift+P goes to the player · Space or Alt+Shift+R pauses · ← → changes sentence · − + speed · Alt+click a sentence to read from there"
+  },
+  "statusNoVoices": {
+    "message": "No voices"
+  },
+  "hintAltClickMac": {
+    "message": "Missed a sentence? ⌥-click it to read from there."
+  },
+  "hintAltClickOther": {
+    "message": "Missed a sentence? Alt+click it to read from there."
+  },
+  "hintGotIt": {
+    "message": "Got it"
+  },
+  "naturalOffer": {
+    "message": "Natural voice · $SIZE$",
+    "description": "Linha da voz natural nos Ajustes, antes do download",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "naturalDownload": {
+    "message": "Download",
+    "description": "Botão que baixa a voz natural"
+  },
+  "naturalDownloadLabel": {
+    "message": "Download the natural voice ($SIZE$)",
+    "description": "Nome acessível do botão que baixa a voz natural",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "naturalProgress": {
+    "message": "Downloading the natural voice… $PCT$",
+    "description": "Linha da voz natural nos Ajustes durante o download",
+    "placeholders": {
+      "pct": {
+        "content": "$1"
+      }
+    }
+  },
+  "naturalFailedShort": {
+    "message": "Couldn't download.",
+    "description": "Linha da voz natural nos Ajustes quando o download falha"
+  },
+  "naturalFailed": {
+    "message": "Couldn't download the natural voice. Try again in Settings.",
+    "description": "Cartão de erro quando o download da voz natural falha"
+  },
+  "naturalReady": {
+    "message": "Natural voice ready",
+    "description": "Anúncio para leitor de tela quando a voz natural fica pronta"
+  },
+  "statusNatural": {
+    "message": "Natural voice: $PCT$",
+    "description": "Pílula durante o download da voz natural (até 24 caracteres)",
+    "placeholders": {
+      "pct": {
+        "content": "$1"
+      }
+    }
+  },
+  "naturalFallback": {
+    "message": "The natural voice failed. Reading continued with $VOICE$.",
+    "description": "Cartão quando a voz natural falha e a leitura segue com uma voz do sistema",
+    "placeholders": {
+      "voice": {
+        "content": "$1"
+      }
+    }
+  }
+}

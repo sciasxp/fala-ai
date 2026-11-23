@@ -1,0 +1,59 @@
+// Funções puras sobre o texto extraído (sem DOM), cobertas por testes unitários.
+
+export interface Span {
+  start: number;
+  end: number;
+}
+
+const segmenters = new Map<string, Intl.Segmenter>();
+function segmenter(lang: string, granularity: 'sentence' | 'word'): Intl.Segmenter {
+  const key = `${lang}|${granularity}`;
+  let s = segmenters.get(key);
+  if (!s) segmenters.set(key, (s = new Intl.Segmenter(lang, { granularity })));
+  return s;
+}
+
+/** Frases com espaços aparados nas pontas; descarta trechos sem letra nem número. */
+export function segmentSentences(text: string, lang: string): Span[] {
+  const out: Span[] = [];
+  for (const s of segmenter(lang, 'sentence').segment(text)) {
+    const t = s.segment;
+    const start = s.index + (t.length - t.trimStart().length);
+    const end = s.index + t.trimEnd().length;
+    if (end > start && /[\p{L}\p{N}]/u.test(t)) out.push({ start, end });
+  }
+  return out;
+}
+
+/** Quantos caracteres faltam, a partir de idx, para terminar a palavra que contém idx. */
+export function wordLengthAt(text: string, idx: number, lang: string): number {
+  const seg = segmenter(lang, 'word').segment(text).containing(idx);
+  return seg ? seg.index + seg.segment.length - idx : 0;
+}
+
+/** Índice do último item com start <= off, ou -1. `items` precisa estar ordenado por start. */
+export function lastAtOrBefore(items: readonly { start: number }[], off: number): number {
+  let lo = 0;
+  let hi = items.length - 1;
+  let ans = -1;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    if (items[m]!.start <= off) {
+      ans = m;
+      lo = m + 1;
+    } else hi = m - 1;
+  }
+  return ans;
+}
+
+/** Texto todo entre colchetes: notas como [1], [editar], [carece de fontes]. */
+export function isBracketed(text: string): boolean {
+  return /^\s*\[[^\]]*\]\s*$/.test(text);
+}
+
+/** Spans que tocam [range.start, range.end), cortados nas bordas do intervalo. */
+export function clipSpans(spans: readonly Span[], range: Span): Span[] {
+  return spans
+    .filter((s) => s.end > range.start && s.start < range.end)
+    .map((s) => ({ start: Math.max(s.start, range.start), end: Math.min(s.end, range.end) }));
+}

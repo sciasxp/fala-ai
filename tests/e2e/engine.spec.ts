@@ -1,0 +1,294 @@
+import { expect, test, type Frame, type Page } from '@playwright/test';
+import { createReadStream, existsSync } from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { Transform } from 'node:stream';
+import { launch, type Harness } from './harness';
+
+// O motor neural: no iframe dentro de uma página comum (Zigzag) e, no leitor, no offscreen document (Chrome). O
+// Hugging Face é redirecionado para os arquivos locais (fora do git, em bench/models/kokoro-web/); sem eles, o teste aparece como pulado. É um
+// redirecionamento, não route.fulfill: com o corpo de 92 MB numa mensagem do DevTools, o navegador caía. O offscreen
+// não passa pelo route do Playwright: no e2e, ele recebe o servidor local como base (`e2eHf`) e pede direto a ele.
+const MODELS = path.resolve('bench/models/kokoro-web');
+const FILES: Record<string, string> = {
+  'onnx/model_quantized.onnx': 'model_quantized.onnx',
+  ...Object.fromEntries(['pf_dora', 'pm_alex', 'ef_dora', 'af_heart'].map((v) => [`voices/${v}.bin`, `${v}.bin`])),
+};
+const present = Object.values(FILES).every((f) => existsSync(path.join(MODELS, f)));
+
+interface Result {
+  samples: number;
+  at: number[];
+  charIndex: number[];
+}
+
+test.describe('motor neural', () => {
+  test.skip(!present, 'modelo do Kokoro ausente em bench/models/kokoro-web/');
+
+  let h: Harness;
+  let models: http.Server;
+  let modelsBase: string;
+  const remote: string[] = [];
+  /** Com o cache vazio, faz o download falhar (HTTP 500), como um Hugging Face fora do ar. */
+  let failHf = false;
+  const hf: string[] = [];
+  /** Caminhos pedidos ao servidor local direto pelo offscreen (sem passar pelo redirecionamento do Hugging Face). */
+  const served: string[] = [];
+
+  test.beforeAll(async () => {
+    models = http.createServer((req, res) => {
+      const direct = Object.entries(FILES).find(([p]) => req.url === `/${p}`);
+      if (direct) {
+        served.push(direct[0]);
+        if (failHf) return void res.writeHead(500).end();
+      }
+      const file = direct?.[1] ?? Object.values(FILES).find((f) => req.url === `/${f}`);
+      if (!file) return void res.writeHead(404).end();
+      res.writeHead(200, { 'access-control-allow-origin': '*', 'content-type': 'application/octet-stream' });
+      // ~40 MB/s: o download do modelo leva uns 2 s, o bastante para ver o progresso sem atrasar os testes.
+      const slow = new Transform({ transform: (chunk, _enc, done) => void setTimeout(() => done(null, chunk), 25) });
+      createReadStream(path.join(MODELS, file), { highWaterMark: 1 << 20 }).pipe(slow).pipe(res);
+    });
+    await new Promise<void>((r) => models.listen(0, '127.0.0.1', r));
+    modelsBase = `http://127.0.0.1:${(models.address() as AddressInfo).port}/`;
+
+    h = await launch('pt-BR');
+    await h.sw.evaluate((b) => chrome.storage.local.set({ e2eHf: b }), modelsBase);
+    await h.ctx.route('https://huggingface.co/**', (route) => {
+      if (failHf) return route.fulfill({ status: 500 });
+      const file = Object.entries(FILES).find(([p]) => route.request().url().endsWith(p))?.[1];
+      return file ? route.fulfill({ status: 302, headers: { location: modelsBase + file } }) : route.abort();
+    });
+    h.ctx.on('request', (r) => {
+      const u = r.url();
+      if (u.startsWith('https://huggingface.co/')) hf.push(u);
+      else if (!/^(chrome-extension|data|blob):/.test(u) && !u.startsWith(h.base) && !u.startsWith(modelsBase)) remote.push(u);
+    });
+  });
+
+  test.afterAll(async () => {
+    await h?.close();
+    models?.close();
+  });
+
+  async function engineIn(page: Page): Promise<Frame> {
+    const id = new URL(h.sw.url()).host;
+    await page.goto(`${h.base}artigo.html`);
+    await page.evaluate((src) => {
+      const f = document.createElement('iframe');
+      f.src = src;
+      f.style.cssText = 'position:fixed;width:0;height:0;border:0';
+      document.body.append(f);
+    }, `chrome-extension://${id}/engine.html`);
+    const frame = () => page.frames().find((f) => f.url().endsWith('/engine.html'));
+    await expect.poll(async () => (await frame()?.evaluate(() => 'falaEngine' in globalThis)) ?? false).toBe(true);
+    return frame()!;
+  }
+
+  const synth = (frame: Frame, text: string) =>
+    frame.evaluate(async (t) => {
+      const engine = (globalThis as unknown as {
+        falaEngine: { synth(...a: unknown[]): Promise<{ audio: Float32Array; events: { at: number; event: { charIndex: number } }[] }[]> };
+      }).falaEngine;
+      const chunks = await engine.synth(t, 'pt-BR', 'pf_dora', 1);
+      return chunks.map((c) => ({ samples: c.audio.length, at: c.events.map((e) => e.at), charIndex: c.events.map((e) => e.event.charIndex) }));
+    }, text);
+
+  test('sintetiza no iframe da página, com o normalizador e sem CDN', async () => {
+    const page = await h.ctx.newPage();
+    const frame = await engineIn(page);
+    const [r, ...rest]: Result[] = await synth(frame, 'Lá fora, a chuva caía às 21h30.');
+    expect(rest).toEqual([]);
+    expect(r!.samples).toBeGreaterThan(24000); // mais de 1 s de fala ("vinte e uma horas e trinta" incluído)
+    expect(r!.samples % 600).toBe(0);
+    expect(r!.charIndex).toEqual([0, 3, 9, 11, 17, 22, 25]);
+    r!.at.slice(1).forEach((t, i) => expect(t).toBeGreaterThan(r!.at[i]!));
+    expect(r!.at.at(-1)!).toBeLessThan(r!.samples / 24000);
+    expect(hf.length).toBeGreaterThan(0);
+    expect(remote).toEqual([]);
+    await page.close();
+  });
+
+  test('numa segunda página, o modelo e a voz vêm do cache', async () => {
+    const before = hf.length;
+    const page = await h.ctx.newPage();
+    const frame = await engineIn(page);
+    const [r] = await synth(frame, 'Ele demorou a responder.');
+    expect(r!.charIndex).toEqual([0, 4, 12, 14]);
+    expect(hf.length).toBe(before);
+    expect(remote).toEqual([]);
+    await page.close();
+  });
+
+  test('Ajustes: baixa a voz natural com progresso e a leitura troca para ela na frase seguinte', async () => {
+    // Do zero: sem o modelo no cache e sem a voz natural instalada.
+    await h.sw.evaluate(async () => {
+      await caches.delete('kokoro-v1');
+      await chrome.storage.local.remove(['neuralModel', 'voice:pt', 'voice:es', 'voice:en']);
+    });
+    const before = served.length;
+    const page = await h.ctx.newPage();
+    const url = `${h.base}artigo.html`;
+    await page.goto(url);
+    await h.runInTab(url, { type: 'toggle' });
+    const host = page.locator('#fala-ai-host');
+    const state = async () => JSON.parse((await host.getAttribute('data-state')) ?? '{}') as {
+      i: number; wordEvents: number; error: string | null; voiceName: string; loading: boolean; download: string;
+    };
+    await expect.poll(async () => (await state()).loading, { timeout: 10_000 }).toBe(false);
+    expect(await state()).toMatchObject({ download: 'offer', voiceName: expect.not.stringMatching(/^neural:/) });
+    await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0); // voz do sistema
+
+    // Pausada, a troca é previsível: depois da retomada, a frase atual termina na voz do sistema e a seguinte é natural.
+    await host.getByRole('button', { name: 'Pausar' }).click();
+    const gear = host.getByRole('button', { name: 'Ajustes' });
+    await gear.click();
+    const dialog = host.getByRole('dialog', { name: 'Ajustes' });
+    await expect(dialog.locator('.natural span')).toHaveText('Voz natural · 94 MB');
+    await dialog.getByRole('button', { name: 'Baixar a voz natural (94 MB)' }).click();
+    await expect(dialog.locator('.natural span')).toHaveText(/^Baixando a voz natural… \d+%$/);
+    await expect(host.locator('.status')).toHaveText(/^Voz natural: \d+%$/);
+    await expect(host.getByRole('combobox', { name: 'Voz' })).toBeFocused(); // o botão sumiu e o foco não se perdeu
+
+    await expect.poll(async () => (await state()).download, { timeout: 60_000 }).toBe('ready');
+    await expect(dialog.locator('.natural')).toBeHidden();
+    await expect(host.getByRole('status')).toHaveText('Voz natural pronta');
+    expect(await h.sw.evaluate(() => chrome.storage.local.get(['neuralModel', 'voice:pt', 'voice:es', 'voice:en']))).toEqual({
+      neuralModel: 'ready', 'voice:pt': 'neural:pf_dora', 'voice:es': 'neural:ef_dora', 'voice:en': 'neural:af_heart',
+    });
+    expect((await state()).voiceName).toBe('neural:pf_dora');
+    const select = host.getByRole('combobox', { name: 'Voz' });
+    await expect(select.locator('option:checked')).toHaveText('Dora (Natural, Brasil)');
+    expect(await select.locator('optgroup').first().locator('option').allTextContents()).toEqual(
+      expect.arrayContaining(['Dora (Natural, Brasil)', 'Alex (Natural, Brasil)']),
+    );
+    // Cada arquivo do download saiu do Hugging Face (o servidor local, no e2e) uma vez só.
+    for (const file of Object.keys(FILES)) expect(served.slice(before).filter((p) => p === file), file).toHaveLength(1);
+
+    await gear.click();
+    await host.getByRole('button', { name: 'Reproduzir' }).click();
+    await expect.poll(async () => (await engineTrace()).some((l) => / word$/.test(l)), { timeout: 30_000 }).toBe(true);
+    expect(page.frames().some((f) => f.url().endsWith('/engine.html'))).toBe(false); // no Chrome, o motor é o offscreen
+    expect((await state()).error).toBeNull();
+    expect(remote).toEqual([]);
+    await page.close();
+  });
+
+  test('o leitor lê com a voz neural: palavras, pausa, retomada e pulo', async () => {
+    const before = served.length;
+    const { page, host, state, diagnose } = await readNeural(true);
+
+    // O primeiro áudio espera o modelo (já em cache do teste anterior) e a sessão dos workers.
+    await expect.poll(async () => (await state()).wordEvents, { timeout: 60_000 }).toBeGreaterThan(2).catch(diagnose);
+    expect(await state()).toMatchObject({ playing: true, paused: false, error: null, stalls: 0 });
+
+    // Pausa: os eventos de palavra param junto com o relógio de áudio.
+    await host.getByRole('button', { name: 'Pausar' }).click();
+    expect((await state()).paused).toBe(true);
+    await page.waitForTimeout(300); // eventos já em voo
+    const frozen = (await state()).wordEvents;
+    await page.waitForTimeout(1500);
+    expect((await state()).wordEvents).toBe(frozen);
+    await host.getByRole('button', { name: 'Reproduzir' }).click();
+    await expect.poll(async () => (await state()).wordEvents, { timeout: 15_000 }).toBeGreaterThan(frozen);
+
+    // Passa de uma frase para a seguinte sozinho, com a seguinte já sintetizada.
+    await expect.poll(async () => (await state()).i, { timeout: 60_000 }).toBeGreaterThanOrEqual(2);
+
+    // Pulo (⌥-clique): para a frase atual e lê a clicada (a última), que o motor neural sintetiza do zero.
+    await page.getByText('Quando a noite chegou').click({ modifiers: ['Alt'] });
+    await expect.poll(async () => (await state()).i, { timeout: 15_000 }).toBe(4);
+    const atJump = (await state()).wordEvents;
+    await expect.poll(async () => (await state()).wordEvents, { timeout: 30_000 }).toBeGreaterThan(atJump);
+
+    // Chega ao fim sem travar e sem pedir nada fora do Hugging Face.
+    await expect.poll(async () => (await state()).playing, { timeout: 60_000 }).toBe(false);
+    expect(await state()).toMatchObject({ i: 5, error: null, stalls: 0 });
+    expect(served.length).toBe(before); // modelo e voz vieram do cache
+    expect(remote).toEqual([]);
+    await page.close();
+  });
+
+  // No Chrome de verdade, o iframe só tocava depois de um clique (AUTOPLAY_BLOCKED); o offscreen toca sem gesto. O
+  // Chromium do Playwright não reproduz esse bloqueio, então este teste só garante o caminho sem clique.
+  test('sem clique na página (ícone ou atalho), o offscreen toca', async () => {
+    const { page, state, diagnose } = await readNeural(false);
+    await expect.poll(async () => (await state()).wordEvents, { timeout: 60_000 }).toBeGreaterThan(2).catch(diagnose);
+    expect((await state()).error).toBeNull();
+    await page.close();
+  });
+
+  // Com AUDIO_PLAYBACK como único motivo, o Chrome fecha o offscreen depois de 30 s sem som, o que cortaria um
+  // download lento. Com WORKERS junto, ele deve continuar aberto.
+  test('o offscreen continua aberto depois de 35 s sem som', async () => {
+    test.setTimeout(60_000);
+    const count = () => h.sw.evaluate(async () =>
+      (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT' as chrome.runtime.ContextType] })).length);
+    expect(await count()).toBe(1);
+    await new Promise((r) => setTimeout(r, 35_000));
+    expect(await count()).toBe(1);
+  });
+
+  // Por último: deixa o cache sem o modelo.
+  test('voz natural que falha: a frase recomeça na voz do sistema e o cartão avisa até ser dispensado', async () => {
+    // O offscreen guarda o modelo e a voz na memória: fechado, o próximo abre do zero e precisa do cache vazio.
+    await h.sw.evaluate(async () => {
+      await chrome.offscreen.closeDocument().catch(() => {});
+      await caches.delete('kokoro-v1');
+    });
+    failHf = true;
+    try {
+      const { page, host, state, diagnose } = await readNeural(false);
+      let at = await state();
+      await expect.poll(async () => (at = await state()).voiceName, { timeout: 30_000 }).not.toMatch(/^neural:/).catch(diagnose);
+      // A mesma frase (a primeira), na segunda fala: a da voz natural falhou e esta é a do sistema.
+      expect(at).toMatchObject({ i: 0, uttId: 2, error: null, stalls: 0 });
+      const card = host.locator('.message p');
+      await expect(card).toHaveText(/^A voz natural falhou\. A leitura seguiu com .+\.$/);
+      await expect(host.getByRole('status')).toHaveText(/^A voz natural falhou\./);
+      await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0);
+      await expect.poll(async () => (await state()).i, { timeout: 20_000 }).toBeGreaterThan(0);
+      await expect(card).toHaveText(/^A voz natural falhou/); // o aviso não some quando a fala recomeça
+      expect(page.frames().some((f) => f.url().endsWith('/engine.html'))).toBe(false); // nenhum iframe na página
+      // Só nesta aba: a preferência continua a natural.
+      expect(await h.sw.evaluate(() => chrome.storage.local.get('voice:pt'))).toEqual({ 'voice:pt': 'neural:pf_dora' });
+
+      await host.getByRole('button', { name: 'Entendi' }).click();
+      await expect(host.locator('.message')).toBeHidden();
+      expect((await state()).playing).toBe(true);
+      await page.close();
+    } finally {
+      failHf = false;
+    }
+  });
+
+  /** Rastro do motor no offscreen (`falaEngine.trace`), pedido pelo background. */
+  const engineTrace = () =>
+    h.sw.evaluate(() => (globalThis as unknown as { falaTrace(): Promise<string[]> }).falaTrace()).then((t) => t ?? []);
+
+  /** Abre o artigo e lê com a voz neural. `gesture`: clica na página antes, como quem já interagiu com ela. */
+  async function readNeural(gesture: boolean) {
+    await h.sw.evaluate(() => chrome.storage.local.set({ neuralModel: 'ready', 'voice:pt': 'neural:pf_dora' }));
+    const page = await h.ctx.newPage();
+    const logs: string[] = [];
+    page.on('console', (m) => logs.push(`${m.type()}: ${m.text()}`));
+    const url = `${h.base}artigo.html`;
+    await page.goto(url);
+    if (gesture) await page.getByRole('heading', { name: 'Uma tarde no parque' }).click();
+    await h.runInTab(url, { type: 'toggle' });
+    const host = page.locator('#fala-ai-host');
+    const state = async () => JSON.parse((await host.getAttribute('data-state')) ?? '{}') as {
+      i: number; n: number; uttId: number; playing: boolean; paused: boolean; wordEvents: number; stalls: number;
+      error: string | null; voiceName: string; loading: boolean;
+    };
+    await expect.poll(async () => (await state()).loading, { timeout: 10_000 }).toBe(false);
+    expect((await state()).voiceName).toBe('neural:pf_dora');
+    /** Junta ao erro o estado do leitor, o rastro do offscreen e o console da página. */
+    const diagnose = async (e: Error): Promise<never> => {
+      const trace = await engineTrace();
+      throw new Error([e.message, `estado: ${JSON.stringify(await state())}`, 'offscreen:', ...trace, 'console:', ...logs].join('\n'));
+    };
+    return { page, host, state, diagnose };
+  }
+});

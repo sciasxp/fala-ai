@@ -1,0 +1,9 @@
+{
+  "prompt": "Structure: MARGIN RAIL ('O Dedo na Linha'). In the empty left margin of the article column, a slim vertical ink-navy rail about 44px wide sits exactly level with the line currently being read, like a finger pointing at the line; it moves down the margin as reading advances. The rail holds, top to bottom: a small amber circular play/pause button, a thin vertical progress track (yellow read portion), the tiny text '≈ 14 min' rotated or stacked, and a gear icon (Ajustes) and close X. A short amber tick connects the rail to the start of the highlighted sentence. No other overlay on the page. Design system to keep exactly (see reference image of the current player): panel ink navy #1F2A44 with raised layers #2C3858/#3A4769, text paper #EEF1F7, muted graphite #A9B3C7, highlighter yellow #FFD84D, amber #FF9F1C for the play button and the currently spoken word, macOS system sans-serif, rounded 16px panels and 8px controls, filled SVG icons, soft diffuse shadow plus a 1px light outline. On the web page, the sentence being read has a translucent yellow highlighter background with a thin amber underline, and the current word is solid amber with dark navy text. Calm, warm, unobtrusive browser-extension UI over a real Portuguese news article page (white background, serif body text in a centered ~680px column with wide empty margins, a heading 'Uma tarde no parque', several paragraphs). UI copy in Brazilian Portuguese. Desktop browser window 1440x900, realistic product screenshot, no device frame, no marketing text.",
+  "createdAt": "2026-11-18T20:04:41.728Z",
+  "tool": "impeccable generate-image",
+  "model": "gpt-image-2.5-flare",
+  "refs": [
+    "/private/tmp/claude-501/-Users-sciasxp-Projetos-fala-ai-mac/2c4abde4-961e-4543-8be7-000019a1aaf3/scratchpad/ref-player.png"
+  ]
+}

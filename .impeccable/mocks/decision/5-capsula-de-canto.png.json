@@ -1,0 +1,9 @@
+{
+  "prompt": "Structure: CORNER CAPSULE. A compact single-row ink-navy pill in the bottom-right corner of the page, about 300px wide: an amber circular play/pause button wrapped by a thin yellow circular progress ring, the text '≈ 14 min restantes', and on the right a gear icon (Ajustes) and close X. Next to it, show the settings popover opened upward from the gear: a small ink-navy card titled 'Ajustes' with a 'Voz' select showing 'Luciana (Aprimorada, Brasil)', a 'Velocidade' segmented control (0,75× 1× 1,25× 1,5× 2×) with 1× selected in amber, and a text button 'Mover para a esquerda'. Design system to keep exactly (see reference image of the current player): panel ink navy #1F2A44 with raised layers #2C3858/#3A4769, text paper #EEF1F7, muted graphite #A9B3C7, highlighter yellow #FFD84D, amber #FF9F1C for the play button and the currently spoken word, macOS system sans-serif, rounded 16px panels and 8px controls, filled SVG icons, soft diffuse shadow plus a 1px light outline. On the web page, the sentence being read has a translucent yellow highlighter background with a thin amber underline, and the current word is solid amber with dark navy text. Calm, warm, unobtrusive browser-extension UI over a real Portuguese news article page (white background, serif body text in a centered ~680px column with wide empty margins, a heading 'Uma tarde no parque', several paragraphs). UI copy in Brazilian Portuguese. Desktop browser window 1440x900, realistic product screenshot, no device frame, no marketing text.",
+  "createdAt": "2026-11-18T20:04:56.009Z",
+  "tool": "impeccable generate-image",
+  "model": "gpt-image-2.5-flare",
+  "refs": [
+    "/private/tmp/claude-501/-Users-sciasxp-Projetos-fala-ai-mac/2c4abde4-961e-4543-8be7-000019a1aaf3/scratchpad/ref-player.png"
+  ]
+}

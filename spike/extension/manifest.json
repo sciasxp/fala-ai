@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Fala Aí (spike)",
+  "version": "0.0.1",
+  "description": "Spike descartável: leitura em voz alta com chrome.tts e destaque de palavras.",
+  "permissions": ["activeTab", "scripting", "tts", "storage"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Ler página (Alt+Shift+R)" },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+R" } }
+  }
+}

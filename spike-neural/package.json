@@ -1,0 +1,15 @@
+{
+  "name": "fala-ai-spike-neural",
+  "version": "1.0.0",
+  "description": "Spike da fase 2: Kokoro no Zigzag (inferência e áudio)",
+  "scripts": {
+    "vendor": "mkdir -p extension/vendor/ort extension/vendor/espeak && cp node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded*.wasm node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded*.mjs extension/vendor/ort/ && rsync -a --exclude ru.data --exclude 'package*.json' --exclude '*.d.mts' node_modules/espeak-phonemizer/dist extension/vendor/espeak/"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "espeak-phonemizer": "^0.2.0",
+    "onnxruntime-web": "^1.31.1"
+  },
+  "private": true
+}
