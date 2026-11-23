@@ -4,6 +4,7 @@
 
 import { browser } from 'wxt/browser';
 import type { BackgroundMessage, ContentMessage, EngineMessage, EngineRequest, SpeechEvent } from './messages';
+import type { ModelId } from './neural/assets';
 import { NEURAL_PREFIX } from './voices';
 
 export interface SpeakRequest {
@@ -42,8 +43,8 @@ export function createTtsEngine(): SpeechEngine {
 const FRAME_TIMEOUT_MS = 15_000;
 
 export interface NeuralEngine extends SpeechEngine {
-  /** Baixa o modelo e as vozes; `onProgress` recebe a fração baixada (0 a 1). */
-  download(lang: string, onProgress: (pct: number) => void): Promise<void>;
+  /** Baixa o modelo e as vozes dele; `onProgress` recebe a fração baixada (0 a 1). */
+  download(model: ModelId, lang: string, onProgress: (pct: number) => void): Promise<void>;
   /** Descarta o motor depois de uma falha (o iframe e os workers, ou a reprodução da aba no offscreen); o próximo uso abre outro. */
   reset(): void;
 }
@@ -161,10 +162,10 @@ export function createNeuralEngine(onEvent: (id: number, event: SpeechEvent) => 
     resume: () => control('resume'),
     stop: () => control('stop'),
     reset: () => teardown?.('motor neural descartado'),
-    download(lang, onProgress) {
+    download(model, lang, onProgress) {
       return new Promise<void>((resolve, reject) => {
         pending = { resolve, reject, onProgress };
-        post({ to: 'fala-engine', type: 'download', lang }, (e) => {
+        post({ to: 'fala-engine', type: 'download', model, lang }, (e) => {
           pending = null;
           reject(e);
         });

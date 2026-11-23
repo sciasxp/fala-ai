@@ -5,8 +5,8 @@ import { buildDoc, offsetAt, pickRoot, rangeFor, spanOfRange, type ReadableDoc }
 import type { BackgroundMessage, ContentMessage, SelectionMode, SpeechEvent, VoiceInfo } from './messages';
 import { createNeuralEngine, createTtsEngine, type SpeechEngine } from './speech-engine';
 import { t, uiLang } from './i18n';
-import { downloadBytes, modelForLang } from './neural/assets';
-import { groupVoices, isNeuralVoice, langBase, NEURAL_DEFAULT, NEURAL_VOICES, pickVoice, voiceLabel } from './voices';
+import { downloadBytes, modelForLang, modelOf, type ModelId } from './neural/assets';
+import { groupVoices, isNeuralVoice, langBase, NEURAL_DEFAULT, NEURAL_PREFIX, NEURAL_VOICES, pickVoice, voiceLabel } from './voices';
 import { needsScroll } from './viewport';
 import { createPlayer, type DownloadState, type PlayerLayout, type PlayerView } from './player';
 import { clipSpans, lastAtOrBefore, wordLengthAt } from './text';
@@ -78,6 +78,8 @@ export function startReader(): void {
     started: false,
     // Voz natural: oferecida até ser baixada; `downloadPct` vai de 0 a 1.
     download: 'offer' as DownloadState['phase'], downloadPct: 0,
+    /** Modelos já baixados e o que está baixando agora (a oferta e o progresso mostram o tamanho dele). */
+    models: [] as ModelId[], downloadModel: null as ModelId | null,
     // Aviso no cartão até ser dispensado (a voz natural falhou e a leitura seguiu com a do sistema).
     notice: null as string | null,
     // A frase acabou enquanto a pausa chegava ao motor de voz: não há fala parada para retomar, o play fala a próxima.
@@ -305,10 +307,13 @@ export function startReader(): void {
     const siteVoiceKey = `siteVoice:${location.hostname}`;
     const prefs = await browser.storage.local.get({
       rate: 1, volume: 1, [layoutKey]: { side: 'right' }, [langVoiceKey]: '', [siteVoiceKey]: '', hintAltClick: false,
-      neuralModel: '',
+      neuralModel: '', neuralModels: [] as ModelId[],
     });
     let voices: VoiceInfo[] = [];
-    st.download = prefs.neuralModel === 'ready' ? 'ready' : 'offer';
+    // Quem baixou antes dos dois modelos só tem o Kokoro.
+    const saved = prefs.neuralModels as ModelId[];
+    st.models = saved.length ? saved : prefs.neuralModel === 'ready' ? ['kokoro'] : [];
+    st.download = st.models.length ? 'ready' : 'offer';
     st.rate = Number(prefs.rate);
     st.volume = Number(prefs.volume);
     // O player aparece antes das vozes: no Zigzag a lista pode levar alguns segundos.
@@ -356,6 +361,13 @@ export function startReader(): void {
 
     /** Escolhe a voz e a lembra: por idioma ou, se ela é de outro idioma (página marcada errado), só para o site. */
     function chooseVoice(voiceName: string, restart: boolean) {
+      // Voz de um modelo ainda não baixado: baixa com o progresso de sempre e só então troca; até lá, a voz atual segue.
+      if (isNeuralVoice(voiceName) && !hasModel(voiceName)) {
+        const model = modelOf(voiceName.slice(NEURAL_PREFIX.length));
+        if (st.download !== 'downloading') void downloadModel(model).then((ok) => ok && chooseVoice(voiceName, restart));
+        showVoices(); // o seletor volta para a voz atual
+        return;
+      }
       const chosen = voices.find((v) => v.voiceName === voiceName);
       if (chosen && langBase(chosen.lang) === langBase(lang)) {
         void browser.storage.local.set({ [langVoiceKey]: voiceName });
@@ -382,8 +394,9 @@ export function startReader(): void {
 
     async function loadVoices() {
       const system: VoiceInfo[] = (await send({ type: 'voices' })) ?? [];
-      voices = st.download === 'ready' ? [...system, ...NEURAL_VOICES] : system;
-      st.voiceName = pickVoice(voices, lang, { site: String(prefs[siteVoiceKey]), lang: String(prefs[langVoiceKey]) });
+      voices = st.models.length ? [...system, ...NEURAL_VOICES] : system;
+      // A voz inicial só vem de um modelo já baixado; as dos outros ficam na lista, para a pessoa escolher.
+      st.voiceName = pickVoice(voices.filter((v) => !isNeuralVoice(v.voiceName) || hasModel(v.voiceName)), lang, { site: String(prefs[siteVoiceKey]), lang: String(prefs[langVoiceKey]) });
       const groups = showVoices();
       st.loading = false;
       st.noVoices = !groups.primary.length && !groups.more.length;
@@ -398,31 +411,55 @@ export function startReader(): void {
      */
     async function downloadNeural() {
       if (st.download === 'downloading' || st.download === 'ready') return;
+      if (!(await downloadModel(modelForLang(lang)))) return;
+      // Baixar já é pedir pela voz: a natural padrão de cada idioma que ela cobre vira a preferida.
+      const defaults = Object.fromEntries(Object.entries(NEURAL_DEFAULT)
+        .filter(([, name]) => hasModel(name)).map(([base, name]) => [`voice:${base}`, name]));
+      Object.assign(prefs, defaults);
+      void browser.storage.local.set(defaults);
+      voices = [...voices, ...NEURAL_VOICES];
+      const current = voices.find((v) => v.voiceName === st.voiceName);
+      const natural = NEURAL_DEFAULT[langBase(current?.lang ?? lang)];
+      if (natural && hasModel(natural) && !isNeuralVoice(st.voiceName)) chooseVoice(natural, false);
+      showVoices();
+      render();
+    }
+
+    /** O modelo da voz (ou da voz `neural:...`) já está baixado? */
+    function hasModel(voiceName: string) {
+      return st.models.includes(modelOf(voiceName.slice(NEURAL_PREFIX.length)));
+    }
+
+    /**
+     * Baixa um modelo com o progresso no player e o guarda nas preferências. Na primeira vez, a falha deixa a oferta
+     * com "tentar de novo"; com outro modelo já baixado, o player volta ao normal e o cartão avisa.
+     */
+    async function downloadModel(model: ModelId): Promise<boolean> {
+      const first = !st.models.length;
       st.download = 'downloading';
       st.downloadPct = 0;
+      st.downloadModel = model;
       render();
       try {
-        await neural.download(lang, (pct) => {
+        await neural.download(model, lang, (pct) => {
           st.downloadPct = pct;
           render();
         });
       } catch (e) {
         console.warn('Fala Aí: download da voz natural', e);
-        st.download = 'failed';
-        st.error = t('naturalFailed');
+        st.download = first ? 'failed' : 'ready';
+        st.downloadModel = null;
+        if (first) st.error = t('naturalFailed');
+        else st.notice = t('naturalFailed');
         render();
-        return;
+        return false;
       }
-      const defaults = Object.fromEntries(Object.entries(NEURAL_DEFAULT).map(([base, name]) => [`voice:${base}`, name]));
-      Object.assign(prefs, defaults);
-      void browser.storage.local.set({ neuralModel: 'ready', ...defaults });
+      st.models = [...st.models, model];
+      void browser.storage.local.set({ neuralModel: 'ready', neuralModels: st.models });
       st.download = 'ready';
-      voices = [...voices, ...NEURAL_VOICES];
-      const current = voices.find((v) => v.voiceName === st.voiceName);
-      const natural = NEURAL_DEFAULT[langBase(current?.lang ?? lang)];
-      if (natural && !isNeuralVoice(st.voiceName)) chooseVoice(natural, false);
-      showVoices();
+      st.downloadModel = null;
       render();
+      return true;
     }
 
     /** "Tentar de novo" no erro de "sem vozes": a pessoa instalou vozes e quer começar sem recarregar. */
@@ -533,7 +570,7 @@ export function startReader(): void {
       canRetry: st.noVoices,
       // Sem texto carregado e sem ser falta de vozes, o único erro possível é "nada selecionado".
       canReadPage: st.error !== null && !doc && !st.noVoices,
-      download: { phase: st.download, pct: st.downloadPct, bytes: downloadBytes(modelForLang(lang)) },
+      download: { phase: st.download, pct: st.downloadPct, bytes: downloadBytes(st.downloadModel ?? modelForLang(lang)) },
       notice: st.notice,
     });
     if (import.meta.env.MODE === 'e2e') {

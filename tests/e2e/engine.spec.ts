@@ -133,7 +133,7 @@ test.describe('motor neural', () => {
     await h.sw.evaluate(async () => {
       await caches.delete('kokoro-v1');
       await caches.delete('kitten-mini-v1');
-      await chrome.storage.local.remove(['neuralModel', 'voice:pt', 'voice:es', 'voice:en']);
+      await chrome.storage.local.remove(['neuralModel', 'neuralModels', 'voice:pt', 'voice:es', 'voice:en']);
     });
     const before = served.length;
     const page = await h.ctx.newPage();
@@ -162,8 +162,8 @@ test.describe('motor neural', () => {
     await expect.poll(async () => (await state()).download, { timeout: 60_000 }).toBe('ready');
     await expect(dialog.locator('.natural')).toBeHidden();
     await expect(host.getByRole('status')).toHaveText('Voz natural pronta');
-    expect(await h.sw.evaluate(() => chrome.storage.local.get(['neuralModel', 'voice:pt', 'voice:es', 'voice:en']))).toEqual({
-      neuralModel: 'ready', 'voice:pt': 'neural:kt_beatriz', 'voice:es': 'neural:ef_dora', 'voice:en': 'neural:af_heart',
+    expect(await h.sw.evaluate(() => chrome.storage.local.get(['neuralModel', 'neuralModels', 'voice:pt', 'voice:es', 'voice:en']))).toEqual({
+      neuralModel: 'ready', neuralModels: ['kitten'], 'voice:pt': 'neural:kt_beatriz',
     });
     expect((await state()).voiceName).toBe('neural:kt_beatriz');
     const select = host.getByRole('combobox', { name: 'Voz' });
@@ -197,16 +197,32 @@ test.describe('motor neural', () => {
     await page.close();
   });
 
+  test('escolher uma voz do outro modelo baixa com progresso e troca para ela no fim', async () => {
+    const before = served.length;
+    await h.sw.evaluate(() => chrome.storage.local.set({ neuralModel: 'ready', neuralModels: ['kitten'], 'voice:pt': 'neural:kt_beatriz' }));
+    const page = await h.ctx.newPage();
+    const url = `${h.base}artigo.html`;
+    await page.goto(url);
+    await h.runInTab(url, { type: 'toggle' });
+    const host = page.locator('#fala-ai-host');
+    const state = async () => JSON.parse((await host.getAttribute('data-state')) ?? '{}') as { voiceName: string; loading: boolean; download: string; error: string | null };
+    await expect.poll(async () => (await state()).loading, { timeout: 10_000 }).toBe(false);
+    expect(await state()).toMatchObject({ voiceName: 'neural:kt_beatriz', download: 'ready' });
+    await host.getByRole('button', { name: 'Pausar' }).click();
+    await host.getByRole('button', { name: 'Ajustes' }).click();
+    await host.getByRole('combobox', { name: 'Voz' }).selectOption('neural:pf_dora');
+    await expect(host.getByRole('dialog', { name: 'Ajustes' }).locator('.natural span')).toHaveText(/^Baixando a voz natural… \d+%$/);
+    expect((await state()).voiceName).toBe('neural:kt_beatriz'); // até acabar, a voz atual segue
+    await expect.poll(async () => (await state()).voiceName, { timeout: 60_000 }).toBe('neural:pf_dora');
+    expect(await state()).toMatchObject({ download: 'ready', error: null });
+    expect(await h.sw.evaluate(() => chrome.storage.local.get(['neuralModels', 'voice:pt']))).toEqual({ neuralModels: ['kitten', 'kokoro'], 'voice:pt': 'neural:pf_dora' });
+    for (const file of ['onnx/model_quantized.onnx', 'voices/pf_dora.bin']) expect(served.slice(before).filter((p) => p === file), file).toHaveLength(1);
+    await page.close();
+  });
+
   test('o leitor lê com a voz neural: palavras, pausa, retomada e pulo', async () => {
     const before = served.length;
     const { page, host, state, diagnose } = await readNeural(true);
-    // O Kokoro não veio no download de pt-BR: é baixado agora, na primeira fala com uma voz dele, cada arquivo uma vez.
-    await expect.poll(async () => (await state()).wordEvents, { timeout: 90_000 }).toBeGreaterThan(0).catch(diagnose);
-    for (const file of ['onnx/model_quantized.onnx', 'voices/pf_dora.bin']) { // só a voz usada, não as outras do catálogo
-      expect(served.slice(before).filter((p) => p === file), file).toHaveLength(1);
-    }
-    const warm = served.length;
-
     // O primeiro áudio espera o modelo (já em cache do teste anterior) e a sessão dos workers.
     await expect.poll(async () => (await state()).wordEvents, { timeout: 60_000 }).toBeGreaterThan(2).catch(diagnose);
     expect(await state()).toMatchObject({ playing: true, paused: false, error: null, stalls: 0 });
@@ -233,7 +249,7 @@ test.describe('motor neural', () => {
     // Chega ao fim sem travar e sem pedir nada fora do Hugging Face.
     await expect.poll(async () => (await state()).playing, { timeout: 60_000 }).toBe(false);
     expect(await state()).toMatchObject({ i: 5, error: null, stalls: 0 });
-    expect(served.length).toBe(warm); // depois da primeira fala, nada mais é pedido
+    expect(served.length).toBe(before); // modelo e voz vieram do cache
     expect(remote).toEqual([]);
     await page.close();
   });
@@ -298,7 +314,7 @@ test.describe('motor neural', () => {
 
   /** Abre o artigo e lê com a voz neural. `gesture`: clica na página antes, como quem já interagiu com ela. */
   async function readNeural(gesture: boolean, voice = 'neural:pf_dora') {
-    await h.sw.evaluate((v) => chrome.storage.local.set({ neuralModel: 'ready', 'voice:pt': v }), voice);
+    await h.sw.evaluate((v) => chrome.storage.local.set({ neuralModel: 'ready', neuralModels: [v.startsWith('neural:kt_') ? 'kitten' : 'kokoro'], 'voice:pt': v }), voice);
     const page = await h.ctx.newPage();
     const logs: string[] = [];
     page.on('console', (m) => logs.push(`${m.type()}: ${m.text()}`));

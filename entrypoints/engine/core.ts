@@ -5,7 +5,7 @@ import { getPhonemes, initialize, setVoice } from 'espeak-phonemizer';
 import espeakData from 'espeak-phonemizer/dist/data/data.data?url'; // sem o ru.data (8,6 MB)
 import espeakManifest from 'espeak-phonemizer/dist/data/manifest.json?url';
 import espeakWasm from 'espeak-phonemizer/dist/wasm/espeak-ng.wasm?url';
-import { KITTEN_VOICES_PATH, modelForLang, modelOf, MODELS, voicePath, type ModelId } from '@/lib/neural/assets';
+import { KITTEN_VOICES_PATH, modelOf, MODELS, voicePath, type ModelId } from '@/lib/neural/assets';
 import kittenData from '@/lib/neural/kitten-espeak/data.data?url';
 import kittenManifest from '@/lib/neural/kitten-espeak/manifest.json';
 import { createEspeakTie } from '@/lib/neural/espeak';
@@ -206,11 +206,10 @@ export async function synth(text: string, lang: string, voiceName: string, speed
 }
 
 /**
- * Baixa o modelo da voz natural padrão do idioma da página e as vozes dele, avisando a fração baixada de 1% em 1%, e
- * abre a sessão. O que já está no cache conta como baixado. O outro modelo só é baixado quando se usa uma voz dele.
+ * Baixa o modelo pedido e as vozes dele, avisando a fração baixada de 1% em 1%, e
+ * abre a sessão. O que já está no cache conta como baixado.
  */
-async function download(lang: string, progress: (pct: number) => void) {
-  const model = modelForLang(lang);
+async function download(model: ModelId, lang: string, progress: (pct: number) => void) {
   const files = MODELS[model].files;
   const total = files.reduce((n, f) => n + f.bytes, 0);
   let done = 0;
@@ -246,7 +245,7 @@ export function createEngineHost(send: (msg: EngineMessage) => void): (m: Engine
     step?.(`mensagem ${m.type}${m.type === 'speak' ? ` ${m.id}` : ''}`);
     if (m.type === 'speak') playback.speak(m);
     else if (m.type === 'download') {
-      download(m.lang, (pct) => send({ from: 'fala-engine', type: 'progress', pct })).then(
+      download(m.model, m.lang, (pct) => send({ from: 'fala-engine', type: 'progress', pct })).then(
         () => send({ from: 'fala-engine', type: 'downloaded' }),
         (e: unknown) => send({ from: 'fala-engine', type: 'download-failed', error: String((e as Error)?.message ?? e) }),
       );
