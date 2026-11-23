@@ -288,6 +288,14 @@ export function startReader(): void {
     readDoc(next, Math.max(0, lastAtOrBefore(next.sentences, off)));
   }
 
+  // Com o player aberto, segurar ⌥ vira o cursor num dedo: a página avisa que um clique pula a leitura para ali.
+  // O estilo está em highlight.css; o mousemove cobre o ⌥ pressionado com a janela sem foco e o keyup perdido.
+  function syncAltCursor(e: KeyboardEvent | MouseEvent) {
+    const on = e.altKey && !!player && !player.host.hidden;
+    document.documentElement.classList.toggle('fala-ai-alt', on);
+  }
+  const clearAltCursor = () => document.documentElement.classList.remove('fala-ai-alt');
+
   async function init() {
     // O lado é lembrado por site: cada site tem widgets em cantos diferentes.
     const layoutKey = `layout:${location.hostname}`;
@@ -329,6 +337,10 @@ export function startReader(): void {
       },
     });
     document.addEventListener('click', onAltClick, true);
+    document.addEventListener('keydown', syncAltCursor, true);
+    document.addEventListener('keyup', syncAltCursor, true);
+    document.addEventListener('mousemove', syncAltCursor, true);
+    window.addEventListener('blur', clearAltCursor);
     render();
     await loadVoices();
 

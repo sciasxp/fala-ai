@@ -27,3 +27,8 @@
   text-underline-offset: 0.32em;
 }
 ::highlight(fala-word-dark) { background-color: rgba(255, 159, 28, 0.9); color: #1F2A44; }
+
+/* ⌥ pressionado com o player aberto: o cursor vira um dedo, porque o ⌥-clique pula a leitura para o trecho. Sobre o
+   próprio player, onde o ⌥-clique não faz nada, cada controle mantém o seu cursor. */
+html.fala-ai-alt, html.fala-ai-alt * { cursor: pointer !important; }
+html.fala-ai-alt #fala-ai-host { cursor: auto !important; }

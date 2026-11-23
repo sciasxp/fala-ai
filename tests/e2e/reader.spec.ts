@@ -289,6 +289,25 @@ test('⌥-clique num trecho pula a leitura para a frase clicada', async () => {
   await page.close();
 });
 
+test('segurar ⌥ com o player aberto vira o cursor num dedo', async () => {
+  const { page } = await openAndToggle('artigo.html');
+  const paragraph = page.getByText('Quando a noite chegou');
+  const cursor = () => paragraph.evaluate((el) => getComputedStyle(el).cursor);
+  await paragraph.hover();
+  expect(await cursor()).toBe('auto');
+  await page.keyboard.down('Alt');
+  await expect.poll(cursor).toBe('pointer');
+  await page.keyboard.up('Alt');
+  await expect.poll(cursor).toBe('auto');
+  // Player fechado: ⌥ não muda nada, o ⌥-clique só vale com ele aberto.
+  await close(page);
+  await page.keyboard.down('Alt');
+  await paragraph.hover({ position: { x: 2, y: 2 } });
+  expect(await cursor()).toBe('auto');
+  await page.keyboard.up('Alt');
+  await page.close();
+});
+
 const hintSaved = () => sw.evaluate(() => chrome.storage.local.get('hintAltClick'));
 
 test('dica de ⌥-clique: aparece na primeira leitura, some ao dispensar e não volta', async () => {
