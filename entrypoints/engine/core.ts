@@ -220,13 +220,16 @@ async function download(model: ModelId, lang: string, progress: (pct: number) =>
     if (pct !== last) progress((last = pct) / 100);
   };
   report(0);
+  step?.(`download ${model}: início`);
   for (const f of files) {
     let part = 0;
     await store(model, f.path, (n) => report(done + (part += n)));
     done += f.bytes;
     report(done);
+    step?.(`download ${model}: ${f.path} no cache`);
   }
   await Promise.all([getPool(model), model === 'kitten' ? useKittenEspeak() : useEspeak(lang)]);
+  step?.(`download ${model}: sessão pronta`);
 }
 
 // No e2e, o rastro de cada fala fica em `trace`, com o tempo em ms desde a abertura da página do motor.

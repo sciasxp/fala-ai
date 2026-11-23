@@ -364,7 +364,14 @@ export function startReader(): void {
       // Voz de um modelo ainda não baixado: baixa com o progresso de sempre e só então troca; até lá, a voz atual segue.
       if (isNeuralVoice(voiceName) && !hasModel(voiceName)) {
         const model = modelOf(voiceName.slice(NEURAL_PREFIX.length));
-        if (st.download !== 'downloading') void downloadModel(model).then((ok) => ok && chooseVoice(voiceName, restart));
+        if (st.download !== 'downloading') {
+          void downloadModel(model).then((ok) => {
+            if (!ok) return;
+            chooseVoice(voiceName, restart);
+            showVoices();
+            render();
+          });
+        }
         showVoices(); // o seletor volta para a voz atual
         return;
       }

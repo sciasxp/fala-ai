@@ -207,6 +207,12 @@ test.describe('motor neural', () => {
     await h.runInTab(url, { type: 'toggle' });
     const host = page.locator('#fala-ai-host');
     const state = async () => JSON.parse((await host.getAttribute('data-state')) ?? '{}') as { voiceName: string; loading: boolean; download: string; error: string | null };
+    const logs: string[] = [];
+    page.on('console', (m) => logs.push(`${m.type()}: ${m.text()}`));
+    const diagnose = async (e: Error): Promise<never> => {
+      throw new Error([e.message, `estado: ${JSON.stringify(await state())}`, `servidos: ${served.slice(before).join(', ')}`,
+        'offscreen:', ...(await engineTrace()).slice(-40), 'console:', ...logs].join('\n'));
+    };
     await expect.poll(async () => (await state()).loading, { timeout: 10_000 }).toBe(false);
     expect(await state()).toMatchObject({ voiceName: 'neural:kt_beatriz', download: 'ready' });
     await host.getByRole('button', { name: 'Pausar' }).click();
@@ -214,7 +220,7 @@ test.describe('motor neural', () => {
     await host.getByRole('combobox', { name: 'Voz' }).selectOption('neural:pf_dora');
     await expect(host.getByRole('dialog', { name: 'Ajustes' }).locator('.natural span')).toHaveText(/^Baixando a voz natural… \d+%$/);
     expect((await state()).voiceName).toBe('neural:kt_beatriz'); // até acabar, a voz atual segue
-    await expect.poll(async () => (await state()).voiceName, { timeout: 60_000 }).toBe('neural:pf_dora');
+    await expect.poll(async () => (await state()).voiceName, { timeout: 60_000 }).toBe('neural:pf_dora').catch(diagnose);
     expect(await state()).toMatchObject({ download: 'ready', error: null });
     expect(await h.sw.evaluate(() => chrome.storage.local.get(['neuralModels', 'voice:pt']))).toEqual({ neuralModels: ['kitten', 'kokoro'], 'voice:pt': 'neural:pf_dora' });
     for (const file of ['onnx/model_quantized.onnx', 'voices/pf_dora.bin']) expect(served.slice(before).filter((p) => p === file), file).toHaveLength(1);
