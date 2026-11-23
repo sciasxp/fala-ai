@@ -1,4 +1,4 @@
-// Um worker do pool do motor neural: uma sessão do Kokoro no ORT WASM com 1 thread. A página do motor não é
+// Um worker do pool do motor neural: uma sessão (Kokoro ou Kitten) no ORT WASM com 1 thread. A página do motor não é
 // cross-origin isolated, então o WASM não tem threads; o paralelismo vem de vários workers em frases diferentes.
 import * as ort from 'onnxruntime-web/wasm';
 
@@ -30,7 +30,8 @@ self.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
       speed: new ort.Tensor('float32', new Float32Array([data.speed]), [1]),
     });
     const audio = new Float32Array(out.waveform!.data as Float32Array);
-    const durations = new Float32Array(out.durations!.data as Float32Array);
+    // Kokoro: float32; Kitten: int64 (BigInt64Array, que o Float32Array não copia direto).
+    const durations = Float32Array.from(out.durations!.data as ArrayLike<number | bigint>, Number);
     post({ type: 'done', id: data.id, audio, durations }, [audio.buffer, durations.buffer]);
   } catch (e) {
     post({ type: 'error', id: data.type === 'run' ? data.id : undefined, error: String((e as Error)?.message ?? e) });

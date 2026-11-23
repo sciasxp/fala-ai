@@ -6,16 +6,23 @@ import path from 'node:path';
 import { Transform } from 'node:stream';
 import { launch, type Harness } from './harness';
 
-// O motor neural: no iframe dentro de uma página comum (Zigzag) e, no leitor, no offscreen document (Chrome). O
-// Hugging Face é redirecionado para os arquivos locais (fora do git, em bench/models/kokoro-web/); sem eles, o teste aparece como pulado. É um
+// O motor neural (Kokoro e Kitten): no iframe dentro de uma página comum (Zigzag) e, no leitor, no offscreen document (Chrome). O
+// Hugging Face é redirecionado para os arquivos locais (fora do git, em bench/models/kokoro-web/ e kitten-mini/); sem eles, o teste aparece como pulado. É um
 // redirecionamento, não route.fulfill: com o corpo de 92 MB numa mensagem do DevTools, o navegador caía. O offscreen
 // não passa pelo route do Playwright: no e2e, ele recebe o servidor local como base (`e2eHf`) e pede direto a ele.
-const MODELS = path.resolve('bench/models/kokoro-web');
-const FILES: Record<string, string> = {
-  'onnx/model_quantized.onnx': 'model_quantized.onnx',
-  ...Object.fromEntries(['pf_dora', 'pm_alex', 'ef_dora', 'af_heart'].map((v) => [`voices/${v}.bin`, `${v}.bin`])),
+const KOKORO_DIR = path.resolve('bench/models/kokoro-web');
+const KITTEN_DIR = path.resolve('bench/models/kitten-mini');
+/** Caminho no Hugging Face → arquivo local. */
+const KOKORO_FILES: Record<string, string> = {
+  'onnx/model_quantized.onnx': path.join(KOKORO_DIR, 'model_quantized.onnx'),
+  ...Object.fromEntries(['pf_dora', 'pm_alex', 'ef_dora', 'af_heart'].map((v) => [`voices/${v}.bin`, path.join(KOKORO_DIR, `${v}.bin`)])),
 };
-const present = Object.values(FILES).every((f) => existsSync(path.join(MODELS, f)));
+const KITTEN_FILES: Record<string, string> = {
+  'kitten_tts_2_mini.onnx': path.join(KITTEN_DIR, 'kitten_tts_2_mini.onnx'),
+  'voices_pt.npz': path.join(KITTEN_DIR, 'voices_pt.npz'),
+};
+const FILES: Record<string, string> = { ...KOKORO_FILES, ...KITTEN_FILES };
+const present = Object.values(FILES).every((f) => existsSync(f));
 
 interface Result {
   samples: number;
@@ -24,7 +31,7 @@ interface Result {
 }
 
 test.describe('motor neural', () => {
-  test.skip(!present, 'modelo do Kokoro ausente em bench/models/kokoro-web/');
+  test.skip(!present, 'modelos ausentes em bench/models/kokoro-web/ ou kitten-mini/');
 
   let h: Harness;
   let models: http.Server;
@@ -43,12 +50,12 @@ test.describe('motor neural', () => {
         served.push(direct[0]);
         if (failHf) return void res.writeHead(500).end();
       }
-      const file = direct?.[1] ?? Object.values(FILES).find((f) => req.url === `/${f}`);
+      const file = direct?.[1] ?? Object.values(FILES).find((f) => req.url === `/${path.basename(f)}`);
       if (!file) return void res.writeHead(404).end();
       res.writeHead(200, { 'access-control-allow-origin': '*', 'content-type': 'application/octet-stream' });
       // ~40 MB/s: o download do modelo leva uns 2 s, o bastante para ver o progresso sem atrasar os testes.
       const slow = new Transform({ transform: (chunk, _enc, done) => void setTimeout(() => done(null, chunk), 25) });
-      createReadStream(path.join(MODELS, file), { highWaterMark: 1 << 20 }).pipe(slow).pipe(res);
+      createReadStream(file, { highWaterMark: 1 << 20 }).pipe(slow).pipe(res);
     });
     await new Promise<void>((r) => models.listen(0, '127.0.0.1', r));
     modelsBase = `http://127.0.0.1:${(models.address() as AddressInfo).port}/`;
@@ -58,7 +65,7 @@ test.describe('motor neural', () => {
     await h.ctx.route('https://huggingface.co/**', (route) => {
       if (failHf) return route.fulfill({ status: 500 });
       const file = Object.entries(FILES).find(([p]) => route.request().url().endsWith(p))?.[1];
-      return file ? route.fulfill({ status: 302, headers: { location: modelsBase + file } }) : route.abort();
+      return file ? route.fulfill({ status: 302, headers: { location: modelsBase + path.basename(file) } }) : route.abort();
     });
     h.ctx.on('request', (r) => {
       const u = r.url();
@@ -121,10 +128,11 @@ test.describe('motor neural', () => {
     await page.close();
   });
 
-  test('Ajustes: baixa a voz natural com progresso e a leitura troca para ela na frase seguinte', async () => {
+  test('Ajustes: baixa a voz natural (o Kitten, padrão em pt-BR) com progresso e a leitura troca para ela na frase seguinte', async () => {
     // Do zero: sem o modelo no cache e sem a voz natural instalada.
     await h.sw.evaluate(async () => {
       await caches.delete('kokoro-v1');
+      await caches.delete('kitten-mini-v1');
       await chrome.storage.local.remove(['neuralModel', 'voice:pt', 'voice:es', 'voice:en']);
     });
     const before = served.length;
@@ -145,8 +153,8 @@ test.describe('motor neural', () => {
     const gear = host.getByRole('button', { name: 'Ajustes' });
     await gear.click();
     const dialog = host.getByRole('dialog', { name: 'Ajustes' });
-    await expect(dialog.locator('.natural span')).toHaveText('Voz natural · 94 MB');
-    await dialog.getByRole('button', { name: 'Baixar a voz natural (94 MB)' }).click();
+    await expect(dialog.locator('.natural span')).toHaveText('Voz natural · 90 MB');
+    await dialog.getByRole('button', { name: 'Baixar a voz natural (90 MB)' }).click();
     await expect(dialog.locator('.natural span')).toHaveText(/^Baixando a voz natural… \d+%$/);
     await expect(host.locator('.status')).toHaveText(/^Voz natural: \d+%$/);
     await expect(host.getByRole('combobox', { name: 'Voz' })).toBeFocused(); // o botão sumiu e o foco não se perdeu
@@ -155,16 +163,18 @@ test.describe('motor neural', () => {
     await expect(dialog.locator('.natural')).toBeHidden();
     await expect(host.getByRole('status')).toHaveText('Voz natural pronta');
     expect(await h.sw.evaluate(() => chrome.storage.local.get(['neuralModel', 'voice:pt', 'voice:es', 'voice:en']))).toEqual({
-      neuralModel: 'ready', 'voice:pt': 'neural:pf_dora', 'voice:es': 'neural:ef_dora', 'voice:en': 'neural:af_heart',
+      neuralModel: 'ready', 'voice:pt': 'neural:kt_beatriz', 'voice:es': 'neural:ef_dora', 'voice:en': 'neural:af_heart',
     });
-    expect((await state()).voiceName).toBe('neural:pf_dora');
+    expect((await state()).voiceName).toBe('neural:kt_beatriz');
     const select = host.getByRole('combobox', { name: 'Voz' });
-    await expect(select.locator('option:checked')).toHaveText('Dora (Natural, Brasil)');
-    expect(await select.locator('optgroup').first().locator('option').allTextContents()).toEqual(
-      expect.arrayContaining(['Dora (Natural, Brasil)', 'Alex (Natural, Brasil)']),
+    await expect(select.locator('option:checked')).toHaveText('Beatriz (Natural, Brasil)');
+    expect(await select.locator('option').allTextContents()).toEqual(
+      expect.arrayContaining(['Beatriz (Natural, Brasil)', 'Thiago (Natural, Brasil)', 'Dora (Natural, Brasil)', 'Alex (Natural, Brasil)']),
     );
-    // Cada arquivo do download saiu do Hugging Face (o servidor local, no e2e) uma vez só.
-    for (const file of Object.keys(FILES)) expect(served.slice(before).filter((p) => p === file), file).toHaveLength(1);
+    // Só o modelo da voz padrão veio do Hugging Face (o servidor local, no e2e), cada arquivo uma vez; o do Kokoro fica
+    // para quando se usar uma voz dele.
+    for (const file of Object.keys(KITTEN_FILES)) expect(served.slice(before).filter((p) => p === file), file).toHaveLength(1);
+    for (const file of Object.keys(KOKORO_FILES)) expect(served.slice(before).filter((p) => p === file), file).toHaveLength(0);
 
     await gear.click();
     await host.getByRole('button', { name: 'Reproduzir' }).click();
@@ -175,9 +185,27 @@ test.describe('motor neural', () => {
     await page.close();
   });
 
+  test('o leitor lê com o Kitten: frase a frase, até o fim, sem destaque de palavra', async () => {
+    test.setTimeout(180_000);
+    const before = served.length;
+    const { page, state, diagnose } = await readNeural(true, 'neural:kt_beatriz');
+    await expect.poll(async () => (await state()).i, { timeout: 90_000 }).toBeGreaterThanOrEqual(1).catch(diagnose);
+    await expect.poll(async () => (await state()).playing, { timeout: 150_000 }).toBe(false).catch(diagnose);
+    expect(await state()).toMatchObject({ i: 5, wordEvents: 0, error: null, stalls: 0 });
+    expect(served.length).toBe(before); // modelo e vozes vieram do cache
+    expect(remote).toEqual([]);
+    await page.close();
+  });
+
   test('o leitor lê com a voz neural: palavras, pausa, retomada e pulo', async () => {
     const before = served.length;
     const { page, host, state, diagnose } = await readNeural(true);
+    // O Kokoro não veio no download de pt-BR: é baixado agora, na primeira fala com uma voz dele, cada arquivo uma vez.
+    await expect.poll(async () => (await state()).wordEvents, { timeout: 90_000 }).toBeGreaterThan(0).catch(diagnose);
+    for (const file of ['onnx/model_quantized.onnx', 'voices/pf_dora.bin']) { // só a voz usada, não as outras do catálogo
+      expect(served.slice(before).filter((p) => p === file), file).toHaveLength(1);
+    }
+    const warm = served.length;
 
     // O primeiro áudio espera o modelo (já em cache do teste anterior) e a sessão dos workers.
     await expect.poll(async () => (await state()).wordEvents, { timeout: 60_000 }).toBeGreaterThan(2).catch(diagnose);
@@ -205,7 +233,7 @@ test.describe('motor neural', () => {
     // Chega ao fim sem travar e sem pedir nada fora do Hugging Face.
     await expect.poll(async () => (await state()).playing, { timeout: 60_000 }).toBe(false);
     expect(await state()).toMatchObject({ i: 5, error: null, stalls: 0 });
-    expect(served.length).toBe(before); // modelo e voz vieram do cache
+    expect(served.length).toBe(warm); // depois da primeira fala, nada mais é pedido
     expect(remote).toEqual([]);
     await page.close();
   });
@@ -236,6 +264,7 @@ test.describe('motor neural', () => {
     await h.sw.evaluate(async () => {
       await chrome.offscreen.closeDocument().catch(() => {});
       await caches.delete('kokoro-v1');
+      await caches.delete('kitten-mini-v1');
     });
     failHf = true;
     try {
@@ -268,8 +297,8 @@ test.describe('motor neural', () => {
     h.sw.evaluate(() => (globalThis as unknown as { falaTrace(): Promise<string[]> }).falaTrace()).then((t) => t ?? []);
 
   /** Abre o artigo e lê com a voz neural. `gesture`: clica na página antes, como quem já interagiu com ela. */
-  async function readNeural(gesture: boolean) {
-    await h.sw.evaluate(() => chrome.storage.local.set({ neuralModel: 'ready', 'voice:pt': 'neural:pf_dora' }));
+  async function readNeural(gesture: boolean, voice = 'neural:pf_dora') {
+    await h.sw.evaluate((v) => chrome.storage.local.set({ neuralModel: 'ready', 'voice:pt': v }), voice);
     const page = await h.ctx.newPage();
     const logs: string[] = [];
     page.on('console', (m) => logs.push(`${m.type()}: ${m.text()}`));
@@ -283,7 +312,7 @@ test.describe('motor neural', () => {
       error: string | null; voiceName: string; loading: boolean;
     };
     await expect.poll(async () => (await state()).loading, { timeout: 10_000 }).toBe(false);
-    expect((await state()).voiceName).toBe('neural:pf_dora');
+    expect((await state()).voiceName).toBe(voice);
     /** Junta ao erro o estado do leitor, o rastro do offscreen e o console da página. */
     const diagnose = async (e: Error): Promise<never> => {
       const trace = await engineTrace();

@@ -5,6 +5,7 @@ import { buildDoc, offsetAt, pickRoot, rangeFor, spanOfRange, type ReadableDoc }
 import type { BackgroundMessage, ContentMessage, SelectionMode, SpeechEvent, VoiceInfo } from './messages';
 import { createNeuralEngine, createTtsEngine, type SpeechEngine } from './speech-engine';
 import { t, uiLang } from './i18n';
+import { downloadBytes, modelForLang } from './neural/assets';
 import { groupVoices, isNeuralVoice, langBase, NEURAL_DEFAULT, NEURAL_VOICES, pickVoice, voiceLabel } from './voices';
 import { needsScroll } from './viewport';
 import { createPlayer, type DownloadState, type PlayerLayout, type PlayerView } from './player';
@@ -532,7 +533,7 @@ export function startReader(): void {
       canRetry: st.noVoices,
       // Sem texto carregado e sem ser falta de vozes, o único erro possível é "nada selecionado".
       canReadPage: st.error !== null && !doc && !st.noVoices,
-      download: { phase: st.download, pct: st.downloadPct },
+      download: { phase: st.download, pct: st.downloadPct, bytes: downloadBytes(modelForLang(lang)) },
       notice: st.notice,
     });
     if (import.meta.env.MODE === 'e2e') {

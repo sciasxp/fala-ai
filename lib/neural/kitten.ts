@@ -181,3 +181,48 @@ export function tokens(phonemes: string): number[] {
   }
   return [...ids, END_TOKEN, 0];
 }
+
+// ---- model.py: estilo e pós-processamento de cada trecho ---------------------------------------------------------
+
+export const SAMPLE_RATE = 24000;
+const STYLE_DIM = 256;
+/** Silêncio entre dois trechos da mesma frase. */
+const GAP_SAMPLES = 0.15 * SAMPLE_RATE;
+const FADE = 120; // ~5 ms
+
+/** Linha de estilo para uma entrada de n tokens (os pads e o "…" contam): `pack[min(n - 1, 509)]`, em cópia. */
+export function styleFor(pack: Float32Array, nTokens: number): Float32Array {
+  const row = Math.min(Math.max(nTokens, 1), pack.length / STYLE_DIM) - 1;
+  return pack.slice(row * STYLE_DIM, (row + 1) * STYLE_DIM);
+}
+
+/**
+ * Áudio de um trecho como o `_chunk` do kittenml: corta a pausa do começo (menos no primeiro trecho) e a do fim pelas
+ * durações do pad inicial e do final (um quadro fica), e aplica fades de 5 ms. `durations` tem uma por token.
+ */
+export function finishChunk(wave: Float32Array, durations: ArrayLike<number>, first: boolean): Float32Array {
+  let total = 0;
+  for (let i = 0; i < durations.length; i++) total += durations[i]!;
+  const perFrame = Math.max(1, Math.round(wave.length / Math.max(total, 1)));
+  const lead = first ? 0 : Math.max(0, durations[0]! - 1) * perFrame;
+  const trail = Math.max(0, durations[durations.length - 1]! - 1) * perFrame;
+  const keep = lead + trail + perFrame < wave.length;
+  const w = Float32Array.from(keep ? wave.subarray(lead, wave.length - trail) : wave, (x) => Math.max(-1, Math.min(1, x)));
+  const f = Math.min(FADE, Math.floor(w.length / 8));
+  for (let i = 0; i < f; i++) {
+    const gain = f > 1 ? i / (f - 1) : 0; // np.linspace(0, 1, f)
+    w[i]! *= gain;
+    w[w.length - 1 - i]! *= gain;
+  }
+  return w;
+}
+
+/** Os trechos de uma frase com o silêncio entre eles (não depois do último). */
+export function withGaps(parts: Float32Array[]): Float32Array[] {
+  return parts.map((p, i) => {
+    if (i === parts.length - 1) return p;
+    const out = new Float32Array(p.length + GAP_SAMPLES);
+    out.set(p);
+    return out;
+  });
+}

@@ -14,13 +14,20 @@ export const langBase = (lang: string) => lang.slice(0, 2).toLowerCase();
 export const NEURAL_PREFIX = 'neural:';
 export const isNeuralVoice = (voiceName: string) => voiceName.startsWith(NEURAL_PREFIX);
 
-/** Vozes naturais (Kokoro). Entram na lista depois do download do modelo; destacam cada palavra. */
+/**
+ * Vozes naturais. Entram na lista depois do download do modelo. As do Kokoro destacam cada palavra; as do Kitten
+ * ainda só a frase (o destaque por palavra delas é o passo 4 da fase 4).
+ */
 export const NEURAL_VOICES: VoiceInfo[] = [
-  ['pf_dora', 'pt-BR'], ['pm_alex', 'pt-BR'], ['ef_dora', 'es-ES'], ['af_heart', 'en-US'],
-].map(([id, lang]) => ({ voiceName: NEURAL_PREFIX + id, lang: lang!, remote: false, eventTypes: ['start', 'word', 'end', 'error'] }));
+  ['kt_beatriz', 'pt-BR', false], ['kt_camila', 'pt-BR', false], ['kt_rafael', 'pt-BR', false], ['kt_thiago', 'pt-BR', false],
+  ['pf_dora', 'pt-BR', true], ['pm_alex', 'pt-BR', true], ['ef_dora', 'es-ES', true], ['af_heart', 'en-US', true],
+].map(([id, lang, words]) => ({
+  voiceName: NEURAL_PREFIX + id, lang: lang as string, remote: false,
+  eventTypes: words ? ['start', 'word', 'end', 'error'] : ['start', 'end', 'error'],
+}));
 
 /** Voz natural padrão de cada idioma do produto, depois do download. */
-export const NEURAL_DEFAULT: Record<string, string> = { pt: 'neural:pf_dora', es: 'neural:ef_dora', en: 'neural:af_heart' };
+export const NEURAL_DEFAULT: Record<string, string> = { pt: 'neural:kt_beatriz', es: 'neural:ef_dora', en: 'neural:af_heart' };
 const hasWordEvents = (v: VoiceInfo) => v.eventTypes.includes('word');
 
 // Vozes "novidade" do macOS: efeitos sonoros, não leitura. Ficam fora da lista.
