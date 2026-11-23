@@ -1,6 +1,7 @@
 """Banca de escuta (fase 1): apura as notas coladas da página e junta com a velocidade e o tamanho de cada motor.
 
-Uso, dentro de bench/:  .venv/bin/python apurar.py out/notas.json
+Uso, dentro de bench/:  .venv/bin/python apurar.py out/notas.json   (rodada 2: out/r2/notas.json)
+A chave e as métricas são lidas da pasta do arquivo de notas.
 """
 
 import json
@@ -9,13 +10,12 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
 
 
 def main():
     notas = json.loads(Path(sys.argv[1]).read_text())
-    key = json.loads((HERE / 'out' / 'key.json').read_text())
-    metrics = json.loads((HERE / 'out' / 'metrics.json').read_text())
+    key = json.loads((Path(sys.argv[1]).parent / 'key.json').read_text())
+    metrics = json.loads((Path(sys.argv[1]).parent / 'metrics.json').read_text())
     rtf, size = defaultdict(list), {}
     for m in metrics:
         rtf[(m['engine'], m['voice'])].append(m['rtf'])

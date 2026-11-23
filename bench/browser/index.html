@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Teste de runtime: Kokoro × Kitten mini</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; }
+  body { max-width: 56rem; margin: 2rem auto; padding: 0 1rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { text-align: left; padding: .3rem .6rem; border-bottom: 1px solid #8884; font-variant-numeric: tabular-nums; }
+  audio { height: 28px; width: 220px; }
+  #log { white-space: pre-wrap; font: 12px ui-monospace, monospace; opacity: .8; }
+</style>
+<h1>Kokoro q8 × Kitten 2 mini (int8)</h1>
+<p>Cada modelo roda no ORT WASM com 1 thread, como um worker do motor da extensão. Leva alguns minutos; a página
+não grava nada fora do navegador.</p>
+<p><button id="rodar">Rodar</button> <button id="copiar" disabled>Copiar relatório</button> <span id="info"></span></p>
+<table><thead><tr><th>Motor</th><th>Voz</th><th>Texto</th><th>Áudio</th><th>Síntese</th><th>RTF</th><th>Ouvir</th></tr></thead><tbody id="linhas"></tbody></table>
+<p id="resumo"></p>
+<div id="log"></div>
+<script type="module" src="./main.ts"></script>
