@@ -1,0 +1,64 @@
+// Pool de workers WASM do motor neural: cada um com uma sessão do modelo, e cada trecho vai para o primeiro livre.
+import type { Session } from './models/model';
+import type { WorkerRequest, WorkerResponse } from './worker';
+
+/** O que o pool usa de um `Worker` (o real, ou um falso nos testes). */
+export interface WorkerLike {
+  onmessage: ((e: MessageEvent<WorkerResponse>) => void) | null;
+  onerror: ((e: ErrorEvent) => void) | null;
+  postMessage(msg: WorkerRequest, transfer: Transferable[]): void;
+}
+
+export interface WorkerPoolOptions {
+  spawn(): WorkerLike;
+  size: number;
+  /** Threads do WASM em cada worker. */
+  threads: number;
+  /** O arquivo ONNX, copiado para cada worker. */
+  model: Uint8Array;
+}
+
+/** Abre `size` workers com o modelo e resolve quando todos estão prontos; rejeita se algum não abrir. */
+export async function createWorkerPool({ spawn, size, threads, model }: WorkerPoolOptions): Promise<Session> {
+  const workers = await Promise.all(
+    Array.from({ length: size }, () => new Promise<WorkerLike>((resolve, reject) => {
+      const w = spawn();
+      w.onmessage = ({ data }) => (data.type === 'ready' ? resolve(w) : reject(new Error(
+        data.type === 'error' ? data.error : 'resposta inesperada do worker',
+      )));
+      w.onerror = (e) => reject(new Error(`worker: ${e.message}`));
+      w.postMessage({ type: 'init', model, threads }, []);
+    })),
+  );
+
+  const idle = [...workers];
+  const waiting: ((w: WorkerLike) => void)[] = [];
+  const pending = new Map<number, { resolve(r: { audio: Float32Array; durations: Float32Array }): void; reject(e: Error): void }>();
+  let nextId = 0;
+  for (const w of workers) {
+    w.onmessage = ({ data }) => {
+      if (data.type === 'ready' || data.id === undefined) return;
+      const p = pending.get(data.id);
+      pending.delete(data.id);
+      if (data.type === 'done') p?.resolve({ audio: data.audio, durations: data.durations });
+      else p?.reject(new Error(data.error));
+      const next = waiting.shift();
+      if (next) next(w);
+      else idle.push(w);
+    };
+  }
+  return {
+    run(ids, style, speed) {
+      return new Promise((resolve, reject) => {
+        const id = nextId++;
+        const send = (w: WorkerLike) => {
+          pending.set(id, { resolve, reject });
+          w.postMessage({ type: 'run', id, ids, style, speed }, [ids.buffer, style.buffer]);
+        };
+        const w = idle.shift();
+        if (w) send(w);
+        else waiting.push(send);
+      });
+    },
+  };
+}

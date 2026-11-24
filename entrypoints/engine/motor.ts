@@ -1,0 +1,84 @@
+// Monta o motor neural real (core.ts) para o iframe (main.ts, Zigzag) e o offscreen document (Chrome): os arquivos da
+// extensão (espeak), os workers WASM, o cache do navegador e os dois modelos.
+import { getPhonemes, initialize, setVoice } from 'espeak-phonemizer';
+import espeakData from 'espeak-phonemizer/dist/data/data.data?url'; // sem o ru.data (8,6 MB)
+import espeakManifest from 'espeak-phonemizer/dist/data/manifest.json?url';
+import espeakWasm from 'espeak-phonemizer/dist/wasm/espeak-ng.wasm?url';
+import { MODELS, type ModelId } from '@/lib/neural/catalog';
+import kittenData from '@/lib/neural/kitten-espeak/data.data?url';
+import kittenManifest from '@/lib/neural/kitten-espeak/manifest.json';
+import { createEspeakTie } from '@/lib/neural/espeak';
+import type { EspeakTie } from '@/lib/neural/kitten';
+import type { Phonemize } from '@/lib/neural/kokoro';
+import { createMotor } from './core';
+import { createKitten } from './models/kitten';
+import { createModelCache } from './model-cache';
+import { createKokoro } from './models/kokoro';
+import { retrying, type NaturalModel, type Session } from './models/model';
+import { createWorkerPool } from './worker-pool';
+
+// No e2e, o rastro de cada fala fica em `trace`, com o tempo em ms desde a abertura da página do motor.
+export const trace: string[] = [];
+export const step = import.meta.env.MODE === 'e2e' ? (s: string) => void trace.push(`${Math.round(performance.now())} ${s}`) : undefined;
+
+/**
+ * No e2e, o offscreen recebe outra base para os dois modelos no parâmetro `hf` (o Playwright não intercepta os pedidos
+ * dele); os caminhos de um e de outro não se repetem.
+ */
+const HF_OVERRIDE = (import.meta.env.MODE === 'e2e' && new URLSearchParams(location.search).get('hf')) || null;
+const url = (model: ModelId, path: string) => (HF_OVERRIDE ?? MODELS[model].base) + path;
+
+const cache = createModelCache({
+  open: (name) => caches.open(name),
+  fetch: (href) => fetch(href),
+  url,
+});
+
+/**
+ * Na página isolada (o offscreen do Chrome, com COOP/COEP no manifesto), o WASM tem threads: 1 worker com até 4 delas
+ * faz a primeira frase ~3× mais rápido que 3 workers de 1 thread (fase 9). Fora dela (o iframe no Zigzag), vários
+ * workers de 1 thread em frases diferentes.
+ */
+async function openPool(id: ModelId): Promise<Session> {
+  const model = await cache.asset(id, MODELS[id].model);
+  void cache.prune(id).catch((e: unknown) => console.warn('Fala Aí: limpeza do cache', e));
+  const cores = navigator.hardwareConcurrency || 4;
+  const threads = self.crossOriginIsolated ? Math.max(1, Math.min(4, cores - 1)) : 1;
+  const size = threads > 1 ? 1 : Math.max(1, Math.min(3, cores - 1));
+  step?.(`pool ${id}: ${size} worker(s) × ${threads} thread(s)`);
+  return createWorkerPool({
+    spawn: () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }),
+    size,
+    threads,
+    model,
+  });
+}
+
+let espeakReady: Promise<void> | null = null;
+let espeakVoice = '';
+
+/** O espeak do espeak-phonemizer, um por página, com a voz do último pedido (o do Kokoro). */
+async function phonemizerEspeak(voice: string): Promise<Phonemize> {
+  espeakReady ??= initialize({ wasm: espeakWasm, manifest: espeakManifest, data: espeakData });
+  await espeakReady;
+  if (voice !== espeakVoice) {
+    await setVoice(voice);
+    espeakVoice = voice;
+  }
+  return getPhonemes;
+}
+
+/** O espeak do Kitten: instância própria, com tie e os dados da revisão do treino (que vão na extensão). */
+async function tieEspeak(voice: string): Promise<EspeakTie> {
+  const data = new Uint8Array(await (await fetch(kittenData)).arrayBuffer());
+  return createEspeakTie(espeakWasm, { files: kittenManifest.files, data }, voice);
+}
+
+/** O pool de workers do modelo; se a abertura falhar, a próxima chamada tenta de novo em vez de repetir a falha. */
+const portsOf = (id: ModelId) => ({ session: retrying(() => openPool(id)), file: (path: string) => cache.asset(id, path) });
+const models: Record<ModelId, NaturalModel> = {
+  kokoro: createKokoro({ ...portsOf('kokoro'), espeak: phonemizerEspeak }),
+  kitten: createKitten({ ...portsOf('kitten'), espeak: tieEspeak }),
+};
+
+export const { synth, createEngineHost } = createMotor({ models, cache, step });
