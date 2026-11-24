@@ -19,7 +19,16 @@ Plano para dar ao espanhol as vozes do Kitten 2 mini, ao lado da Dora do Kokoro 
    contra o Kokoro pelo caminho do motor (`bench/browser/r7.bench.ts`; Dora e Alex), nos textos es1 a es4 de
    `bench/texts.json` (es3 diálogo e es4 notícia com "Dra.", "Sr.", "2,5 millones de euros" e um ano são novos).
    Decide se o Kitten entra em espanhol e quais vozes.
-   *Página pronta* em `bench/escuta-r7/index.html` (24 amostras às cegas); faltam as notas.
+   *Sem notas (2026-11-24):* ninguém da banca entende espanhol para avaliar `bench/escuta-r7/index.html` (24 amostras
+   às cegas). No lugar da escuta, duas medidas automáticas, nenhuma das duas decisiva:
+   - **Inteligibilidade, WER com o Whisper** (`bench/wer.py r7 es`, `whisper-large-v3-turbo`): Carmen, Diego e Lucía
+     1,9%; Javier, Dora e Alex 2,8%. Os 6,7% de todos no es4 vêm da referência ("Dra.", "Sr."), que todos leram
+     certo ("doctora", "señor"). Erros reais: Javier solta um "Le" no começo do es3 (o travessão), e Dora e Alex
+     leem "Lucía" como "Lucilla". Empate técnico, com leve vantagem do Kitten.
+   - **Naturalidade, UTMOS22** (`bench/utmos.py`, SpeechMOS `utmos22_strong`, treinado em inglês): Diego 3,42;
+     Dora 3,36; Carmen 3,18; Javier 3,13; Alex 3,10; Lucía 2,87, os dois motores misturados. Na calibração com a
+     rodada 5 (inglês, com notas da banca) o UTMOS contradiz a banca: põe o Michael (4,00, primeiro da banca) em
+     6º de 7 e o Danny (3,25) em 1º. Não serve para decidir.
 2. **Fonemizador em JS contra a referência**, como na fase 4: `g2p.json` com textos es, o pacote do espeak do Kitten
    com o espanhol, e o teste de `kitten.ts` em es.
    *Medido (2026-11-24):* `bench/kitten_g2p_es.py` grava o pacote `models/kitten-mini/espeak-es/` (o `es_dict` tem
@@ -31,3 +40,8 @@ Plano para dar ao espanhol as vozes do Kitten 2 mini, ao lado da Dora do Kokoro 
 3. **Normalizador es** para o que o espeak es errar (sonda antes das regras), nos dois motores.
 4. **Motor e catálogo:** vozes `kt_` es, `voices_es.npz` no download do Kitten, padrão do espanhol pela banca.
 5. **E2E e banca final** pelo caminho do motor.
+
+**Fase encerrada (2026-11-24); passos 3 a 5 suspensos.** Sem escuta e sem vitória clara nas medidas automáticas, vale
+o critério da fase 5: o Kitten não entra em espanhol, e a Dora do Kokoro segue como única voz. A correção do "ser" fica
+para quando o assunto voltar (os 18 textos seguem pulados em `tests/unit/kitten-es.test.ts`); a medida do passo 2
+continua válida. Reabre se alguém que fale espanhol der as notas da rodada 7.
