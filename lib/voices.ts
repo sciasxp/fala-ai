@@ -4,6 +4,7 @@
 // melhores vozes no topo; os outros idiomas do produto ficam atrás de "Mais vozes".
 
 import type { VoiceInfo } from './messages';
+import { isNeuralVoice, NEURAL_VOICES } from './neural/catalog';
 
 /** Idiomas do produto. Vozes de outros idiomas ficam fora, para a lista não virar um catálogo de 180 vozes. */
 export const PRODUCT_LANGS = ['pt', 'es', 'en'] as const;
@@ -29,19 +30,6 @@ export function textLang(declared: string, browserLang: string, detected?: Detec
   return base === langBase(browserLang) ? browserLang : top.language;
 }
 
-/** Vozes do motor neural: `neural:pf_dora`. As demais são do sistema. */
-export const NEURAL_PREFIX = 'neural:';
-export const isNeuralVoice = (voiceName: string) => voiceName.startsWith(NEURAL_PREFIX);
-
-/** Vozes naturais (Kitten em pt-BR, Kokoro). Entram na lista depois do download do modelo; destacam cada palavra. */
-export const NEURAL_VOICES: VoiceInfo[] = [
-  ['kt_beatriz', 'pt-BR'], ['kt_camila', 'pt-BR'], ['kt_rafael', 'pt-BR'], ['kt_thiago', 'pt-BR'],
-  ['pf_dora', 'pt-BR'], ['pm_alex', 'pt-BR'], ['ef_dora', 'es-ES'], ['am_michael', 'en-US'],
-  ['af_heart', 'en-US'],
-].map(([id, lang]) => ({ voiceName: NEURAL_PREFIX + id, lang: lang!, remote: false, eventTypes: ['start', 'word', 'end', 'error'] }));
-
-/** Voz natural padrão de cada idioma do produto, depois do download. Em inglês, a Michael (banca de 2026-11-24). */
-export const NEURAL_DEFAULT: Record<string, string> = { pt: 'neural:kt_beatriz', es: 'neural:ef_dora', en: 'neural:am_michael' };
 const hasWordEvents = (v: VoiceInfo) => v.eventTypes.includes('word');
 
 // Vozes "novidade" do macOS: efeitos sonoros, não leitura. Ficam fora da lista.

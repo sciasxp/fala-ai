@@ -4,10 +4,8 @@
 // Tudo num Shadow DOM, para não herdar nem vazar CSS da página.
 
 import { t, uiLang } from './i18n';
+import type { ModelId } from './neural/catalog';
 import { isQuality, voiceLabel, type GroupedVoices, type VoiceGroup } from './voices';
-
-/** Modelo da voz natural: o Kitten (só português) ou o Kokoro (português, espanhol e inglês). */
-export type NaturalModel = 'kitten' | 'kokoro';
 
 /**
  * Download da voz natural: oferta nos Ajustes (um botão por modelo ainda não baixado), progresso, falha (os botões
@@ -18,7 +16,7 @@ export interface DownloadState {
   /** Fração baixada, de 0 a 1. */
   pct: number;
   /** Modelos que ainda podem ser baixados, com o tamanho; o padrão do idioma da página vem primeiro. */
-  offers: { model: NaturalModel; bytes: number }[];
+  offers: { model: ModelId; bytes: number }[];
 }
 
 export interface PlayerState {
@@ -60,7 +58,7 @@ export interface PlayerActions {
   /** O painel Ajustes abriu: a frase lida pode ter ficado embaixo dele. */
   settingsOpened(): void;
   /** A pessoa pediu para baixar a voz natural com este modelo. */
-  downloadNeural(model: NaturalModel): void;
+  downloadNeural(model: ModelId): void;
   /** A pessoa dispensou o aviso do cartão. */
   dismissNotice(): void;
 }

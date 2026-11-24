@@ -5,7 +5,7 @@ import { getPhonemes, initialize, setVoice } from 'espeak-phonemizer';
 import espeakData from 'espeak-phonemizer/dist/data/data.data?url'; // sem o ru.data (8,6 MB)
 import espeakManifest from 'espeak-phonemizer/dist/data/manifest.json?url';
 import espeakWasm from 'espeak-phonemizer/dist/wasm/espeak-ng.wasm?url';
-import { KITTEN_VOICES_PATH, modelOf, MODELS, voicePath, type ModelId } from '@/lib/neural/assets';
+import { KITTEN_VOICES_PATH, modelOf, MODELS, voicePath, type ModelId } from '@/lib/neural/catalog';
 import kittenData from '@/lib/neural/kitten-espeak/data.data?url';
 import kittenManifest from '@/lib/neural/kitten-espeak/manifest.json';
 import { createEspeakTie } from '@/lib/neural/espeak';

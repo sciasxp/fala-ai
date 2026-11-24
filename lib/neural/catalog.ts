@@ -1,8 +1,23 @@
-// Arquivos de cada modelo da voz natural que a pessoa baixa uma vez: o modelo e as vozes dele. As revisões do Hugging
-// Face são fixas (veja o motor), então os tamanhos são exatos e dão o total do progresso mesmo sem Content-Length.
-// O pacote de dados do espeak do Kitten (900 KB) vai na própria extensão, não aqui.
+// Catálogo de modelos da voz natural: as vozes de cada modelo, o padrão de cada idioma e os arquivos que a pessoa baixa
+// uma vez (o modelo e as vozes dele). É o único lugar que diz de qual modelo é uma voz. As revisões do Hugging Face são
+// fixas (veja o motor), então os tamanhos são exatos e dão o total do progresso mesmo sem Content-Length. O pacote de
+// dados do espeak do Kitten (900 KB) vai na própria extensão, não aqui.
 
-import { langBase, NEURAL_DEFAULT, NEURAL_PREFIX, NEURAL_VOICES } from '../voices';
+import type { VoiceInfo } from '../messages';
+
+/** Vozes do motor neural: `neural:pf_dora`. As demais são do sistema. */
+export const NEURAL_PREFIX = 'neural:';
+export const isNeuralVoice = (voiceName: string) => voiceName.startsWith(NEURAL_PREFIX);
+
+/** Vozes naturais (Kitten em pt-BR, Kokoro). Entram na lista depois do download do modelo; destacam cada palavra. */
+export const NEURAL_VOICES: VoiceInfo[] = [
+  ['kt_beatriz', 'pt-BR'], ['kt_camila', 'pt-BR'], ['kt_rafael', 'pt-BR'], ['kt_thiago', 'pt-BR'],
+  ['pf_dora', 'pt-BR'], ['pm_alex', 'pt-BR'], ['ef_dora', 'es-ES'], ['am_michael', 'en-US'],
+  ['af_heart', 'en-US'],
+].map(([id, lang]) => ({ voiceName: NEURAL_PREFIX + id, lang: lang!, remote: false, eventTypes: ['start', 'word', 'end', 'error'] }));
+
+/** Voz natural padrão de cada idioma do produto, depois do download. Em inglês, a Michael (banca de 2026-11-24). */
+export const NEURAL_DEFAULT: Record<string, string> = { pt: 'neural:kt_beatriz', es: 'neural:ef_dora', en: 'neural:am_michael' };
 
 export type ModelId = 'kokoro' | 'kitten';
 
@@ -17,7 +32,8 @@ export interface ModelAssets {
 }
 
 /** As vozes do Kitten têm o prefixo `kt_`; as demais são do Kokoro. */
-export const modelOf = (voiceId: string): ModelId => (voiceId.startsWith('kt_') ? 'kitten' : 'kokoro');
+export const KITTEN_PREFIX = 'kt_';
+export const modelOf = (voiceId: string): ModelId => (voiceId.startsWith(KITTEN_PREFIX) ? 'kitten' : 'kokoro');
 const voiceId = (v: { voiceName: string }) => v.voiceName.slice(NEURAL_PREFIX.length);
 
 /** Kokoro com timestamps: as durações por token vêm daqui. */
@@ -50,7 +66,7 @@ export const MODELS: Record<ModelId, ModelAssets> = {
 };
 
 /** O modelo da voz natural padrão do idioma: o único baixado de início. */
-export const modelForLang = (lang: string): ModelId => modelOf((NEURAL_DEFAULT[langBase(lang)] ?? NEURAL_DEFAULT.pt!).slice(NEURAL_PREFIX.length));
+export const modelForLang = (lang: string): ModelId => modelOf((NEURAL_DEFAULT[lang.slice(0, 2).toLowerCase()] ?? NEURAL_DEFAULT.pt!).slice(NEURAL_PREFIX.length));
 
 export const downloadBytes = (model: ModelId) => MODELS[model].files.reduce((n, f) => n + f.bytes, 0);
 

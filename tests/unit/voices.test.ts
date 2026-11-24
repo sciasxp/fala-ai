@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { VoiceInfo } from '../../lib/messages';
-import { downloadBytes, MODELS, modelForLang, modelOf } from '../../lib/neural/assets';
-import { groupVoices, isQuality, NEURAL_DEFAULT, NEURAL_VOICES, pickVoice, textLang, voiceLabel } from '../../lib/voices';
+import { downloadBytes, MODELS, modelForLang, modelOf, NEURAL_DEFAULT, NEURAL_VOICES } from '../../lib/neural/catalog';
+import { groupVoices, isQuality, pickVoice, textLang, voiceLabel } from '../../lib/voices';
 
 const v = (voiceName: string, lang: string, word = true, remote = false): VoiceInfo => ({
   voiceName, lang, remote, eventTypes: word ? ['start', 'word', 'end'] : ['start', 'end'],

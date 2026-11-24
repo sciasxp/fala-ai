@@ -1,0 +1,39 @@
+# Fala Aí
+
+Extensão de navegador que lê em voz alta o texto da página aberta e destaca a frase e a palavra atuais.
+
+## Leitura
+
+**Leitor**:
+A extensão dentro da página lida: extrai o texto, desenha os destaques e liga o player à Narração.
+_Avoid_: content script (para o conceito), reader
+
+**Frase**:
+O trecho de texto que a fala trata como unidade: uma fala por vez, com eventos de início, palavra e fim.
+_Avoid_: sentença, utterance
+
+**Narração**:
+O andamento da leitura de uma página: qual frase está sendo falada, se está pausada, o que fazer quando a fala termina, falha ou trava, e quanto falta.
+_Avoid_: sessão, playback, leitura (para o andamento)
+
+## Vozes
+
+**Voz do sistema**:
+Uma voz que o sistema ou o navegador já trazem, falada pelo `chrome.tts`.
+_Avoid_: voz nativa, TTS (para a voz)
+
+**Voz natural**:
+Uma voz de um Modelo de voz natural, baixada uma vez e sintetizada no próprio navegador.
+_Avoid_: voz neural (na interface), voz local
+
+**Modelo de voz natural**:
+Uma rede de síntese (hoje Kokoro ou Kitten) com as suas vozes, o seu jeito de transformar uma frase em áudio e o tempo de cada palavra.
+_Avoid_: engine, motor (o motor é onde o modelo roda)
+
+**Catálogo de modelos**:
+A lista dos Modelos de voz natural com os arquivos, o tamanho do download e as vozes de cada um; é o que diz de qual modelo é uma voz.
+_Avoid_: registro, assets
+
+**Motor**:
+O lugar onde as vozes naturais rodam fora da página: o offscreen document no Chrome ou um iframe da extensão no Zigzag.
+_Avoid_: engine host, backend
