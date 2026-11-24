@@ -20,7 +20,7 @@ das rodadas de perguntas, todas aceitas, para a implementação começar numa se
 | 3 | Relay do offscreen | `refactor/relay-offscreen` | feito (27 e2e passando) |
 | 4 | Voz do sistema | `refactor/voz-sistema` | feito (27 e2e passando) |
 | 5 | Motor: montagem × lógica | `refactor/motor` | feito (27 e2e passando) |
-| 6 | Limpeza (itens pequenos) | `refactor/limpeza` | feito; e2e com a pessoa |
+| 6 | Limpeza (itens pequenos) | `refactor/limpeza` | feito (27 e2e passando) |
 
 Ponto de partida: 990 testes unitários (21 pulados quando falta o modelo ONNX local) e 27 e2e (1 pulado: screenshot).
 
