@@ -66,7 +66,7 @@ const loanword = (w: string) => LOANWORDS[w.toLowerCase()] ?? `${LOANWORDS[w.sli
  * Abreviações que o espeak do Kitten lê letra a letra ou pela metade ("Sr." → "esse erre", "pág." → "pag"); Av., obs.
  * e aprox. os dois erram. Sem o ponto, que o espeak do Kokoro lia como fim de frase ("senhor. Silva").
  */
-const ABBREVIATIONS: Record<string, string> = {
+export const ABBREVIATIONS: Record<string, string> = {
   sr: 'senhor', sra: 'senhora', srta: 'senhorita', prof: 'professor', profa: 'professora', 'pág': 'página',
   'págs': 'páginas', art: 'artigo', arts: 'artigos', av: 'avenida', tel: 'telefone', obs: 'observação',
   aprox: 'aproximadamente',

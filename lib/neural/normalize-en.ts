@@ -32,7 +32,7 @@ function money(sign: string, int: string, dec: string | undefined, scale: string
  * Abreviações com ponto antes de um nome: o espeak lia o ponto como fim de frase ("Dr. Patel" → "doctor. Patel", com
  * pausa) e algumas letra a letra ("Lt." → "L T", "Mt." → "M T", "Ms" → "M S"). Sai a palavra inteira, sem o ponto.
  */
-const TITLES: Record<string, string> = {
+export const TITLES: Record<string, string> = {
   dr: 'Doctor', mr: 'Mister', mrs: 'Missus', ms: 'Miz', prof: 'Professor', gen: 'General', sen: 'Senator',
   rep: 'Representative', gov: 'Governor', capt: 'Captain', lt: 'Lieutenant', sgt: 'Sergeant', col: 'Colonel',
   mt: 'Mount', ft: 'Fort', jan: 'January', feb: 'February', mar: 'March', apr: 'April', aug: 'August',
