@@ -1,0 +1,162 @@
+// Biblioteca de vozes: que vozes valem agora, quais modelos naturais estão baixados, o que oferecer, qual voz lembrar
+// e o que gravar depois de um download. Não desenha nada: o Leitor lê `state` e redesenha quando `onChange` avisa.
+
+import type { VoiceInfo } from './messages';
+import { downloadBytes, isNeuralVoice, modelForLang, modelOf, MODELS, NEURAL_PREFIX, NEURAL_VOICES, voicesOf, type ModelId } from './neural/catalog';
+import type { DownloadState } from './player';
+import { langBase, pickVoice, PRODUCT_LANGS } from './voices';
+
+/** O pedaço do `storage.local` que a biblioteca usa. */
+export interface VoiceStorage {
+  get(defaults: Record<string, unknown>): Promise<Record<string, unknown>>;
+  set(items: Record<string, unknown>): void;
+  remove(key: string): void;
+}
+
+export interface VoiceLibraryDeps {
+  storage: VoiceStorage;
+  /** Vozes do sistema (as do navegador). */
+  systemVoices(): Promise<VoiceInfo[]>;
+  /** Baixa um modelo natural; `onProgress` recebe a fração (0 a 1). */
+  download(model: ModelId, lang: string, onProgress: (pct: number) => void): Promise<void>;
+  /** O estado mudou (progresso, fase do download). */
+  onChange(): void;
+}
+
+/** Resultado de um download: `failed-first` é a falha sem nenhum modelo baixado antes. */
+export type DownloadResult = 'ok' | 'busy' | 'failed' | 'failed-first';
+
+export interface VoiceLibraryState {
+  /** Vozes da lista: as do sistema e, com algum modelo baixado, todas as naturais. */
+  readonly voices: VoiceInfo[];
+  readonly models: ModelId[];
+  readonly download: DownloadState['phase'];
+  readonly downloadPct: number;
+  /** Modelo baixando agora. */
+  readonly downloadModel: ModelId | null;
+}
+
+export interface VoiceLibrary {
+  readonly state: VoiceLibraryState;
+  /** Lê os modelos baixados (com a migração de quem só tinha o Kokoro). */
+  loadPrefs(): Promise<void>;
+  /** Busca as vozes do sistema e devolve a voz inicial (nunca de um modelo ainda não baixado). */
+  loadVoices(): Promise<string>;
+  /** A voz é de um modelo ainda não baixado? */
+  needsDownload(voiceName: string): boolean;
+  /** Lembra a voz escolhida: por idioma ou, se ela é de outro idioma (página marcada errado), só para o site. */
+  remember(voiceName: string): void;
+  /** Baixa um modelo e o guarda nas preferências. */
+  download(model: ModelId): Promise<DownloadResult>;
+  /**
+   * Depois de baixar o modelo pedido na oferta. Baixar já é pedir por ele: a primeira voz dele em cada idioma que cobre
+   * vira a preferida. Devolve a voz dele para o idioma da voz atual, se houver, para a leitura trocar.
+   */
+  adopt(model: ModelId, current: string): string | undefined;
+  /** A melhor voz do sistema no idioma da voz natural que falhou. */
+  systemFallback(current: string): VoiceInfo | undefined;
+  /** Modelos que ainda podem ser baixados, o padrão do idioma da página primeiro. */
+  offers(): { model: ModelId; bytes: number }[];
+}
+
+export function createVoiceLibrary(deps: VoiceLibraryDeps, lang: string, hostname: string): VoiceLibrary {
+  // Voz: preferida por idioma (`voice:pt`) e, para páginas com o idioma marcado errado, escolhida por site.
+  const langVoiceKey = `voice:${langBase(lang)}`;
+  const siteVoiceKey = `siteVoice:${hostname}`;
+  const saved = { lang: '', site: '' };
+  const st = {
+    voices: [] as VoiceInfo[], models: [] as ModelId[],
+    download: 'offer' as DownloadState['phase'], downloadPct: 0, downloadModel: null as ModelId | null,
+  };
+
+  const hasModel = (voiceName: string) => st.models.includes(modelOf(voiceName.slice(NEURAL_PREFIX.length)));
+  const withNatural = () => {
+    if (!st.voices.some((v) => isNeuralVoice(v.voiceName))) st.voices = [...st.voices, ...NEURAL_VOICES];
+  };
+
+  async function download(model: ModelId): Promise<DownloadResult> {
+    if (st.download === 'downloading') return 'busy';
+    const first = !st.models.length;
+    st.download = 'downloading';
+    st.downloadPct = 0;
+    st.downloadModel = model;
+    deps.onChange();
+    try {
+      await deps.download(model, lang, (pct) => {
+        st.downloadPct = pct;
+        deps.onChange();
+      });
+    } catch (e) {
+      console.warn('Fala Aí: download da voz natural', e);
+      // Na primeira vez, a oferta fica com "tentar de novo"; com outro modelo já baixado, o player volta ao normal.
+      st.download = first ? 'failed' : 'ready';
+      st.downloadModel = null;
+      return first ? 'failed-first' : 'failed';
+    }
+    st.models = [...st.models, model];
+    deps.storage.set({ neuralModel: 'ready', neuralModels: st.models });
+    st.download = 'ready';
+    st.downloadModel = null;
+    return 'ok';
+  }
+
+  return {
+    get state() {
+      return st;
+    },
+    async loadPrefs() {
+      const prefs = await deps.storage.get({ [langVoiceKey]: '', [siteVoiceKey]: '', neuralModel: '', neuralModels: [] });
+      saved.lang = String(prefs[langVoiceKey]);
+      saved.site = String(prefs[siteVoiceKey]);
+      // Quem baixou antes dos dois modelos só tem o Kokoro.
+      const models = prefs.neuralModels as ModelId[];
+      st.models = models.length ? models : prefs.neuralModel === 'ready' ? ['kokoro'] : [];
+      st.download = st.models.length ? 'ready' : 'offer';
+    },
+    async loadVoices() {
+      const system = (await deps.systemVoices()) ?? [];
+      st.voices = st.models.length ? [...system, ...NEURAL_VOICES] : system;
+      // A voz inicial só vem de um modelo já baixado; as dos outros ficam na lista, para a pessoa escolher.
+      const usable = st.voices.filter((v) => !isNeuralVoice(v.voiceName) || hasModel(v.voiceName));
+      return pickVoice(usable, lang, saved);
+    },
+    needsDownload: (voiceName) => isNeuralVoice(voiceName) && !hasModel(voiceName),
+    remember(voiceName) {
+      const chosen = st.voices.find((v) => v.voiceName === voiceName);
+      if (chosen && langBase(chosen.lang) === langBase(lang)) {
+        deps.storage.set({ [langVoiceKey]: voiceName });
+        deps.storage.remove(siteVoiceKey);
+      } else {
+        deps.storage.set({ [siteVoiceKey]: voiceName });
+      }
+    },
+    download,
+    adopt(model, current) {
+      const own = voicesOf(model);
+      const firstIn = (base: string) => own.find((v) => langBase(v.lang) === base)?.voiceName;
+      const defaults = Object.fromEntries(PRODUCT_LANGS.flatMap((base) => {
+        const name = firstIn(base);
+        return name ? [[`voice:${base}`, name]] : [];
+      }));
+      if (langVoiceKey in defaults) saved.lang = String(defaults[langVoiceKey]);
+      deps.storage.set(defaults);
+      withNatural();
+      const voice = st.voices.find((v) => v.voiceName === current);
+      const natural = firstIn(langBase(voice?.lang ?? lang));
+      return natural && natural !== current ? natural : undefined;
+    },
+    systemFallback(current) {
+      const natural = st.voices.find((v) => v.voiceName === current);
+      const system = st.voices.filter((v) => !isNeuralVoice(v.voiceName));
+      const name = pickVoice(system, natural?.lang ?? lang, {});
+      return system.find((v) => v.voiceName === name);
+    },
+    offers() {
+      const first = modelForLang(lang);
+      return (Object.keys(MODELS) as ModelId[])
+        .filter((m) => !st.models.includes(m))
+        .sort((a, b) => Number(b === first) - Number(a === first))
+        .map((model) => ({ model, bytes: downloadBytes(model) }));
+    },
+  };
+}
