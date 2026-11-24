@@ -15,7 +15,7 @@ das rodadas de perguntas, todas aceitas, para a implementação começar numa se
 
 | # | Candidato | Branch | Status |
 |---|---|---|---|
-| 1 | Cartão | `refactor/cartao` | a fazer |
+| 1 | Cartão | `refactor/cartao` | feito (27 e2e passando) |
 | 2 | Escolha de voz na Biblioteca | `refactor/escolha-voz` | a fazer |
 | 3 | Relay do offscreen | `refactor/relay-offscreen` | a fazer |
 | 4 | Voz do sistema | `refactor/voz-sistema` | a fazer |
@@ -47,6 +47,11 @@ O Cartão é a mensagem sob a Pílula. Hoje ela é decidida em três lugares: `s
 - **Correção:** a ação passa a sair do tipo da mensagem, e "ler a página" só aparece em "nada selecionado". Isso corrige o provável bug do `canReadPage` (`reader.ts:344`): "Ler seleção" sem texto e, depois, falha no 1º download mostravam "Ler a página" sob o erro de download. Um teste o reproduz primeiro.
 - **Glossário:** entram **Cartão** e **Pílula** no `GLOSSARY.md`.
 - **Testes:** unitários em Node para a tabela, a precedência (erro › aviso › resumo › vazio) e o bug. Os e2e do cartão e da dica ficam.
+- **Resultado:** `lib/card.ts` e 14 testes em `tests/unit/card.test.ts` (1004 unitários). O bug do `canReadPage` foi
+  reproduzido no teste antes do módulo existir e está corrigido. O `PlayerState` troca `error`, `notice`, `summary`,
+  `canRetry` e `canReadPage` por `card`. No estado do e2e, `error` e `notice` passam a trazer o tipo da mensagem em vez
+  do texto. Pela tabela, duas bordas mudam: "nada selecionado" durante uma leitura não some mais na frase seguinte
+  (só com texto novo ou play), e "sem vozes" continua no cartão enquanto o "tentar de novo" recarrega.
 
 ## 2. Escolha de voz na Biblioteca de vozes
 
