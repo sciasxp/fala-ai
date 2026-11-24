@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banca de escuta, rodada 6</title>
+<style>
+  :root { --bg: #fbfaf7; --fg: #1d1b18; --muted: #6b665e; --line: #e4e0d8; --card: #fff; --accent: #b45309; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171614; --fg: #ece8e1; --muted: #a49e94; --line: #34312c; --card: #201f1c; --accent: #f59e0b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 120px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .intro { color: var(--muted); margin: 0 0 24px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 20px; }
+  h2 { font-size: 1rem; margin: 0; }
+  .foco { color: var(--muted); font-size: .875rem; margin: 2px 0 8px; }
+  blockquote { margin: 0 0 12px; padding-left: 12px; border-left: 3px solid var(--accent); }
+  .clip { display: grid; grid-template-columns: 2rem 1fr; gap: 4px 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .letra { font-weight: 700; font-size: 1.125rem; grid-row: span 2; }
+  audio { width: 100%; height: 36px; }
+  .controles { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 4px; }
+  legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  fieldset label { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line);
+    border-radius: 8px; cursor: pointer; font-variant-numeric: tabular-nums; }
+  fieldset input { position: absolute; opacity: 0; }
+  fieldset input:checked + span { color: var(--bg); }
+  fieldset label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+  fieldset label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .obs { flex: 1 1 180px; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+    background: transparent; color: inherit; }
+  footer { position: fixed; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--line); }
+  footer div { max-width: 760px; margin: 0 auto; padding: 12px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  #progresso { flex: 1; color: var(--muted); }
+  button { font: inherit; padding: 8px 16px; border-radius: 9999px; border: 0; background: var(--accent); color: var(--bg);
+    font-weight: 600; cursor: pointer; }
+  #saida { width: 100%; height: 6rem; font: 12px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Banca de escuta, rodada 6</h1>
+  <p class="intro">Ouça todas as amostras de um texto antes de dar as notas e compare só dentro dele. Use fones.
+    1 = robótica ou difícil de entender, 3 = aceitável para ouvir um artigo, 5 = soa como uma pessoa lendo.
+    Marque “errou” quando alguma palavra, número ou sigla sair errada, e diga qual no campo ao lado.</p>
+  <div id="textos"></div>
+</main>
+<footer><div>
+  <span id="progresso" aria-live="polite"></span>
+  <button type="button" id="copiar">Copiar notas</button>
+  <textarea id="saida" hidden readonly aria-label="Notas em JSON"></textarea>
+</div></footer>
+<script src="clips.js"></script>
+<script>
+  const KEY = 'banca-escuta-notas-r6';
+  let notas = {};
+  try { notas = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { notas = {}; }
+  const salvar = () => { try { localStorage.setItem(KEY, JSON.stringify(notas)); } catch {} progresso(); };
+  const total = BANCA.reduce((n, t) => n + t.clips.length, 0);
+  const progresso = () => {
+    const feitas = Object.values(notas).filter((r) => r.nota).length;
+    document.getElementById('progresso').textContent = `${feitas} de ${total} amostras com nota`;
+  };
+
+  const raiz = document.getElementById('textos');
+  for (const t of BANCA) {
+    const sec = document.createElement('section');
+    sec.innerHTML = `<h2>${t.id}</h2><p class="foco">${t.foco}</p><blockquote lang="${t.lang}"></blockquote>`;
+    sec.querySelector('blockquote').textContent = t.text;
+    t.clips.forEach((id, i) => {
+      const letra = String.fromCharCode(65 + i);
+      const r = (notas[id] ??= {});
+      const div = document.createElement('div');
+      div.className = 'clip';
+      div.innerHTML = `<span class="letra" aria-hidden="true">${letra}</span>
+        <audio controls preload="none" src="clips/${id}.wav" aria-label="Amostra ${letra} de ${t.id}"></audio>
+        <div class="controles">
+          <fieldset><legend>Nota da amostra ${letra}</legend>
+            ${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="${id}" value="${n}" ${r.nota === n ? 'checked' : ''}><span>${n}</span></label>`).join('')}
+          </fieldset>
+          <label><input type="checkbox" class="erro" ${r.erro ? 'checked' : ''}> errou</label>
+          <input class="obs" type="text" placeholder="o que soou errado?" aria-label="Observação da amostra ${letra}">
+        </div>`;
+      div.querySelector('.obs').value = r.obs ?? '';
+      div.querySelectorAll('input[type=radio]').forEach((el) => el.onchange = () => { r.nota = Number(el.value); salvar(); });
+      div.querySelector('.erro').onchange = (e) => { r.erro = e.target.checked; salvar(); };
+      div.querySelector('.obs').oninput = (e) => { r.obs = e.target.value; salvar(); };
+      sec.append(div);
+    });
+    raiz.append(sec);
+  }
+  // Uma amostra por vez.
+  document.addEventListener('play', (e) => {
+    document.querySelectorAll('audio').forEach((a) => { if (a !== e.target) a.pause(); });
+  }, true);
+
+  document.getElementById('copiar').onclick = async () => {
+    const json = JSON.stringify(notas);
+    const saida = document.getElementById('saida');
+    try {
+      await navigator.clipboard.writeText(json);
+      document.getElementById('progresso').textContent = 'Notas copiadas. Cole na conversa.';
+    } catch {
+      saida.hidden = false;
+      saida.value = json;
+      saida.select();
+    }
+  };
+  progresso();
+</script>
+</body>
+</html>

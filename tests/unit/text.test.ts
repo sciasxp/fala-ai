@@ -20,6 +20,15 @@ describe('segmentSentences', () => {
     expect(slices('Oi.\n — \n…\nTchau.')).toEqual(['Oi.', 'Tchau.']);
   });
 
+  it('não quebra depois de abreviação de título ("Sr.", "Dr."), só na mesma linha', () => {
+    expect(slices('O Sr. Silva chegou. A Dra. Ana saiu. Fim.')).toEqual(['O Sr. Silva chegou.', 'A Dra. Ana saiu.', 'Fim.']);
+    const en = 'Dr. Patel said no. Mrs. Lee and Gen. Grant met on Sept. 3 in St. Louis. They left, etc. Then rain.';
+    expect(segmentSentences(en, 'en-US').map((s) => en.slice(s.start, s.end))).toEqual([
+      'Dr. Patel said no.', 'Mrs. Lee and Gen. Grant met on Sept. 3 in St. Louis.', 'They left, etc.', 'Then rain.',
+    ]);
+    expect(slices('Falou com o Dr.\nPedro chegou.')).toEqual(['Falou com o Dr.', 'Pedro chegou.']);
+  });
+
   it('offsets apontam para o texto original', () => {
     const text = '  Olá mundo.  ';
     const [s] = segmentSentences(text, 'pt-BR');

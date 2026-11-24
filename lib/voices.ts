@@ -36,11 +36,12 @@ export const isNeuralVoice = (voiceName: string) => voiceName.startsWith(NEURAL_
 /** Vozes naturais (Kitten em pt-BR, Kokoro). Entram na lista depois do download do modelo; destacam cada palavra. */
 export const NEURAL_VOICES: VoiceInfo[] = [
   ['kt_beatriz', 'pt-BR'], ['kt_camila', 'pt-BR'], ['kt_rafael', 'pt-BR'], ['kt_thiago', 'pt-BR'],
-  ['pf_dora', 'pt-BR'], ['pm_alex', 'pt-BR'], ['ef_dora', 'es-ES'], ['af_heart', 'en-US'],
+  ['pf_dora', 'pt-BR'], ['pm_alex', 'pt-BR'], ['ef_dora', 'es-ES'], ['am_michael', 'en-US'],
+  ['af_heart', 'en-US'],
 ].map(([id, lang]) => ({ voiceName: NEURAL_PREFIX + id, lang: lang!, remote: false, eventTypes: ['start', 'word', 'end', 'error'] }));
 
-/** Voz natural padrão de cada idioma do produto, depois do download. */
-export const NEURAL_DEFAULT: Record<string, string> = { pt: 'neural:kt_beatriz', es: 'neural:ef_dora', en: 'neural:af_heart' };
+/** Voz natural padrão de cada idioma do produto, depois do download. Em inglês, a Michael (banca de 2026-11-24). */
+export const NEURAL_DEFAULT: Record<string, string> = { pt: 'neural:kt_beatriz', es: 'neural:ef_dora', en: 'neural:am_michael' };
 const hasWordEvents = (v: VoiceInfo) => v.eventTypes.includes('word');
 
 // Vozes "novidade" do macOS: efeitos sonoros, não leitura. Ficam fora da lista.
