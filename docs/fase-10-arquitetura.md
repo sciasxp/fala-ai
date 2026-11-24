@@ -1,0 +1,31 @@
+# Fase 10 — Arquitetura: modelo de voz natural e narração
+
+Refatoração guiada por `/improve-codebase-architecture`. Dois candidatos escolhidos; comportamento do usuário inalterado.
+
+## Status
+
+| Candidato | Branch | Status |
+|---|---|---|
+| 1. Modelo de voz natural | `refactor/modelo-voz-natural` | Concluído; e2e 27 passou, 1 pulado (screenshot) |
+| 2. Narração | `refactor/narracao` | Concluído; e2e 27 passou, 1 pulado (screenshot) |
+
+Ambos entraram em `main` com merge `--no-ff` (`d8303b7`, `d3c4786`). Testes: 950 unitários (21 pulados quando o modelo ONNX não está em `bench/models/`).
+
+## 1. Modelo de voz natural
+
+- `lib/neural/catalog.ts` (antes `assets.ts`): modelos, arquivos, tamanhos, vozes, padrão por idioma, prefixos `neural:` e `kt_`. Dependência: `voices → catalog`.
+- `entrypoints/engine/models/`: `model.ts` (contrato: `synth` e `prepare` por idioma, `SynthChunk` com taxa de amostragem própria), `kokoro.ts`, `kitten.ts`.
+- `core.ts` só roteia; `playback.ts` não depende mais do Kokoro.
+- Desvios do desenho: uma porta extra de espeak (o carregador usa `?url` no navegador e caminho local no Node) e `onnxruntime-web` no lugar de `/wasm` nos testes.
+
+## 2. Narração
+
+- `lib/narration.ts`: frases, pausa, retomada, pulo, velocidade, voz, vigia de travamento, fallback da voz natural e tempo restante. Sem DOM.
+- Saída em três sinais: frase atual, palavra e estado. O erro de fala é o código `'speech'`; o texto é traduzido pelo leitor.
+- `lib/reader.ts` (628 → 431 linhas): página, destaque, vozes, downloads, avisos.
+- `lib/speech-engine.ts`: o adaptador do sistema registra o próprio listener de `speech-event`.
+- Testes: `tests/unit/narration.test.ts` (28, com timers falsos). O e2e "pausa: eventos atrasados…" saiu e virou unitário.
+
+## Pendências
+
+- Nenhuma no código. Mudança de comportamento possível: erros da página (como falha no download da voz natural) são limpos quando a fala volta, agora pelo `onChange` do leitor.
