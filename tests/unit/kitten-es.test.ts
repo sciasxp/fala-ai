@@ -25,7 +25,7 @@ describe.skipIf(!present)('fonemizador do Kitten em espanhol contra o kittenml',
   });
 
   // "ser": o espeak do WASM, mais novo que o do treino, lê sˈeɾ, e o do treino sˈer, com os mesmos dados. Pulados até a
-  // correção da saída do espeak es (fase 7, depois da banca da rodada 7).
+  // correção da saída do espeak es, suspensa com a fase 7.
   const SER = /(?<![\p{L}])ser(?![\p{L}])/iu;
   const name = (r: Ref) => r.text.slice(0, 60);
   for (const r of refs.filter((r) => SER.test(r.text))) it.skip(`"ser": ${name(r)}`);
