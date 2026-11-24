@@ -1,0 +1,116 @@
+# Fase 11 — Arquitetura: segunda rodada
+
+Segunda revisão com `/improve-codebase-architecture`, depois da fase 10 (v0.2.20). Este documento registra as decisões
+das rodadas de perguntas, todas aceitas, para a implementação começar numa sessão nova.
+
+## Processo
+
+- **Ordem:** #1 → #2 → #3 → #4 → #5 → limpeza.
+- **Por candidato:** um branch e testes primeiro. `npx tsc --noEmit`, `npx vitest run` e `npm run build` passando. A pessoa roda `npm run test:e2e` no próprio terminal, porque o Chromium do Playwright aborta na sessão do Claude Code. Depois, merge `--no-ff` em `main`.
+- **Push e remoção do branch:** só quando a pessoa pedir.
+- **Documentação:** ao fim de cada candidato, este arquivo ganha o status e o `PRODUCT.md` a contagem de testes. `CLAUDE.md` e `bench/` ficam fora dos commits.
+- **Hipóteses** (marcadas abaixo): só viram mudança de comportamento se um teste reproduzir o problema antes. Se não reproduzir, fica só a refatoração, e isso é registrado aqui.
+
+## Status
+
+| # | Candidato | Branch | Status |
+|---|---|---|---|
+| 1 | Cartão | `refactor/cartao` | a fazer |
+| 2 | Escolha de voz na Biblioteca | `refactor/escolha-voz` | a fazer |
+| 3 | Relay do offscreen | `refactor/relay-offscreen` | a fazer |
+| 4 | Voz do sistema | `refactor/voz-sistema` | a fazer |
+| 5 | Motor: montagem × lógica | `refactor/motor` | a fazer |
+| 6 | Limpeza (itens pequenos) | `refactor/limpeza` | a fazer |
+
+Ponto de partida: 990 testes unitários (21 pulados quando falta o modelo ONNX local) e 27 e2e (1 pulado: screenshot).
+
+## 1. Cartão
+
+O Cartão é a mensagem sob a Pílula. Hoje ela é decidida em três lugares: `st.error` e `st.notice` no Leitor, o `render()` e o `player.update()`. O player ainda deduz o tipo da mensagem por combinação de flags.
+
+- **Módulo:** `lib/card.ts` com `createCard`, sem DOM.
+- **O que decide:** só a mensagem do cartão (qual é, o tipo erro/aviso/info e a ação). O player continua fazendo a pílula, o anel e os anúncios para leitor de tela a partir dela.
+- **Dica do ⌥-clique:** fica no player. Ela só aparece quando o Cartão devolve mensagem nula.
+- **Saída:** um tipo com dados, como `{ kind: 'fallback', voice }`. O player traduz com `t()`. O nome da voz de reserva chega já formatado pelo Leitor.
+- **Entradas:** o Cartão tem estado próprio e recebe eventos nomeados pelo que aconteceu: `noVoices`, `voicesFound`, `nothingSelected`, `textLoaded`, `played`, `downloadFailed(first)`, `fellBack(voz)`, `voiceChosen`, `dismissed`, `closed`. O erro de fala e o resumo do fim ele lê da Narração, sem copiá-los.
+- **Regras de limpeza:** as de hoje, escritas num lugar só.
+
+  | Mensagem | Aparece quando | Some quando |
+  |---|---|---|
+  | sem vozes (erro, "tentar de novo") | lista de vozes vazia | as vozes aparecem |
+  | nada selecionado (erro, "ler a página") | "Ler seleção" sem texto | texto novo, play |
+  | 1º download falhou (erro) | falha sem modelo baixado | texto novo, play, a fala volta |
+  | download falhou (aviso) | falha com outro modelo já baixado | dispensar, voz escolhida, texto novo, fechar |
+  | troca para voz do sistema (aviso) | a voz natural falhou | dispensar, voz escolhida, texto novo, fechar |
+  | erro de fala | vem da Narração | regra da Narração |
+
+- **Correção:** a ação passa a sair do tipo da mensagem, e "ler a página" só aparece em "nada selecionado". Isso corrige o provável bug do `canReadPage` (`reader.ts:344`): "Ler seleção" sem texto e, depois, falha no 1º download mostravam "Ler a página" sob o erro de download. Um teste o reproduz primeiro.
+- **Glossário:** entram **Cartão** e **Pílula** no `GLOSSARY.md`.
+- **Testes:** unitários em Node para a tabela, a precedência (erro › aviso › resumo › vazio) e o bug. Os e2e do cartão e da dica ficam.
+
+## 2. Escolha de voz na Biblioteca de vozes
+
+Os dois caminhos de download (pelo seletor e pela oferta) e a troca para a voz do sistema hoje são encadeados no Leitor.
+
+- **Novos métodos da Biblioteca:** `choose(voz, restart)` e `adoptOffer(model)` fazem a sequência inteira. Baixam se faltar o modelo, trocam a voz pela Narração (port `setVoice`) e lembram a escolha.
+- **Retorno:** `'switched' | 'unchanged' | 'busy' | 'failed' | 'failed-first'`. O Leitor converte esse resultado em evento do Cartão (`voiceChosen`, `downloadFailed(first)`) e redesenha. A Biblioteca não conhece o Cartão.
+- **Criação:** a Biblioteca nasce junto com a Narração e lê o idioma por um getter, `lang: () => lang`. As chaves de preferência passam a ser calculadas no `loadPrefs`. Com isso somem o `let useSystemVoice` e os `library!`.
+- **Voz de reserva:** `library.fallback(vozAtual)` devolve a voz, a Narração a aplica e o Leitor manda o nome dela ao Cartão.
+- **"Um download por vez":** continua nos dois lugares. O motor natural protege o único slot pendente que tem; a Biblioteca decide o que a interface mostra.
+- **Testes:** unitários para `choose` (já baixado, precisa baixar, ocupado, falha com e sem modelo anterior) e para `adoptOffer`, com uma Narração falsa. O e2e "escolher uma voz do outro modelo…" continua como smoke.
+
+## 3. Relay do offscreen
+
+No Chrome, o caminho até o Motor está espalhado em três contextos: `engine-link.ts`, `background.ts` e `offscreen/main.ts`.
+
+- **Módulo:** `lib/offscreen-relay.ts`, com as três pontas.
+
+  | Função | Onde roda | O que leva |
+  |---|---|---|
+  | `offscreenLink(bus)` | Leitor | sai de `engine-link.ts` |
+  | `relayInBackground(bus, ensureOffscreen)` | background | casos `engine`, `engine-reset`, `offscreen-out` |
+  | `serveInOffscreen(bus, createEngineHost)` | offscreen | hosts por aba, `drop`, `trace` do e2e |
+
+- **Ports:** o bus (`send`, `onMessage`, `toTab`) e `ensureOffscreen` (`chrome.offscreen` + `getContexts`). Os entrypoints ficam com uma linha cada.
+- **Comportamento:** nenhum muda. A pendência da fase 3 (download esperando para sempre se o offscreen fechar) fica registrada. Talvez nem aconteça mais com o motivo `WORKERS`, o que não foi verificado. Um prazo de inatividade é uma decisão separada.
+- **Testes:** unitários com bus em memória: rota por aba, `drop` quando a aba fecha ou navega, `{ error }` quando o offscreen não abre, e duas abas sem cruzar eventos. Os e2e do offscreen ficam.
+
+## 4. Voz do sistema
+
+`createTtsEngine` só repassa as chamadas. O conhecimento real está no `background.ts`, sem testes.
+
+- **Módulo:** `entrypoints/background/system-voice.ts`, com `createSystemVoice({ tts, toTab })`.
+  - **Métodos:** `voices()` (espera até 3 s pela lista no macOS), `speak(tabId, req)`, `pause(tabId)`, `resume(tabId)`, `stop(tabId)` e `tabGone(tabId)`.
+  - **Dentro:** o contorno da fila depois da pausa (`ttsPaused`) e qual aba é a dona da fala.
+  - **Ports:** `chrome.tts` é um adapter e um tts falso é o outro.
+- **Background:** fica só com a composição (injeção do leitor, menus, relay e Voz do sistema).
+- **Hipótese, testar antes:** duas abas com a voz do sistema se interrompem em ciclo, porque o `interrupted` não é tratado e o vigia da Narração recomeça a frase. Se o teste com o tts falso confirmar:
+  - pausar, retomar e parar só agem se o pedido vier da aba dona da fala;
+  - a aba que perde a voz recebe `interrupted` com o id da frase atual, e a Narração trata isso como pausa (o play recomeça a frase). Vale também se outra extensão usar o tts.
+  - A mudança na Narração vem com testes próprios.
+
+## 5. Motor: montagem × lógica
+
+`core.ts` mistura singletons criados na importação com o pool de workers, o progresso do download e a rota. Nada disso pode ser testado em Node.
+
+- **`worker-pool.ts`:** `createWorkerPool({ spawn, size, threads })`, com fila, primeiro worker livre e falha. `spawn` devolve um `WorkerLike` (o real ou um falso).
+- **`core.ts`:** vira `createMotor({ models, cache, step })`, com `synth`, `download` (progresso total de 1% em 1%) e `createEngineHost`. É testável com modelos e cache falsos.
+- **`motor.ts`:** monta o motor real (assets `?url`, `Worker`, `caches`) e exporta o que os entrypoints usam hoje (`createEngineHost`, `synth`, `trace`, `step`). Os entrypoints não mudam.
+- **Hipótese, testar antes:** depois do init, o `onerror` do worker ainda é o `reject` do init, que já foi resolvido (`core.ts:54`). Um worker que cai deixaria as frases dele esperando o prazo de 60 s. Se o teste com worker falso confirmar:
+  - o worker que cai rejeita na hora as frases dele;
+  - o pool é descartado;
+  - a Narração cai para a voz do sistema em segundos, e a próxima voz natural abre um pool novo.
+
+## 6. Limpeza
+
+- `modelOfVoice(voiceName)` no Catálogo de modelos, no lugar dos `slice(NEURAL_PREFIX.length)` espalhados (`voice-library`, `reader`, `neural-engine`, `voices`, regex em `core`).
+- `finish()` no Kitten juntando `finishChunk` e `wordEvents`. Antes, um teste da borda do trecho curto: o `keep` de `finishChunk` pula o corte, mas `wordEvents` subtrai sempre.
+- `DownloadState` sai de `player.ts` e vai para a Biblioteca de vozes; o domínio deixa de importar da interface.
+- `messages.ts` usa `ModelId`, e `SpeakArgs` (`playback.ts`) passa a derivar de `EngineRequest`.
+- **Fica como está:** as métricas de e2e na Narração (`wordEvents`, `latencyMs`, `stalls`), porque o e2e precisa delas.
+
+## Não mexer
+
+Já são deep: `narration`, `playback`, `neural-engine`, `voice-library` (fora o #2), `model-cache`, `lib/neural/kokoro` e `kitten`, os normalizadores, `text`, `voices`, `catalog`, `models/*` e o interior do player (DOM e acessibilidade atrás de `update()`).
+
+A "Página lida" (#6 do relatório, Speculative) ficou fora: testá-la exigiria happy-dom ou jsdom, e há pouca evidência de bug.

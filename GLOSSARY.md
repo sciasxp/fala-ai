@@ -16,6 +16,14 @@ _Avoid_: sentença, utterance
 O andamento da leitura de uma página: qual frase está sendo falada, se está pausada, o que fazer quando a fala termina, falha ou trava, e quanto falta.
 _Avoid_: sessão, playback, leitura (para o andamento)
 
+**Pílula**:
+O player compacto no canto da página: play, progresso em anel e um status curto (tempo restante, fim, download).
+_Avoid_: player (para o conceito), barra
+
+**Cartão**:
+A mensagem sob a Pílula: um erro, um aviso que fica até ser dispensado, o resumo do fim ou a dica de primeiro uso.
+_Avoid_: toast, banner, notificação
+
 ## Vozes
 
 **Voz do sistema**:
