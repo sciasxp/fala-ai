@@ -58,7 +58,9 @@ const LOANWORDS: Record<string, string> = {
   chrome: 'crôumi', windows: 'uíndous', android: 'andróidi', spotify: 'ispótifai', uber: 'úber', like: 'láiqui',
   bug: 'bâgui', chat: 'chéti', feed: 'fídi', post: 'pôusti',
 };
-const LOANWORD = new RegExp(`(?<![\\p{L}\\p{N}-])(?:${Object.keys(LOANWORDS).join('|')})(?![\\p{L}\\p{N}-])`, 'giu');
+// O "s" opcional cobre o plural das palavras sem entrada própria ("iPhones" → "aifones").
+const LOANWORD = new RegExp(`(?<![\\p{L}\\p{N}-])(?:${Object.keys(LOANWORDS).join('|')})s?(?![\\p{L}\\p{N}-])`, 'giu');
+const loanword = (w: string) => LOANWORDS[w.toLowerCase()] ?? `${LOANWORDS[w.slice(0, -1).toLowerCase()]}s`;
 
 /**
  * Abreviações que o espeak do Kitten lê letra a letra ou pela metade ("Sr." → "esse erre", "pág." → "pag"); Av., obs.
@@ -112,7 +114,7 @@ function spell(word: string): string {
 export function normalizePtBR(text: string): string {
   return text
     .replace(SPOKEN_BY_CODE, '')
-    .replace(LOANWORD, (w) => LOANWORDS[w.toLowerCase()]!)
+    .replace(LOANWORD, loanword)
     .replace(ABBREVIATION, (_, a: string) => ABBREVIATIONS[a.toLowerCase()]!)
     .replace(DOMAIN_DOT, ' ponto ')
     .replace(MONEY, (_, int: string, cents?: string, scale?: string) => money(int, cents, scale))

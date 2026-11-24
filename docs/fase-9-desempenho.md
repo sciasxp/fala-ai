@@ -87,3 +87,19 @@ download.
    com voz neural ficaram mais curtos: "lê com a voz neural" 14,4 → 10,9 s, "sem clique, o offscreen toca" 2,9 → 1,9 s.
    **Falta no Zigzag** (validação manual, como a da fase 4): o motor lá é o iframe, que fica no pool de antes, mas o
    manifesto agora tem COOP/COEP, e não se sabe como o WebKit trata essas chaves.
+   *Versão (2026-11-24):* **v0.2.18** publicada (tag no commit `020ced7`, release no GitHub com o zip; o manifesto
+   do zip tem o COOP/COEP). O commit da versão só muda o `package.json` e o `package-lock.json`, então o e2e acima vale
+   para ela.
+4. **Validação manual no Zigzag** (com as pendências da fase 4), na v0.2.18, removendo a versão anterior antes:
+   - a extensão instala e o leitor abre com o manifesto novo (COOP/COEP);
+   - ler um artigo em pt com o Kitten: começa a falar, destaca palavra a palavra, pausa e retoma;
+   - escolher uma voz do Kokoro: baixa o segundo modelo com progresso e troca para ela;
+   - a primeira fala com o modelo já no cache sai em menos de 5 s numa frase curta (no Zigzag o motor segue com 3
+     workers de 1 thread, então a espera é a de antes da fase: ~1,2× a duração da primeira frase).
+   *Feito (2026-11-24):* **funciona no Zigzag** com a v0.2.18. Uma observação, fora do desempenho: "iPhones" saiu
+   lido cru, porque a tabela de estrangeirismos do normalizador pt (`lib/neural/normalize.ts`) só tinha o singular.
+   Corrigido para todas as palavras da tabela: o "s" do plural vai junto ("iPhones" → "aifones", "logins" →
+   "lóguins"), com 3 casos novos em `tests/unit/neural-normalize.test.ts`.
+
+**Fase concluída (2026-11-24).** No Chrome, a primeira fala sai ~3× mais rápido (threads no WASM do offscreen); no
+Zigzag, nada mudou e nada quebrou.
