@@ -9,7 +9,9 @@ const bench = resolve(root, 'bench');
 export default defineConfig({
   root: import.meta.dirname,
   define: { __ORT_DIST__: JSON.stringify(`/@fs${root}/node_modules/onnxruntime-web/dist/`) },
-  server: { port: 5199, fs: { allow: [root] } },
+  // COOP/COEP: a página fica cross-origin isolated e o WASM pode usar threads (perf.html, fase 9).
+  server: { port: 5199, fs: { allow: [root] }, headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' } },
+  worker: { format: 'es' },
   optimizeDeps: { exclude: ['onnxruntime-web'] },
   plugins: [{
     name: 'bench-files',

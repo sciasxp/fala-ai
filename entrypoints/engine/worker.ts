@@ -1,9 +1,9 @@
-// Um worker do pool do motor neural: uma sessão (Kokoro ou Kitten) no ORT WASM com 1 thread. A página do motor não é
-// cross-origin isolated, então o WASM não tem threads; o paralelismo vem de vários workers em frases diferentes.
+// Um worker do pool do motor neural: uma sessão (Kokoro ou Kitten) no ORT WASM, com as threads que o pool der (mais de
+// 1 só na página isolada; ver createPool em core.ts).
 import * as ort from 'onnxruntime-web/wasm';
 
 export type WorkerRequest =
-  | { type: 'init'; model: Uint8Array }
+  | { type: 'init'; model: Uint8Array; threads: number }
   | { type: 'run'; id: number; ids: BigInt64Array; style: Float32Array; speed: number };
 
 export type WorkerResponse =
@@ -15,10 +15,12 @@ const post = (msg: WorkerResponse, transfer: Transferable[] = []) => (self as un
 
 let session: ort.InferenceSession | null = null;
 
-self.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
+// As threads do WASM são workers que carregam este mesmo arquivo (onde o ORT está empacotado) com o nome
+// "em-pthread"; nelas quem responde às mensagens é o ORT, não o pool.
+if (!self.name.startsWith('em-pthread')) self.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
   try {
     if (data.type === 'init') {
-      ort.env.wasm.numThreads = 1;
+      ort.env.wasm.numThreads = data.threads;
       session = await ort.InferenceSession.create(data.model, { executionProviders: ['wasm'] });
       post({ type: 'ready' });
       return;
