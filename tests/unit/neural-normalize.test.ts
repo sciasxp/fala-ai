@@ -45,6 +45,10 @@ describe('normalizePtBR', () => {
     ['o Backend e o frontend', 'o bequende e o frontende'],
     ['Wi-Fi e e-mail', 'uaifai e imêiu'],
     ['baixe o app', 'baixe o ép'],
+    // Plural de palavra da tabela sem entrada própria: o "s" vai junto.
+    ['o uso do NFC em iPhones', 'o uso do ene éfe cê em aifones'],
+    ['iPads e smartphones', 'aipéds e ismartifones'],
+    ['dois logins', 'dois lóguins'],
   ])('estrangeirismo: "%s" → "%s"', (from, to) => expect(normalizePtBR(from)).toBe(to));
 
   it.each(['loginho', 'sitema', 'pós-site', 'chatice'])('não mexe em "%s"', (text) => {
