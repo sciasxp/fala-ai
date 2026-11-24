@@ -15,7 +15,7 @@ das rodadas de perguntas, todas aceitas, para a implementação começar numa se
 
 | # | Candidato | Branch | Status |
 |---|---|---|---|
-| 1 | Cartão | `refactor/cartao` | feito; e2e com a pessoa |
+| 1 | Cartão | `refactor/cartao` | feito (27 e2e passando) |
 | 2 | Escolha de voz na Biblioteca | `refactor/escolha-voz` | a fazer |
 | 3 | Relay do offscreen | `refactor/relay-offscreen` | a fazer |
 | 4 | Voz do sistema | `refactor/voz-sistema` | a fazer |
