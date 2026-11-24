@@ -1,7 +1,7 @@
 // Motor neural num iframe fora da vista, dentro da página lida (Zigzag; no Chrome ele roda no offscreen document).
 // O leitor conversa com ele por postMessage; o motor em si fica em core.ts.
 import type { EngineMessage, EngineRequest } from '@/lib/messages';
-import { createEngineHost, step, synth, trace } from './core';
+import { createEngineHost, step, synth, trace } from './motor';
 
 // O leitor é a página que embute este iframe. A resposta vai para ela sem restrição de origem (a origem da página
 // não é conhecida aqui): só leva o id da frase e o instante das palavras do texto que ela mesma mandou falar.

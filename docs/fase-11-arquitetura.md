@@ -19,7 +19,7 @@ das rodadas de perguntas, todas aceitas, para a implementação começar numa se
 | 2 | Escolha de voz na Biblioteca | `refactor/escolha-voz` | feito (27 e2e passando) |
 | 3 | Relay do offscreen | `refactor/relay-offscreen` | feito (27 e2e passando) |
 | 4 | Voz do sistema | `refactor/voz-sistema` | feito (27 e2e passando) |
-| 5 | Motor: montagem × lógica | `refactor/motor` | a fazer |
+| 5 | Motor: montagem × lógica | `refactor/motor` | feito (27 e2e passando) |
 | 6 | Limpeza (itens pequenos) | `refactor/limpeza` | a fazer |
 
 Ponto de partida: 990 testes unitários (21 pulados quando falta o modelo ONNX local) e 27 e2e (1 pulado: screenshot).
@@ -134,6 +134,18 @@ No Chrome, o caminho até o Motor está espalhado em três contextos: `engine-li
   - o worker que cai rejeita na hora as frases dele;
   - o pool é descartado;
   - a Narração cai para a voz do sistema em segundos, e a próxima voz natural abre um pool novo.
+- **Resultado:** 17 testes novos, 10 em `tests/unit/worker-pool.test.ts` e 7 em `tests/unit/motor.test.ts` (1070
+  unitários). Os entrypoints só trocaram o import de `core` por `motor`. O worker continua saindo com o mesmo hash no
+  build. Duas diferenças em relação ao plano:
+  - `createWorkerPool` recebe também `model`, o ONNX que vai no `init`.
+  - O `WorkerLike` ganhou `terminate`.
+  - **Hipótese confirmada.** Com um worker falso, o trecho do worker que cai depois do init ficava pendente para
+    sempre. Os 2 testes que reproduzem o problema ficaram vermelhos antes da correção.
+  - **Correção:** depois do init, o `onerror` descarta o pool inteiro. Os workers são encerrados, e os trechos em
+    andamento, na fila e os seguintes rejeitam na hora. `reopening` (em `worker-pool.ts`, no lugar do `retrying` em
+    `motor.ts`) abre um pool novo na próxima frase depois de uma quebra ou de uma abertura que falhou. O resto da
+    cadeia já tinha teste: a rejeição vira evento `error` no playback, e a Narração cai para a voz do sistema.
+  - **Sem teste no navegador:** nenhum e2e derruba um worker de verdade.
 
 ## 6. Limpeza
 

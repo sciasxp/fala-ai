@@ -1,184 +1,72 @@
-// Núcleo do motor neural, comum ao iframe (main.ts, Zigzag) e ao offscreen document (Chrome). Escolhe o Modelo de voz
-// natural da voz (models/) e dá a ele o pool de workers WASM, os arquivos do cache e o espeak; o modelo devolve, por
-// trecho da frase, o áudio e os eventos de palavra. A reprodução fica em playback.ts.
-import { getPhonemes, initialize, setVoice } from 'espeak-phonemizer';
-import espeakData from 'espeak-phonemizer/dist/data/data.data?url'; // sem o ru.data (8,6 MB)
-import espeakManifest from 'espeak-phonemizer/dist/data/manifest.json?url';
-import espeakWasm from 'espeak-phonemizer/dist/wasm/espeak-ng.wasm?url';
-import { modelOf, MODELS, type ModelId } from '@/lib/neural/catalog';
-import kittenData from '@/lib/neural/kitten-espeak/data.data?url';
-import kittenManifest from '@/lib/neural/kitten-espeak/manifest.json';
-import { createEspeakTie } from '@/lib/neural/espeak';
-import type { EspeakTie } from '@/lib/neural/kitten';
-import type { Phonemize } from '@/lib/neural/kokoro';
-import type { EngineMessage, EngineRequest } from '@/lib/messages';
-import { createKitten } from './models/kitten';
-import { createModelCache } from './model-cache';
-import { createKokoro } from './models/kokoro';
-import type { NaturalModel, Session, SynthChunk } from './models/model';
+// Núcleo do motor neural, comum ao iframe (Zigzag) e ao offscreen document (Chrome): escolhe o Modelo de voz natural
+// da voz, baixa os arquivos de um modelo avisando o progresso e dá a cada leitor a sua reprodução. Os modelos e o
+// cache chegam montados (motor.ts); a reprodução fica em playback.ts.
+import type { EngineMessage, EngineRequest } from '../../lib/messages';
+import { modelOf, MODELS, type ModelId } from '../../lib/neural/catalog';
+import type { ModelCache } from './model-cache';
+import type { NaturalModel, SynthChunk } from './models/model';
 import { createPlayback } from './playback';
-import type { WorkerRequest, WorkerResponse } from './worker';
 
-/**
- * No e2e, o offscreen recebe outra base para os dois modelos no parâmetro `hf` (o Playwright não intercepta os pedidos
- * dele); os caminhos de um e de outro não se repetem.
- */
-const HF_OVERRIDE = (import.meta.env.MODE === 'e2e' && new URLSearchParams(location.search).get('hf')) || null;
-const url = (model: ModelId, path: string) => (HF_OVERRIDE ?? MODELS[model].base) + path;
+export interface MotorDeps {
+  models: Record<ModelId, NaturalModel>;
+  cache: Pick<ModelCache, 'store'>;
+  /** Rastro do e2e. */
+  step?: (s: string) => void;
+}
 
-const cache = createModelCache({
-  open: (name) => caches.open(name),
-  fetch: (href) => fetch(href),
-  url,
-});
-const { store, asset, prune } = cache;
+export function createMotor({ models, cache, step }: MotorDeps) {
+  /** Sintetiza uma frase com o modelo da voz (`pf_dora`, `kt_beatriz`). */
+  async function synth(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
+    if (!/^[a-z]{2}_[a-z]+$/.test(voiceName)) throw new Error(`voz inválida: ${voiceName}`);
+    return models[modelOf(voiceName)].synth(text, lang, voiceName, speed);
+  }
 
-/**
- * Workers com uma sessão cada; cada trecho vai para o primeiro livre. Na página isolada (o offscreen do Chrome, com
- * COOP/COEP no manifesto), o WASM tem threads: 1 worker com até 4 delas faz a primeira frase ~3× mais rápido que 3
- * workers de 1 thread (fase 9). Fora dela (o iframe no Zigzag), vários workers de 1 thread em frases diferentes.
- */
-async function createPool(id: ModelId): Promise<Session> {
-  const model = await asset(id, MODELS[id].model);
-  void prune(id).catch((e: unknown) => console.warn('Fala Aí: limpeza do cache', e));
-  const cores = navigator.hardwareConcurrency || 4;
-  const threads = self.crossOriginIsolated ? Math.max(1, Math.min(4, cores - 1)) : 1;
-  const size = threads > 1 ? 1 : Math.max(1, Math.min(3, cores - 1));
-  step?.(`pool ${id}: ${size} worker(s) × ${threads} thread(s)`);
-  const workers = await Promise.all(
-    Array.from({ length: size }, () => new Promise<Worker>((resolve, reject) => {
-      const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-      w.onmessage = ({ data }: MessageEvent<WorkerResponse>) => (data.type === 'ready' ? resolve(w) : reject(new Error(
-        data.type === 'error' ? data.error : 'resposta inesperada do worker',
-      )));
-      w.onerror = (e) => reject(new Error(`worker: ${e.message}`));
-      w.postMessage({ type: 'init', model, threads } satisfies WorkerRequest);
-    })),
-  );
+  /**
+   * Baixa o modelo pedido e as vozes dele, avisando a fração baixada de 1% em 1%, e
+   * abre a sessão. O que já está no cache conta como baixado.
+   */
+  async function download(model: ModelId, lang: string, progress: (pct: number) => void) {
+    const files = MODELS[model].files;
+    const total = files.reduce((n, f) => n + f.bytes, 0);
+    let done = 0;
+    let last = -1;
+    const report = (bytes: number) => {
+      const pct = Math.min(100, Math.floor((bytes / total) * 100));
+      if (pct !== last) progress((last = pct) / 100);
+    };
+    report(0);
+    step?.(`download ${model}: início`);
+    for (const f of files) {
+      let part = 0;
+      await cache.store(model, f.path, (n) => report(done + (part += n)));
+      done += f.bytes;
+      report(done);
+      step?.(`download ${model}: ${f.path} no cache`);
+    }
+    await models[model].prepare(lang);
+    step?.(`download ${model}: sessão pronta`);
+  }
 
-  const idle = [...workers];
-  const waiting: ((w: Worker) => void)[] = [];
-  const pending = new Map<number, { resolve(r: { audio: Float32Array; durations: Float32Array }): void; reject(e: Error): void }>();
-  let nextId = 0;
-  for (const w of workers) {
-    w.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
-      if (data.type === 'ready' || data.id === undefined) return;
-      const p = pending.get(data.id);
-      pending.delete(data.id);
-      if (data.type === 'done') p?.resolve({ audio: data.audio, durations: data.durations });
-      else p?.reject(new Error(data.error));
-      const next = waiting.shift();
-      if (next) next(w);
-      else idle.push(w);
+  /**
+   * Motor de um leitor (uma aba): reprodução própria e o download, com as respostas saindo por `send`. O modelo, as
+   * vozes e o pool de workers são da página toda.
+   */
+  function createEngineHost(send: (msg: EngineMessage) => void): (m: EngineRequest) => void {
+    const playback = createPlayback(synth, (id, event) => {
+      step?.(`${id}: ${event.type}${event.errorMessage ? ` (${event.errorMessage})` : ''}`);
+      send({ from: 'fala-engine', type: 'event', id, event });
+    }, step);
+    return (m) => {
+      step?.(`mensagem ${m.type}${m.type === 'speak' ? ` ${m.id}` : ''}`);
+      if (m.type === 'speak') playback.speak(m);
+      else if (m.type === 'download') {
+        download(m.model, m.lang, (pct) => send({ from: 'fala-engine', type: 'progress', pct })).then(
+          () => send({ from: 'fala-engine', type: 'downloaded' }),
+          (e: unknown) => send({ from: 'fala-engine', type: 'download-failed', error: String((e as Error)?.message ?? e) }),
+        );
+      } else playback[m.type]();
     };
   }
-  return {
-    run(ids, style, speed) {
-      return new Promise((resolve, reject) => {
-        const id = nextId++;
-        const send = (w: Worker) => {
-          pending.set(id, { resolve, reject });
-          w.postMessage({ type: 'run', id, ids, style, speed } satisfies WorkerRequest, [ids.buffer, style.buffer]);
-        };
-        const w = idle.shift();
-        if (w) send(w);
-        else waiting.push(send);
-      });
-    },
-  };
-}
 
-let espeakReady: Promise<void> | null = null;
-let espeakVoice = '';
-const pools = new Map<ModelId, Promise<Session>>();
-/** O pool de workers do modelo; se a criação falhar, a próxima chamada tenta de novo em vez de repetir a falha. */
-function getPool(id: ModelId): Promise<Session> {
-  let p = pools.get(id);
-  if (!p) {
-    pools.set(id, (p = createPool(id).catch((e: unknown) => {
-      pools.delete(id);
-      throw e;
-    })));
-  }
-  return p;
-}
-
-/** O espeak do espeak-phonemizer, um por página, com a voz do último pedido (o do Kokoro). */
-async function phonemizerEspeak(voice: string): Promise<Phonemize> {
-  espeakReady ??= initialize({ wasm: espeakWasm, manifest: espeakManifest, data: espeakData });
-  await espeakReady;
-  if (voice !== espeakVoice) {
-    await setVoice(voice);
-    espeakVoice = voice;
-  }
-  return getPhonemes;
-}
-
-/** O espeak do Kitten: instância própria, com tie e os dados da revisão do treino (que vão na extensão). */
-async function tieEspeak(voice: string): Promise<EspeakTie> {
-  const data = new Uint8Array(await (await fetch(kittenData)).arrayBuffer());
-  return createEspeakTie(espeakWasm, { files: kittenManifest.files, data }, voice);
-}
-
-const portsOf = (id: ModelId) => ({ session: () => getPool(id), file: (path: string) => asset(id, path) });
-const models: Record<ModelId, NaturalModel> = {
-  kokoro: createKokoro({ ...portsOf('kokoro'), espeak: phonemizerEspeak }),
-  kitten: createKitten({ ...portsOf('kitten'), espeak: tieEspeak }),
-};
-
-/** Sintetiza uma frase com o modelo da voz (`pf_dora`, `kt_beatriz`). */
-export async function synth(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
-  if (!/^[a-z]{2}_[a-z]+$/.test(voiceName)) throw new Error(`voz inválida: ${voiceName}`);
-  return models[modelOf(voiceName)].synth(text, lang, voiceName, speed);
-}
-
-/**
- * Baixa o modelo pedido e as vozes dele, avisando a fração baixada de 1% em 1%, e
- * abre a sessão. O que já está no cache conta como baixado.
- */
-async function download(model: ModelId, lang: string, progress: (pct: number) => void) {
-  const files = MODELS[model].files;
-  const total = files.reduce((n, f) => n + f.bytes, 0);
-  let done = 0;
-  let last = -1;
-  const report = (bytes: number) => {
-    const pct = Math.min(100, Math.floor((bytes / total) * 100));
-    if (pct !== last) progress((last = pct) / 100);
-  };
-  report(0);
-  step?.(`download ${model}: início`);
-  for (const f of files) {
-    let part = 0;
-    await store(model, f.path, (n) => report(done + (part += n)));
-    done += f.bytes;
-    report(done);
-    step?.(`download ${model}: ${f.path} no cache`);
-  }
-  await models[model].prepare(lang);
-  step?.(`download ${model}: sessão pronta`);
-}
-
-// No e2e, o rastro de cada fala fica em `trace`, com o tempo em ms desde a abertura da página do motor.
-export const trace: string[] = [];
-export const step = import.meta.env.MODE === 'e2e' ? (s: string) => void trace.push(`${Math.round(performance.now())} ${s}`) : undefined;
-
-/**
- * Motor de um leitor (uma aba): reprodução própria e o download, com as respostas saindo por `send`. O modelo, as
- * vozes e o pool de workers são da página toda.
- */
-export function createEngineHost(send: (msg: EngineMessage) => void): (m: EngineRequest) => void {
-  const playback = createPlayback(synth, (id, event) => {
-    step?.(`${id}: ${event.type}${event.errorMessage ? ` (${event.errorMessage})` : ''}`);
-    send({ from: 'fala-engine', type: 'event', id, event });
-  }, step);
-  return (m) => {
-    step?.(`mensagem ${m.type}${m.type === 'speak' ? ` ${m.id}` : ''}`);
-    if (m.type === 'speak') playback.speak(m);
-    else if (m.type === 'download') {
-      download(m.model, m.lang, (pct) => send({ from: 'fala-engine', type: 'progress', pct })).then(
-        () => send({ from: 'fala-engine', type: 'downloaded' }),
-        (e: unknown) => send({ from: 'fala-engine', type: 'download-failed', error: String((e as Error)?.message ?? e) }),
-      );
-    } else playback[m.type]();
-  };
+  return { synth, download, createEngineHost };
 }

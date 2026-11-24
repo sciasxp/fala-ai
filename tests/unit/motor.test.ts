@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { createMotor } from '../../entrypoints/engine/core';
+import type { NaturalModel } from '../../entrypoints/engine/models/model';
+import type { EngineMessage } from '../../lib/messages';
+import { MODELS, type ModelId } from '../../lib/neural/catalog';
+
+/** Modelo falso: guarda as chamadas e devolve um trecho vazio. */
+function fakeModel(name: ModelId, calls: string[], opts: { prepareFails?: string } = {}): NaturalModel {
+  return {
+    async synth(text, _lang, voice) {
+      calls.push(`${name} synth ${voice} ${text}`);
+      return [];
+    },
+    async prepare(lang) {
+      calls.push(`${name} prepare ${lang}`);
+      if (opts.prepareFails) throw new Error(opts.prepareFails);
+    },
+  };
+}
+
+/** Cache falso: cada arquivo chega em `parts` pedaços iguais; os do conjunto `cached` já estão lá (sem bytes). */
+function fakeCache(opts: { parts?: number; cached?: Set<string>; fail?: string } = {}) {
+  const stored: string[] = [];
+  return {
+    stored,
+    cache: {
+      async store(model: ModelId, path: string, onBytes?: (n: number) => void) {
+        if (opts.fail === path) throw new Error(`falhou ${path}`);
+        stored.push(`${model}/${path}`);
+        if (opts.cached?.has(path)) return;
+        const bytes = MODELS[model].files.find((f) => f.path === path)!.bytes;
+        const parts = opts.parts ?? 1000;
+        let sent = 0;
+        for (let k = 1; k <= parts; k++) {
+          const n = Math.round((bytes * k) / parts) - sent;
+          sent += n;
+          onBytes?.(n);
+        }
+      },
+    },
+  };
+}
+
+function setup(opts: Parameters<typeof fakeCache>[0] & { prepareFails?: string } = {}) {
+  const calls: string[] = [];
+  const { cache, stored } = fakeCache(opts);
+  const motor = createMotor({
+    models: { kokoro: fakeModel('kokoro', calls, opts), kitten: fakeModel('kitten', calls, opts) },
+    cache,
+  });
+  return { motor, calls, stored };
+}
+
+describe('motor: síntese', () => {
+  it('fala com o modelo da voz', async () => {
+    const t = setup();
+    await t.motor.synth('Olá.', 'pt-BR', 'kt_beatriz', 1);
+    await t.motor.synth('Olá.', 'pt-BR', 'pf_dora', 1);
+    expect(t.calls).toEqual(['kitten synth kt_beatriz Olá.', 'kokoro synth pf_dora Olá.']);
+  });
+
+  it('recusa um nome de voz fora do formato, ainda com o prefixo, por exemplo', async () => {
+    const t = setup();
+    await expect(t.motor.synth('Olá.', 'pt-BR', 'neural:pf_dora', 1)).rejects.toThrow('voz inválida: neural:pf_dora');
+    expect(t.calls).toEqual([]);
+  });
+});
+
+describe('motor: download', () => {
+  it('avisa o progresso de 1% em 1%, de 0 a 1, e depois abre a sessão do idioma', async () => {
+    const t = setup();
+    const progress: number[] = [];
+    await t.motor.download('kitten', 'pt-BR', (p) => progress.push(p));
+    expect(progress).toEqual(Array.from({ length: 101 }, (_, k) => k / 100));
+    expect(t.stored).toEqual(MODELS.kitten.files.map((f) => `kitten/${f.path}`));
+    expect(t.calls).toEqual(['kitten prepare pt-BR']);
+  });
+
+  it('o arquivo que já está no cache conta como baixado', async () => {
+    const t = setup({ cached: new Set(MODELS.kokoro.files.map((f) => f.path)) });
+    const progress: number[] = [];
+    await t.motor.download('kokoro', 'en', (p) => progress.push(p));
+    expect(progress[0]).toBe(0);
+    expect(progress.at(-1)).toBe(1);
+    expect(progress.length).toBeLessThanOrEqual(MODELS.kokoro.files.length + 1);
+    expect(t.calls).toEqual(['kokoro prepare en']);
+  });
+});
+
+describe('motor: host de um leitor', () => {
+  const download = { to: 'fala-engine', type: 'download', model: 'kitten', lang: 'pt-BR' } as const;
+  const until = async (out: EngineMessage[], type: EngineMessage['type']) => {
+    for (let k = 0; k < 50 && !out.some((m) => m.type === type); k++) await new Promise((r) => setTimeout(r, 0));
+  };
+
+  it('download: manda o progresso e, no fim, downloaded', async () => {
+    const t = setup({ parts: 1 });
+    const out: EngineMessage[] = [];
+    t.motor.createEngineHost((m) => void out.push(m))(download);
+    await until(out, 'downloaded');
+    expect(out[0]).toEqual({ from: 'fala-engine', type: 'progress', pct: 0 });
+    expect(out.at(-2)).toEqual({ from: 'fala-engine', type: 'progress', pct: 1 });
+    expect(out.at(-1)).toEqual({ from: 'fala-engine', type: 'downloaded' });
+  });
+
+  it('download que falha manda download-failed com o motivo', async () => {
+    const t = setup({ fail: MODELS.kitten.files[0]!.path });
+    const out: EngineMessage[] = [];
+    t.motor.createEngineHost((m) => void out.push(m))(download);
+    await until(out, 'download-failed');
+    expect(out.at(-1)).toEqual({ from: 'fala-engine', type: 'download-failed', error: `falhou ${MODELS.kitten.files[0]!.path}` });
+  });
+
+  it('sessão que não abre depois do download também é falha', async () => {
+    const t = setup({ parts: 1, prepareFails: 'sem workers' });
+    const out: EngineMessage[] = [];
+    t.motor.createEngineHost((m) => void out.push(m))(download);
+    await until(out, 'download-failed');
+    expect(out.at(-1)).toEqual({ from: 'fala-engine', type: 'download-failed', error: 'sem workers' });
+  });
+});
