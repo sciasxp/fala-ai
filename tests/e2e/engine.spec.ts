@@ -18,7 +18,7 @@ const KOKORO_FILES: Record<string, string> = {
   ...Object.fromEntries(['pf_dora', 'pm_alex', 'ef_dora', 'am_michael', 'af_heart'].map((v) => [`voices/${v}.bin`, path.join(KOKORO_DIR, `${v}.bin`)])),
 };
 const KITTEN_FILES: Record<string, string> = {
-  'kitten_tts_2_mini.onnx': path.join(KITTEN_DIR, 'kitten_tts_2_mini.onnx'),
+  'kitten_tts_2_mini_int4.onnx': path.join(KITTEN_DIR, 'kitten_tts_2_mini_int4.onnx'),
   'voices_pt.npz': path.join(KITTEN_DIR, 'voices_pt.npz'),
 };
 const FILES: Record<string, string> = { ...KOKORO_FILES, ...KITTEN_FILES };
@@ -128,6 +128,23 @@ test.describe('motor neural', () => {
     await page.close();
   });
 
+  test('o Kitten int8 de antes da fase 8 sai do cache quando o Kitten abre', async () => {
+    const OLD = 'https://huggingface.co/KittenML/kitten-tts-2-mini/resolve/8e89ae2a718ee4bb893c67d67657e520e6112faf/kitten_tts_2_mini.onnx';
+    const page = await h.ctx.newPage();
+    const frame = await engineIn(page);
+    const keys = () => frame.evaluate(async () => (await (await caches.open('kitten-mini-v1')).keys()).map((r) => r.url.split('/').at(-1)));
+    await frame.evaluate(async (u) => (await caches.open('kitten-mini-v1')).put(u, new Response('int8')), OLD);
+    expect(await keys()).toContain('kitten_tts_2_mini.onnx');
+    const n = await frame.evaluate(async () => {
+      const engine = (globalThis as unknown as { falaEngine: { synth(...a: unknown[]): Promise<unknown[]> } }).falaEngine;
+      return (await engine.synth('Ele demorou a responder.', 'pt-BR', 'kt_beatriz', 1)).length;
+    });
+    expect(n).toBe(1);
+    await expect.poll(keys).toEqual(expect.arrayContaining(['kitten_tts_2_mini_int4.onnx', 'voices_pt.npz']));
+    await expect.poll(keys).not.toContain('kitten_tts_2_mini.onnx');
+    await page.close();
+  });
+
   test('Ajustes: baixa a voz natural (o Kitten, padrão em pt-BR) com progresso e a leitura troca para ela na frase seguinte', async () => {
     // Do zero: sem o modelo no cache e sem a voz natural instalada.
     await h.sw.evaluate(async () => {
@@ -155,8 +172,8 @@ test.describe('motor neural', () => {
     const dialog = host.getByRole('dialog', { name: 'Ajustes' });
     // Um botão por modelo, o padrão do idioma da página (pt-BR: Kitten) primeiro.
     await expect(dialog.locator('.natural span')).toHaveText('Voz natural: escolha um modelo');
-    await expect(dialog.locator('.natural button')).toHaveText(['Kitten (português) · 90 MB', 'Kokoro (português, espanhol, inglês) · 95 MB']);
-    await dialog.getByRole('button', { name: 'Baixar a voz natural Kitten (português), 90 MB' }).click();
+    await expect(dialog.locator('.natural button')).toHaveText(['Kitten (português) · 54 MB', 'Kokoro (português, espanhol, inglês) · 95 MB']);
+    await dialog.getByRole('button', { name: 'Baixar a voz natural Kitten (português), 54 MB' }).click();
     await expect(dialog.locator('.natural span')).toHaveText(/^Baixando a voz natural… \d+%$/);
     await expect(host.locator('.status')).toHaveText(/^Voz natural: \d+%$/);
     await expect(host.getByRole('combobox', { name: 'Voz' })).toBeFocused(); // o botão sumiu e o foco não se perdeu

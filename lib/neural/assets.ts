@@ -37,13 +37,13 @@ export const MODELS: Record<ModelId, ModelAssets> = {
       ...NEURAL_VOICES.filter((v) => modelOf(voiceId(v)) === 'kokoro').map((v) => ({ path: voicePath(voiceId(v)), bytes: KOKORO_VOICE_BYTES })),
     ],
   },
-  // Kitten 2 mini int8; o .npz tem as 13 vozes pt (as 4 do catálogo e mais 9 em inglês).
+  // Kitten 2 mini int4 (fase 8: soa igual ao int8 e baixa 35 MB a menos); o .npz tem as 13 vozes pt (as 4 do catálogo e mais 9 em inglês).
   kitten: {
     cache: 'kitten-mini-v1',
     base: 'https://huggingface.co/KittenML/kitten-tts-2-mini/resolve/8e89ae2a718ee4bb893c67d67657e520e6112faf/',
-    model: 'kitten_tts_2_mini.onnx',
+    model: 'kitten_tts_2_mini_int4.onnx',
     files: [
-      { path: 'kitten_tts_2_mini.onnx', bytes: 82_711_386 },
+      { path: 'kitten_tts_2_mini_int4.onnx', bytes: 47_468_831 },
       { path: KITTEN_VOICES_PATH, bytes: 6_792_306 },
     ],
   },

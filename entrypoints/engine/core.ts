@@ -72,9 +72,17 @@ interface Pool {
   run(ids: BigInt64Array, style: Float32Array, speed: number): Promise<{ audio: Float32Array; durations: Float32Array }>;
 }
 
+/** Apaga do cache o que o modelo não usa mais (o Kitten int8, trocado pelo int4 na fase 8). */
+async function prune(model: ModelId) {
+  const cache = await caches.open(MODELS[model].cache);
+  const keep = new Set(MODELS[model].files.map((f) => url(model, f.path)));
+  for (const req of await cache.keys()) if (!keep.has(req.url)) await cache.delete(req);
+}
+
 /** Workers com uma sessão cada; cada trecho vai para o primeiro livre. */
 async function createPool(id: ModelId): Promise<Pool> {
   const model = await asset(id, MODELS[id].model);
+  void prune(id).catch((e: unknown) => console.warn('Fala Aí: limpeza do cache', e));
   const size = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1));
   const workers = await Promise.all(
     Array.from({ length: size }, () => new Promise<Worker>((resolve, reject) => {
