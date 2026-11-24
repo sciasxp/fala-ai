@@ -3,9 +3,20 @@
 // Narração e lembra). Não desenha nada: o Leitor lê `state` e redesenha quando `onChange` avisa.
 
 import type { VoiceInfo } from './messages';
-import { downloadBytes, isNeuralVoice, modelForLang, modelOf, MODELS, NEURAL_PREFIX, NEURAL_VOICES, voicesOf, type ModelId } from './neural/catalog';
-import type { DownloadState } from './player';
+import { downloadBytes, isNeuralVoice, modelForLang, modelOfVoice, MODELS, NEURAL_VOICES, voicesOf, type ModelId } from './neural/catalog';
 import { langBase, pickVoice, PRODUCT_LANGS } from './voices';
+
+/**
+ * Download da voz natural: oferta nos Ajustes (um botão por modelo ainda não baixado), progresso, falha (os botões
+ * voltam) ou pronta (some dos Ajustes quando não resta modelo para baixar).
+ */
+export interface DownloadState {
+  phase: 'offer' | 'downloading' | 'failed' | 'ready';
+  /** Fração baixada, de 0 a 1. */
+  pct: number;
+  /** Modelos que ainda podem ser baixados, com o tamanho; o padrão do idioma da página vem primeiro. */
+  offers: { model: ModelId; bytes: number }[];
+}
 
 /** O pedaço do `storage.local` que a biblioteca usa. */
 export interface VoiceStorage {
@@ -86,7 +97,7 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
     download: 'offer' as DownloadState['phase'], downloadPct: 0, downloadModel: null as ModelId | null,
   };
 
-  const hasModel = (voiceName: string) => st.models.includes(modelOf(voiceName.slice(NEURAL_PREFIX.length)));
+  const hasModel = (voiceName: string) => st.models.includes(modelOfVoice(voiceName));
   const withNatural = () => {
     if (!st.voices.some((v) => isNeuralVoice(v.voiceName))) st.voices = [...st.voices, ...NEURAL_VOICES];
   };
@@ -177,7 +188,7 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
     adopt,
     async choose(voiceName, restart) {
       if (isNeuralVoice(voiceName) && !hasModel(voiceName)) {
-        const result = await download(modelOf(voiceName.slice(NEURAL_PREFIX.length)));
+        const result = await download(modelOfVoice(voiceName));
         if (result !== 'ok') return result;
       }
       return switchTo(voiceName, restart);

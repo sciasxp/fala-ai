@@ -34,6 +34,8 @@ export interface ModelAssets {
 /** As vozes do Kitten têm o prefixo `kt_`; as demais são do Kokoro. */
 export const KITTEN_PREFIX = 'kt_';
 export const modelOf = (voiceId: string): ModelId => (voiceId.startsWith(KITTEN_PREFIX) ? 'kitten' : 'kokoro');
+/** O modelo de uma voz natural pelo nome completo (`neural:kt_beatriz`). */
+export const modelOfVoice = (voiceName: string): ModelId => modelOf(voiceName.slice(NEURAL_PREFIX.length));
 const voiceId = (v: { voiceName: string }) => v.voiceName.slice(NEURAL_PREFIX.length);
 
 /** Kokoro com timestamps: as durações por token vêm daqui. */
@@ -50,7 +52,7 @@ export const MODELS: Record<ModelId, ModelAssets> = {
     model: 'onnx/model_quantized.onnx',
     files: [
       { path: 'onnx/model_quantized.onnx', bytes: 92_361_055 },
-      ...NEURAL_VOICES.filter((v) => modelOf(voiceId(v)) === 'kokoro').map((v) => ({ path: voicePath(voiceId(v)), bytes: KOKORO_VOICE_BYTES })),
+      ...NEURAL_VOICES.filter((v) => modelOfVoice(v.voiceName) === 'kokoro').map((v) => ({ path: voicePath(voiceId(v)), bytes: KOKORO_VOICE_BYTES })),
     ],
   },
   // Kitten 2 mini int4 (fase 8: soa igual ao int8 e baixa 35 MB a menos); o .npz tem as 13 vozes pt (as 4 do catálogo e mais 9 em inglês).
@@ -66,9 +68,9 @@ export const MODELS: Record<ModelId, ModelAssets> = {
 };
 
 /** O modelo da voz natural padrão do idioma: o único baixado de início. */
-export const modelForLang = (lang: string): ModelId => modelOf((NEURAL_DEFAULT[lang.slice(0, 2).toLowerCase()] ?? NEURAL_DEFAULT.pt!).slice(NEURAL_PREFIX.length));
+export const modelForLang = (lang: string): ModelId => modelOfVoice(NEURAL_DEFAULT[lang.slice(0, 2).toLowerCase()] ?? NEURAL_DEFAULT.pt!);
 
 export const downloadBytes = (model: ModelId) => MODELS[model].files.reduce((n, f) => n + f.bytes, 0);
 
 /** As vozes do catálogo que são deste modelo, na ordem do catálogo. */
-export const voicesOf = (model: ModelId) => NEURAL_VOICES.filter((v) => modelOf(voiceId(v)) === model);
+export const voicesOf = (model: ModelId) => NEURAL_VOICES.filter((v) => modelOfVoice(v.voiceName) === model);

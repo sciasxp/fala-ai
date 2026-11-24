@@ -6,19 +6,8 @@
 import type { CardMessage } from './card';
 import { t, uiLang } from './i18n';
 import type { ModelId } from './neural/catalog';
+import type { DownloadState } from './voice-library';
 import { isQuality, voiceLabel, type GroupedVoices, type VoiceGroup } from './voices';
-
-/**
- * Download da voz natural: oferta nos Ajustes (um botão por modelo ainda não baixado), progresso, falha (os botões
- * voltam) ou pronta (some dos Ajustes quando não resta modelo para baixar).
- */
-export interface DownloadState {
-  phase: 'offer' | 'downloading' | 'failed' | 'ready';
-  /** Fração baixada, de 0 a 1. */
-  pct: number;
-  /** Modelos que ainda podem ser baixados, com o tamanho; o padrão do idioma da página vem primeiro. */
-  offers: { model: ModelId; bytes: number }[];
-}
 
 export interface PlayerState {
   index: number;

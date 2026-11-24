@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createEspeakTie } from '../../lib/neural/espeak';
-import { KITTEN_VOCAB, phonemize, prepare, tokens, wordEvents, type EspeakTie, type KittenChunk } from '../../lib/neural/kitten';
+import { finish, KITTEN_VOCAB, phonemize, prepare, tokens, type EspeakTie, type KittenChunk } from '../../lib/neural/kitten';
 import { normalizePtBR } from '../../lib/neural/normalize';
 
 let espeak: EspeakTie;
@@ -63,17 +63,23 @@ describe('prepare', () => {
   });
 });
 
-describe('wordEvents', () => {
+describe('finish: tempo das palavras', () => {
   const chunk: KittenChunk = { tokens: [0, 1, 2, 3, 10, 0], words: [{ charIndex: 0, length: 1, token: 1 }, { charIndex: 2, length: 1, token: 3 }] };
   const dur = [10, 4, 2, 6, 3, 5];
   const samples = 30 * 600;
+  const at = (n: number, first: boolean, d: number[] = dur) => finish(chunk, new Float32Array(n), d, first).events.map((e) => e.at);
   it('primeiro trecho: início do token menos 3 quadros', () => {
-    expect(wordEvents(chunk, dur, samples, true).map((e) => e.at)).toEqual([(7 * 600) / 24000, (13 * 600) / 24000]);
+    expect(at(samples, true)).toEqual([(7 * 600) / 24000, (13 * 600) / 24000]);
   });
   it('trecho seguinte: desconta a pausa inicial cortada (todo o pad menos um quadro)', () => {
-    expect(wordEvents(chunk, dur, samples, false).map((e) => e.at)).toEqual([0, (4 * 600) / 24000]);
+    expect(at(samples, false)).toEqual([0, (4 * 600) / 24000]);
   });
   it('recusa durações que não batem com os tokens', () => {
-    expect(() => wordEvents(chunk, [1, 2], samples, true)).toThrow();
+    expect(() => at(samples, true, [1, 2])).toThrow();
+  });
+  it('trecho curto demais para o corte: o áudio fica inteiro e as palavras não descontam o corte', () => {
+    // 12 amostras para 30 quadros: o pad inicial (9) + o final (4) + 1 quadro não cabem.
+    expect(finish(chunk, new Float32Array(12), dur, false).audio).toHaveLength(12);
+    expect(at(12, false)).toEqual([7 / 24000, 13 / 24000]);
   });
 });

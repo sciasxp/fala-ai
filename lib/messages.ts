@@ -1,5 +1,7 @@
 // Contrato das mensagens entre o service worker e o content script.
 
+import type { ModelId } from './neural/catalog';
+
 export interface VoiceInfo {
   voiceName: string;
   lang: string;
@@ -53,7 +55,7 @@ export type EngineRequest =
   | { to: 'fala-engine'; type: 'speak'; id: number; text: string; lang: string; voice: string; speed: number; volume: number; next: string[] }
   | { to: 'fala-engine'; type: 'pause' | 'resume' | 'stop' }
   /** Baixa o modelo e as vozes dele para o cache e já abre a sessão, para a primeira frase natural não esperar. */
-  | { to: 'fala-engine'; type: 'download'; model: 'kokoro' | 'kitten'; lang: string };
+  | { to: 'fala-engine'; type: 'download'; model: ModelId; lang: string };
 
 export type EngineMessage =
   | { from: 'fala-engine'; type: 'ready' }

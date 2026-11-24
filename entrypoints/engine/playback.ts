@@ -1,20 +1,11 @@
 // Reprodução do motor neural no iframe: toca o áudio sintetizado num AudioContext e emite os eventos da fala
 // (`start`, `word`, `end`) pelo relógio dele, que para junto com o áudio quando a pessoa pausa.
-import type { SpeechEvent } from '../../lib/messages';
+import type { EngineRequest, SpeechEvent } from '../../lib/messages';
 import type { SynthChunk } from './models/model';
 
 type Synth = (text: string, lang: string, voice: string, speed: number) => Promise<SynthChunk[]>;
 
-export interface SpeakArgs {
-  id: number;
-  text: string;
-  lang: string;
-  voice: string;
-  speed: number;
-  volume: number;
-  /** Próximas frases, sintetizadas antes da hora. */
-  next: string[];
-}
+export type SpeakArgs = Omit<Extract<EngineRequest, { type: 'speak' }>, 'to' | 'type'>;
 
 /** Folga entre pedir o som e ele começar, para o agendamento não chegar atrasado. */
 const LEAD_S = 0.05;

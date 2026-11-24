@@ -20,7 +20,7 @@ das rodadas de perguntas, todas aceitas, para a implementação começar numa se
 | 3 | Relay do offscreen | `refactor/relay-offscreen` | feito (27 e2e passando) |
 | 4 | Voz do sistema | `refactor/voz-sistema` | feito (27 e2e passando) |
 | 5 | Motor: montagem × lógica | `refactor/motor` | feito (27 e2e passando) |
-| 6 | Limpeza (itens pequenos) | `refactor/limpeza` | a fazer |
+| 6 | Limpeza (itens pequenos) | `refactor/limpeza` | feito (27 e2e passando) |
 
 Ponto de partida: 990 testes unitários (21 pulados quando falta o modelo ONNX local) e 27 e2e (1 pulado: screenshot).
 
@@ -154,6 +154,23 @@ No Chrome, o caminho até o Motor está espalhado em três contextos: `engine-li
 - `DownloadState` sai de `player.ts` e vai para a Biblioteca de vozes; o domínio deixa de importar da interface.
 - `messages.ts` usa `ModelId`, e `SpeakArgs` (`playback.ts`) passa a derivar de `EngineRequest`.
 - **Fica como está:** as métricas de e2e na Narração (`wordEvents`, `latencyMs`, `stalls`), porque o e2e precisa delas.
+- **Resultado:** 1 teste novo (1071 unitários).
+  - **Kitten.** O teste da borda ficou vermelho antes da mudança. Num trecho curto demais para o corte, as palavras
+    saíam adiantadas (`[0, 4]` quadros em vez de `[7, 13]`). Agora `cutOf` decide o corte num lugar só, e `finish()`
+    devolve o áudio e as palavras com o mesmo corte. `wordEvents` saiu, e os testes dele passaram para `finish()`.
+    `finishChunk` continua exportado, só com o áudio, porque quatro benches em `bench/browser` o usam e `bench/` fica
+    fora dos commits.
+  - **`modelOfVoice`.** Entrou no lugar dos dois `slice` da `voice-library` e dentro do próprio catálogo
+    (`modelForLang`, `voicesOf` e a lista de arquivos do Kokoro). O `reader` e o `voices` já não tinham `slice` depois
+    do #2. Dois ficaram como estavam, porque não procuram o modelo:
+    - o `slice` do `neural-engine`, que monta o id da voz que vai ao motor;
+    - a regex do `core`, que valida esse id.
+  - **`DownloadState`.** Foi para a `voice-library`. Agora o `player` importa o tipo da Biblioteca, e não o contrário.
+  - **Tipos.** `messages.ts` usa `ModelId`, e `SpeakArgs` virou
+    `Omit<Extract<EngineRequest, { type: 'speak' }>, 'to' | 'type'>`.
+  - **Pendência do #2:** `remember`, `download`, `adopt` e `needsDownload` continuam públicos. Os testes da Biblioteca
+    os usam em 15 lugares, e tirá-los da interface é uma mudança só de forma. Fica para quando alguém precisar mexer
+    nesses testes.
 
 ## Não mexer
 
