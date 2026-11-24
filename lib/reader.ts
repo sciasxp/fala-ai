@@ -5,7 +5,9 @@ import { detectLang } from './detect-lang';
 import { buildDoc, offsetAt, pickRoot, rangeFor, spanOfRange, type ReadableDoc } from './extract';
 import type { BackgroundMessage, ContentMessage, SelectionMode, VoiceInfo } from './messages';
 import { createNarration } from './narration';
-import { createNeuralEngine, createTtsEngine } from './speech-engine';
+import { browserLink } from './engine-link';
+import { createNeuralEngine } from './neural-engine';
+import { createTtsEngine } from './speech-engine';
 import { t, uiLang } from './i18n';
 import { downloadBytes, isNeuralVoice, modelForLang, modelOf, MODELS, NEURAL_PREFIX, NEURAL_VOICES, voicesOf, type ModelId } from './neural/catalog';
 import { groupVoices, langBase, pickVoice, PRODUCT_LANGS, textLang, voiceLabel } from './voices';
@@ -52,7 +54,7 @@ export function startReader(): void {
 
   let doc: ReadableDoc | null = null;
   let player: PlayerView | null = null;
-  const neural = createNeuralEngine((id, e) => narration.speechEvent(id, e));
+  const neural = createNeuralEngine((id, e) => narration.speechEvent(id, e), browserLink());
   /** Troca a voz natural que falhou pela melhor do sistema e avisa no cartão (definida no init, que tem a lista). */
   let useSystemVoice: () => string | undefined = () => undefined;
   const narration = createNarration({
