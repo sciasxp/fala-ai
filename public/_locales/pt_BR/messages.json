@@ -182,24 +182,18 @@
     "message": "Entendi"
   },
   "naturalOffer": {
-    "message": "Voz natural · $SIZE$",
-    "description": "Linha da voz natural nos Ajustes, antes do download",
-    "placeholders": {
-      "size": {
-        "content": "$1"
-      }
-    }
-  },
-  "naturalDownload": {
-    "message": "Baixar",
-    "description": "Botão que baixa a voz natural"
+    "message": "Voz natural: escolha um modelo",
+    "description": "Linha da voz natural nos Ajustes, antes do download: há um botão por modelo"
   },
   "naturalDownloadLabel": {
-    "message": "Baixar a voz natural ($SIZE$)",
-    "description": "Nome acessível do botão que baixa a voz natural",
+    "message": "Baixar a voz natural $MODEL$, $SIZE$",
+    "description": "Nome acessível do botão que baixa um modelo da voz natural",
     "placeholders": {
-      "size": {
+      "model": {
         "content": "$1"
+      },
+      "size": {
+        "content": "$2"
       }
     }
   },
@@ -241,5 +235,13 @@
         "content": "$1"
       }
     }
+  },
+  "naturalModelKitten": {
+    "message": "Kitten (português)",
+    "description": "Nome do modelo de voz natural Kitten, que só fala português"
+  },
+  "naturalModelKokoro": {
+    "message": "Kokoro (português, espanhol, inglês)",
+    "description": "Nome do modelo de voz natural Kokoro e os idiomas dele"
   }
 }

@@ -6,13 +6,19 @@
 import { t, uiLang } from './i18n';
 import { isQuality, voiceLabel, type GroupedVoices, type VoiceGroup } from './voices';
 
-/** Download da voz natural: oferta nos Ajustes, progresso, falha (com novo pedido) ou pronta (some dos Ajustes). */
+/** Modelo da voz natural: o Kitten (só português) ou o Kokoro (português, espanhol e inglês). */
+export type NaturalModel = 'kitten' | 'kokoro';
+
+/**
+ * Download da voz natural: oferta nos Ajustes (um botão por modelo ainda não baixado), progresso, falha (os botões
+ * voltam) ou pronta (some dos Ajustes quando não resta modelo para baixar).
+ */
 export interface DownloadState {
   phase: 'offer' | 'downloading' | 'failed' | 'ready';
   /** Fração baixada, de 0 a 1. */
   pct: number;
-  /** Tamanho do download oferecido: o modelo da voz natural padrão do idioma da página. */
-  bytes: number;
+  /** Modelos que ainda podem ser baixados, com o tamanho; o padrão do idioma da página vem primeiro. */
+  offers: { model: NaturalModel; bytes: number }[];
 }
 
 export interface PlayerState {
@@ -53,8 +59,8 @@ export interface PlayerActions {
   hintSeen(): void;
   /** O painel Ajustes abriu: a frase lida pode ter ficado embaixo dele. */
   settingsOpened(): void;
-  /** A pessoa pediu para baixar a voz natural. */
-  downloadNeural(): void;
+  /** A pessoa pediu para baixar a voz natural com este modelo. */
+  downloadNeural(model: NaturalModel): void;
   /** A pessoa dispensou o aviso do cartão. */
   dismissNotice(): void;
 }
@@ -169,7 +175,9 @@ const STYLE = `
   .tip { all: unset; display: block; margin-top: 6px; color: var(--muted); font-size: 11.5px; text-wrap: pretty; }
   .natural { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 12px;
     font-variant-numeric: tabular-nums; }
-  .natural span { flex: 1; min-width: 0; }
+  .natural { flex-wrap: wrap; }
+  .natural span { flex: 1 1 100%; min-width: 0; }
+  .natural .models { display: flex; flex-wrap: wrap; gap: 6px; }
   .natural button { padding: 4px 12px; border-radius: 9999px; background: var(--ink-2); border: 1px solid var(--borda);
     color: var(--paper); }
   .natural button:hover { background: var(--ink-3); }
@@ -306,11 +314,12 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
   const voiceLabelEl = h('label', { className: 'label', htmlFor: 'fala-voz', textContent: t('voice') });
   // Sem voz Premium/Aprimorada no idioma da página, ensina onde baixar uma (só no macOS, onde esses nomes existem).
   const voiceTip = h('p', { className: 'tip', id: 'fala-voz-dica', textContent: t('voiceUpgradeMac'), hidden: true });
-  // Voz natural: oferecida com o tamanho, logo abaixo do seletor; some depois do download, quando entra na lista.
+  // Voz natural: um botão por modelo, com o tamanho, logo abaixo do seletor; some quando não resta modelo a baixar.
   const naturalText = h('span');
-  const naturalBtn = h('button', { type: 'button' });
-  naturalBtn.onclick = () => actions.downloadNeural();
-  const natural = h('div', { className: 'natural' }, naturalText, naturalBtn);
+  const naturalBtns = h('div', { className: 'models' });
+  const natural = h('div', { className: 'natural' }, naturalText, naturalBtns);
+  /** Os botões só são refeitos quando a oferta muda, para o foco não se perder a cada render. */
+  let naturalOffers = '';
   const speeds = h('div', { className: 'speeds' });
   speeds.setAttribute('role', 'radiogroup');
   const speedsLabel = h('span', { className: 'label', id: 'fala-vel', textContent: t('speed') });
@@ -612,14 +621,23 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
 
       // Voz natural nos Ajustes. Pronta, ela é anunciada uma vez; o anúncio de estado seguinte não a repete.
       const d = s.download;
-      natural.hidden = d.phase === 'ready';
+      natural.hidden = !downloading && !d.offers.length;
       naturalText.textContent = d.phase === 'downloading' ? t('naturalProgress', fmtPct(d.pct))
-        : d.phase === 'failed' ? t('naturalFailedShort') : t('naturalOffer', sizeOf(d.bytes));
-      naturalBtn.textContent = d.phase === 'failed' ? t('retry') : t('naturalDownload');
-      naturalBtn.setAttribute('aria-label', d.phase === 'failed' ? t('retry') : t('naturalDownloadLabel', sizeOf(d.bytes)));
-      // O botão some durante o download: o foco, se estava nele, vai para o seletor de voz em vez de se perder.
-      if (downloading && root.activeElement === naturalBtn) voice.focus();
-      naturalBtn.hidden = downloading;
+        : d.phase === 'failed' ? t('naturalFailedShort') : t('naturalOffer');
+      const offers = d.offers.map((o) => `${o.model}:${o.bytes}`).join(',');
+      if (offers !== naturalOffers) {
+        naturalOffers = offers;
+        naturalBtns.replaceChildren(...d.offers.map((o) => {
+          const name = t(o.model === 'kitten' ? 'naturalModelKitten' : 'naturalModelKokoro');
+          const b = h('button', { type: 'button', textContent: `${name} · ${sizeOf(o.bytes)}` });
+          b.setAttribute('aria-label', t('naturalDownloadLabel', name, sizeOf(o.bytes)));
+          b.onclick = () => actions.downloadNeural(o.model);
+          return b;
+        }));
+      }
+      // Os botões somem durante o download: o foco, se estava num deles, vai para o seletor de voz em vez de se perder.
+      if (downloading && naturalBtns.contains(root.activeElement)) voice.focus();
+      naturalBtns.hidden = downloading;
       if (lastDownload === 'downloading' && d.phase === 'ready') announcer.textContent = t('naturalReady');
       lastDownload = d.phase;
     },

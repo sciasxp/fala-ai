@@ -466,6 +466,18 @@ test('vozes em grupos; voz de outro idioma fica lembrada só para o site', async
   await page.close();
 });
 
+test('página marcada em inglês com texto em português: vozes e leitura em português', async () => {
+  const { page } = await openAndToggle('lang-errado.html');
+  const host = page.locator('#fala-ai-host');
+  await host.getByRole('button', { name: 'Ajustes' }).focus();
+  await host.getByRole('button', { name: 'Ajustes' }).click();
+  const select = host.getByRole('combobox', { name: 'Voz' });
+  const first = await select.locator('optgroup').first().getAttribute('label');
+  expect(first).toMatch(/^Português/);
+  await close(page);
+  await page.close();
+});
+
 test('idioma sem voz de qualidade: só a melhor voz e a dica de como baixar outras', async () => {
   const { page } = await openAndToggle('es.html');
   const host = page.locator('#fala-ai-host');
