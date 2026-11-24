@@ -9,7 +9,7 @@ Refatoração guiada por `/improve-codebase-architecture`. Dois candidatos escol
 | 1. Modelo de voz natural | `refactor/modelo-voz-natural` | Concluído; e2e 27 passou, 1 pulado (screenshot) |
 | 2. Narração | `refactor/narracao` | Concluído; e2e 27 passou, 1 pulado (screenshot) |
 
-Ambos entraram em `main` com merge `--no-ff` (`d8303b7`, `d3c4786`). Testes: 967 unitários (21 pulados quando o modelo ONNX não está em `bench/models/`).
+Ambos entraram em `main` com merge `--no-ff` (`d8303b7`, `d3c4786`). Testes: 985 unitários (21 pulados quando o modelo ONNX não está em `bench/models/`).
 
 ## 1. Modelo de voz natural
 
@@ -44,3 +44,10 @@ Ambos entraram em `main` com merge `--no-ff` (`d8303b7`, `d3c4786`). Testes: 967
 - `lib/speech-engine.ts` ficou com o tipo `SpeechEngine` e o adaptador do sistema.
 - Testes: `tests/unit/neural-engine.test.ts` (13, com ligação em memória). E2e: 27 passou, 1 pulado (screenshot).
 - Desvio do relatório: a ligação de teste é falsa, sem `createEngineHost` real; o host já tem testes próprios.
+
+## 5. Biblioteca de vozes
+
+- `lib/voice-library.ts`: lista de vozes e voz inicial (nunca de modelo ainda não baixado), o que lembrar (idioma ou site), migração `neuralModel` → `neuralModels`, download (fase, progresso, um por vez), padrões depois do download, voz de reserva do sistema e ofertas. Storage, vozes do sistema e download entram injetados.
+- `lib/reader.ts` (431 → 372 linhas): monta a biblioteca, decide erro ou aviso no cartão e redesenha.
+- Testes: `tests/unit/voice-library.test.ts` (18, com storage e download falsos). E2e: 27 passou, 1 pulado (screenshot).
+- Os dois e2e dos Ajustes ficaram; o relatório sugeria trocá-los por unit, mas isso não foi combinado.
