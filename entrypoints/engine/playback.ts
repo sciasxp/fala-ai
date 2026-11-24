@@ -1,8 +1,7 @@
 // Reprodução do motor neural no iframe: toca o áudio sintetizado num AudioContext e emite os eventos da fala
 // (`start`, `word`, `end`) pelo relógio dele, que para junto com o áudio quando a pessoa pausa.
 import type { SpeechEvent } from '../../lib/messages';
-import { SAMPLE_RATE } from '../../lib/neural/kokoro';
-import type { SynthChunk } from './core';
+import type { SynthChunk } from './models/model';
 
 type Synth = (text: string, lang: string, voice: string, speed: number) => Promise<SynthChunk[]>;
 
@@ -119,7 +118,7 @@ export function createPlayback(synth: Synth, emit: (id: number, event: SpeechEve
     const timeline: { at: number; event: SpeechEvent }[] = [{ at: t0, event: { type: 'start' } }];
     let offset = 0;
     for (const chunk of chunks) {
-      const buffer = c.createBuffer(1, chunk.audio.length, SAMPLE_RATE);
+      const buffer = c.createBuffer(1, chunk.audio.length, chunk.sampleRate);
       buffer.getChannelData(0).set(chunk.audio);
       const source = c.createBufferSource();
       source.buffer = buffer;
@@ -127,7 +126,7 @@ export function createPlayback(synth: Synth, emit: (id: number, event: SpeechEve
       source.start(t0 + offset);
       mine.sources.push(source);
       for (const e of chunk.events) timeline.push({ at: t0 + offset + e.at, event: e.event });
-      offset += chunk.audio.length / SAMPLE_RATE;
+      offset += chunk.audio.length / chunk.sampleRate;
     }
 
     let next = 0;
