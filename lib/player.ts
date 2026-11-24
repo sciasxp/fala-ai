@@ -3,6 +3,7 @@
 // atalhos ficam no painel Ajustes, que sobe da pílula; fim, erros e avisos aparecem num cartão na mesma posição.
 // Tudo num Shadow DOM, para não herdar nem vazar CSS da página.
 
+import type { CardMessage } from './card';
 import { t, uiLang } from './i18n';
 import type { ModelId } from './neural/catalog';
 import { isQuality, voiceLabel, type GroupedVoices, type VoiceGroup } from './voices';
@@ -24,19 +25,12 @@ export interface PlayerState {
   total: number;
   playing: boolean;
   paused: boolean;
-  error: string | null;
   loading: boolean;
-  /** Preenchido ao fim da leitura: quantas frases foram ouvidas e por quanto tempo de fala. */
-  summary: { sentences: number; ms: number } | null;
+  /** Mensagem do cartão, decidida pelo Cartão (`lib/card.ts`); `null` deixa o lugar livre para a dica do ⌥-clique. */
+  card: CardMessage | null;
   /** Estimativa do tempo de fala que falta, ou null quando não há o que estimar. */
   remainingMs: number | null;
-  /** O erro de "sem vozes" oferece tentar de novo. */
-  canRetry: boolean;
-  /** O erro de "nada selecionado" oferece ler a página toda. */
-  canReadPage: boolean;
   download: DownloadState;
-  /** Aviso que fica no cartão até a pessoa dispensar (a leitura continua), como a troca para a voz do sistema. */
-  notice: string | null;
 }
 
 export interface PlayerLayout {
@@ -259,6 +253,20 @@ function fmtDuration(ms: number): string {
 function fmtRemaining(ms: number): string {
   if (ms < 60_000) return t('timeLeftUnderMinute');
   return t('timeLeft', fmtDuration(ms));
+}
+
+/** Texto da mensagem do cartão, no idioma da interface. */
+function cardText(m: CardMessage): string {
+  switch (m.kind) {
+    case 'noVoices': return t('noVoices');
+    case 'nothingSelected': return t('selectText');
+    case 'downloadFailed': return t('naturalFailed');
+    case 'fallback': return t('naturalFallback', m.voice);
+    case 'speechError': return t('speechError');
+    case 'summary': return m.sentences === 1 ? t('statusEndedSummaryOne', fmtDuration(m.ms))
+      : t('statusEndedSummary', fmt(m.sentences), fmtDuration(m.ms));
+    case 'empty': return t('statusEmpty');
+  }
 }
 
 const RING = 2 * Math.PI * 26; // circunferência do anel de progresso (raio 26 numa caixa de 56)
@@ -560,7 +568,6 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
       const speaking = s.playing && !s.paused;
       // Fim: a leitura chegou à última frase sozinha. O play vira "Ouvir de novo".
       const finished = !s.playing && s.total > 0 && s.index >= s.total;
-      const empty = !s.loading && !s.error && s.total === 0;
       const [iconName, label] = speaking ? (['pause', t('pause')] as const)
         : finished ? (['replay', t('replay')] as const) : (['play', t('play')] as const);
       play.replaceChildren(icon(iconName));
@@ -582,35 +589,35 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
       wasFinished = finished;
 
       // Pílula: só o essencial, curto em qualquer idioma. Tempo restante enquanto lê; o motivo por extenso vai para o cartão.
-      const noVoices = !!s.error && s.canRetry;
+      const noVoices = s.card?.kind === 'noVoices';
       const downloading = s.download.phase === 'downloading';
       status.textContent = s.loading ? t('statusLoading') : noVoices ? t('statusNoVoices')
         : downloading ? t('statusNatural', fmtPct(s.download.pct)) : s.total === 0 ? t('noText')
         : finished ? t('statusEnded') : s.remainingMs !== null ? fmtRemaining(s.remainingMs) : '';
       status.classList.toggle('quiet', s.loading || s.total === 0);
 
-      // Cartão: erro, página sem texto ou, ao fim, o resumo (o "Fim da leitura" já está na pílula). Nenhuma frase ouvida: sem resumo.
-      const heard = !s.summary || s.summary.sentences === 0 ? null
-        : s.summary.sentences === 1 ? t('statusEndedSummaryOne', fmtDuration(s.summary.ms))
-        : t('statusEndedSummary', fmt(s.summary.sentences), fmtDuration(s.summary.ms));
-      noticeShowing = !s.error && s.notice !== null;
-      let cardText = s.error ?? s.notice ?? (finished ? heard : empty ? t('statusEmpty') : null);
-      const showHint = !hintDone && cardText === null && s.playing;
+      // Cartão: a mensagem vem decidida; sem ela, a dica de primeiro uso pode ocupar o lugar durante a leitura.
+      const m = s.card;
+      const text = m ? cardText(m) : null;
+      const alert = m && m.tone !== 'info' ? text : null; // erros e avisos são anunciados como estão
+      noticeShowing = m?.action === 'dismiss';
+      const showHint = !hintDone && m === null && s.playing;
       if (hintShowing && !showHint) endHint(); // outro cartão ou o ✕ tomou o lugar da dica
       hintShowing = showHint;
-      if (showHint) cardText = t(IS_MAC ? 'hintAltClickMac' : 'hintAltClickOther');
+      const shown = showHint ? t(IS_MAC ? 'hintAltClickMac' : 'hintAltClickOther') : text;
       gotIt.hidden = !showHint && !noticeShowing;
-      messageWanted = cardText !== null;
-      messageText.textContent = cardText ?? '';
-      message.classList.toggle('error', !!s.error);
-      retry.hidden = !(s.error && s.canRetry);
-      readPage.hidden = !(s.error && s.canReadPage);
+      messageWanted = shown !== null;
+      messageText.textContent = shown ?? '';
+      message.classList.toggle('error', m?.tone === 'error');
+      retry.hidden = m?.action !== 'retry';
+      readPage.hidden = m?.action !== 'readPage';
       message.hidden = !messageWanted || !settings.hidden;
       talking = speaking;
       syncCollapse();
 
       // Anuncia só mudanças de estado.
-      const announcement = s.error ?? s.notice
+      const heard = m?.kind === 'summary' ? text : null;
+      const announcement = alert
         ?? (s.loading ? '' : finished ? [t('statusEnded'), heard].filter(Boolean).join('. ') : speaking ? t('announceReading') : s.playing ? t('announcePaused') : '');
       if (announcement !== lastAnnounced) {
         lastAnnounced = announcement;

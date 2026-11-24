@@ -6,6 +6,7 @@ import { buildDoc, offsetAt, pickRoot, rangeFor, spanOfRange, type ReadableDoc }
 import type { BackgroundMessage, ContentMessage, SelectionMode } from './messages';
 import { createNarration } from './narration';
 import { browserLink } from './engine-link';
+import { createCard } from './card';
 import { createNeuralEngine } from './neural-engine';
 import { createTtsEngine } from './speech-engine';
 import { t, uiLang } from './i18n';
@@ -78,19 +79,11 @@ export function startReader(): void {
       const r = word && s && doc ? rangeFor(doc, s.start + word.at, s.start + word.at + word.length) : null;
       if (r) hlWord.add(r);
     },
-    onChange() {
-      // A fala voltou: um erro da página (download da voz natural, por exemplo) não fica preso na tela.
-      if (st.error && narration.state.started && narration.state.playing) st.error = null;
-      render();
-    },
+    onChange: () => render(),
     useSystemVoice: () => useSystemVoice(),
   });
-  const st = {
-    error: null as string | null, loading: true,
-    noVoices: false,
-    // Aviso no cartão até ser dispensado (a voz natural falhou e a leitura seguiu com a do sistema).
-    notice: null as string | null,
-  };
+  const st = { loading: true, noVoices: false };
+  const card = createCard({ narration, total: () => doc?.sentences.length ?? 0, loading: () => st.loading });
 
   const sentence = () => doc?.sentences[narration.state.i];
 
@@ -103,7 +96,7 @@ export function startReader(): void {
   }
 
   function togglePlay() {
-    if (doc && !narration.state.playing) st.error = null;
+    if (doc && !narration.state.playing) card.played();
     narration.toggle();
   }
   function setPref(pref: { rate: number }) {
@@ -113,8 +106,7 @@ export function startReader(): void {
 
   /** Troca o texto em leitura e começa da frase `index`. */
   function readDoc(next: ReadableDoc, index = 0) {
-    st.notice = null;
-    st.error = null;
+    card.textLoaded();
     doc = next;
     if (import.meta.env.MODE === 'e2e') player!.host.dataset.text = next.text;
     player!.host.hidden = false;
@@ -145,7 +137,7 @@ export function startReader(): void {
     const range = sel && sel.rangeCount && !sel.isCollapsed ? sel.getRangeAt(0) : null;
     const next = range ? selectionDoc(range, mode) : null;
     if (!next || !next.sentences.length) {
-      st.error = t('selectText');
+      card.nothingSelected();
       player!.host.hidden = false;
       render();
       return;
@@ -202,7 +194,7 @@ export function startReader(): void {
       prev: () => narration.skip(-1),
       next: () => narration.skip(1),
       close: () => {
-        st.notice = null;
+        card.closed();
         narration.stop();
         player!.host.hidden = true;
       },
@@ -219,7 +211,7 @@ export function startReader(): void {
       readPage: () => readDoc(pageDoc()),
       downloadNeural: (model) => void downloadNeural(model),
       dismissNotice: () => {
-        st.notice = null;
+        card.dismissed();
         render();
       },
     });
@@ -253,7 +245,7 @@ export function startReader(): void {
         return;
       }
       lib.remember(voiceName);
-      st.notice = null; // a pessoa já escolheu: o aviso de troca de voz perdeu o sentido
+      card.voiceChosen(); // a pessoa já escolheu: o aviso de troca de voz perdeu o sentido
       narration.setVoice(voiceName, restart);
     }
 
@@ -261,7 +253,7 @@ export function startReader(): void {
       const fallback = lib.systemFallback(narration.state.voiceName);
       if (!fallback) return undefined;
       narration.setVoice(fallback.voiceName, false);
-      st.notice = t('naturalFallback', voiceLabel(fallback, uiLang(), t('voiceOnline')));
+      card.fellBack(voiceLabel(fallback, uiLang(), t('voiceOnline')));
       showVoices();
       return fallback.voiceName;
     };
@@ -271,14 +263,14 @@ export function startReader(): void {
       const groups = showVoices();
       st.loading = false;
       st.noVoices = !groups.primary.length && !groups.more.length;
-      st.error = st.noVoices ? t('noVoices') : null;
+      if (st.noVoices) card.noVoices();
+      else card.voicesFound();
       render();
     }
 
     /** Falha do download: sem modelo antes, a oferta mostra o erro; com outro já baixado, o cartão avisa. */
     function downloadFailed(result: DownloadResult) {
-      if (result === 'failed-first') st.error = t('naturalFailed');
-      else if (result === 'failed') st.notice = t('naturalFailed');
+      if (result === 'failed-first' || result === 'failed') card.downloadFailed(result === 'failed-first');
       render();
     }
 
@@ -306,7 +298,6 @@ export function startReader(): void {
     /** "Tentar de novo" no erro de "sem vozes": a pessoa instalou vozes e quer começar sem recarregar. */
     async function retryVoices() {
       st.loading = true;
-      st.error = null;
       render();
       await loadVoices();
       if (!st.noVoices && !doc) readDoc(pageDoc());
@@ -322,7 +313,7 @@ export function startReader(): void {
   async function toggle() {
     if (!player) {
       await init();
-      if (!st.error) readDoc(pageDoc());
+      if (!st.noVoices) readDoc(pageDoc());
       return;
     }
     player.host.hidden = false;
@@ -333,23 +324,19 @@ export function startReader(): void {
     if (!player) return;
     const n = narration.state;
     const total = doc?.sentences.length ?? 0;
-    const finished = !n.playing && total > 0 && n.i >= total;
-    const error = st.error ?? (n.error ? t('speechError') : null);
+    const message = card.message();
     player.update({
-      index: n.i, total, playing: n.playing, paused: n.paused, error, loading: st.loading,
-      summary: finished ? { sentences: n.heard, ms: n.heardMs } : null,
+      index: n.i, total, playing: n.playing, paused: n.paused, loading: st.loading, card: message,
       remainingMs: narration.remainingMs(),
-      canRetry: st.noVoices,
-      // Sem texto carregado e sem ser falta de vozes, o único erro possível é "nada selecionado".
-      canReadPage: st.error !== null && !doc && !st.noVoices,
       download: { phase: library!.state.download, pct: library!.state.downloadPct, offers: library!.offers() },
-      notice: st.notice,
     });
     if (import.meta.env.MODE === 'e2e') {
       const { i, playing, paused, wordEvents, latencyMs, stalls, uttId, voiceName } = n;
+      const error = message?.tone === 'error' ? message.kind : null;
+      const notice = message?.tone === 'warning' ? message.kind : null;
       player.host.dataset.state = JSON.stringify({
         i, n: total, uttId, playing, paused, wordEvents, latencyMs, stalls, error, loading: st.loading, voiceName, tone,
-        download: library!.state.download, notice: st.notice,
+        download: library!.state.download, notice,
       });
     }
   }
