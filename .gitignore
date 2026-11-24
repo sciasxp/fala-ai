@@ -12,7 +12,13 @@ bench/escuta/clips
 bench/escuta/clips.js
 bench/escuta-r2/clips
 bench/escuta-r2/clips.js
+bench/escuta-r3/clips
+bench/escuta-r3/clips.js
 spike-neural/node_modules
 spike-neural/extension/vendor
 .claude/settings.local.json
 .DS_Store
+bench/escuta-r4/clips
+bench/escuta-r4/clips.js
+bench/escuta-r5/clips
+bench/escuta-r5/clips.js
