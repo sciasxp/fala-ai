@@ -9,7 +9,7 @@ Refatoração guiada por `/improve-codebase-architecture`. Dois candidatos escol
 | 1. Modelo de voz natural | `refactor/modelo-voz-natural` | Concluído; e2e 27 passou, 1 pulado (screenshot) |
 | 2. Narração | `refactor/narracao` | Concluído; e2e 27 passou, 1 pulado (screenshot) |
 
-Ambos entraram em `main` com merge `--no-ff` (`d8303b7`, `d3c4786`). Testes: 950 unitários (21 pulados quando o modelo ONNX não está em `bench/models/`).
+Ambos entraram em `main` com merge `--no-ff` (`d8303b7`, `d3c4786`). Testes: 954 unitários (21 pulados quando o modelo ONNX não está em `bench/models/`).
 
 ## 1. Modelo de voz natural
 
@@ -29,3 +29,10 @@ Ambos entraram em `main` com merge `--no-ff` (`d8303b7`, `d3c4786`). Testes: 950
 ## Pendências
 
 - Nenhuma no código. Mudança de comportamento possível: erros da página (como falha no download da voz natural) são limpos quando a fala volta, agora pelo `onChange` do leitor.
+
+## 3. Perfil de idioma (escopo reduzido)
+
+- Só um teste de concordância: `tests/unit/abbreviations-agree.test.ts`. Toda abreviação de título que o normalizador pt/en expande segura a frase no divisor (`TITLE_END` em `lib/text.ts`). Abreviações que vêm antes de número ficam de fora.
+- Para isso, `ABBREVIATIONS` (pt) e `TITLES` (en) foram exportadas. Comportamento inalterado.
+- Verificado: tirar "Lt" e "Srta" do divisor faz o teste falhar.
+- Não feito: módulo por idioma. Não há idioma novo no plano (Fase 7 suspensa).
