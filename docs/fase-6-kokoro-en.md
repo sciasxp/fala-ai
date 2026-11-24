@@ -31,7 +31,10 @@ Nesta fase, o inglês continua no Kokoro, com o que a banca apontou.
    Testes: `tests/unit/normalize-en.test.ts` (regras e o caminho do Kokoro com o alinhamento de palavras) e
    `tests/unit/text.test.ts`.
 3. **E2E e banca** pelo caminho do motor.
-   **Banca rodada 6** (página pronta em `bench/escuta-r6/index.html`, 8 amostras às cegas; faltam as notas): Michael e
+   **Resultado da rodada 6 (2026-11-24, notas em `bench/out/r6/notas.json`):** os 4 erros marcados foram todos nas
+   amostras sem o normalizador ("$2.5", "$3.75", "$2 million", "Dr. Patel", "Dr. Alvarez", "Mrs.", "vs."); com ele,
+   nenhum. Michael teve 4 nas 4 amostras e Heart 3 nas 4, como na rodada 5.
+   **Banca rodada 6** (página em `bench/escuta-r6/index.html`, 8 amostras às cegas): Michael e
    Heart, com e sem o normalizador, em en4 e no novo en5 (títulos, anos, década, dinheiro, "vs.", "e.g."), cortados em
    frases como o leitor corta. Gerador: `bench/browser/r6.bench.ts`. **E2E:** falta rodar no Terminal (o Chromium do
    Playwright aborta dentro da sessão): `npm run test:e2e`.
