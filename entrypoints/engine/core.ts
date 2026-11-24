@@ -13,6 +13,7 @@ import type { EspeakTie } from '@/lib/neural/kitten';
 import type { Phonemize } from '@/lib/neural/kokoro';
 import type { EngineMessage, EngineRequest } from '@/lib/messages';
 import { createKitten } from './models/kitten';
+import { createModelCache } from './model-cache';
 import { createKokoro } from './models/kokoro';
 import type { NaturalModel, Session, SynthChunk } from './models/model';
 import { createPlayback } from './playback';
@@ -25,49 +26,12 @@ import type { WorkerRequest, WorkerResponse } from './worker';
 const HF_OVERRIDE = (import.meta.env.MODE === 'e2e' && new URLSearchParams(location.search).get('hf')) || null;
 const url = (model: ModelId, path: string) => (HF_OVERRIDE ?? MODELS[model].base) + path;
 
-const storing = new Map<string, Promise<void>>();
-
-/**
- * Garante o arquivo do Hugging Face no Cache Storage da extensão. O corpo vai direto para o cache, sem ficar inteiro
- * na memória, e `onBytes` conta os bytes no caminho. Um arquivo pedido de novo enquanto baixa espera o mesmo download.
- */
-function store(model: ModelId, path: string, onBytes?: (n: number) => void): Promise<void> {
-  const key = `${model}:${path}`;
-  let p = storing.get(key);
-  if (!p) {
-    p = (async () => {
-      const href = url(model, path);
-      const cache = await caches.open(MODELS[model].cache);
-      if (await cache.match(href)) return;
-      const net = await fetch(href);
-      if (!net.ok || !net.body) throw new Error(`${path}: HTTP ${net.status}`);
-      const counted = net.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-        transform(chunk, out) {
-          onBytes?.(chunk.byteLength);
-          out.enqueue(chunk);
-        },
-      }));
-      await cache.put(href, new Response(counted));
-    })().finally(() => storing.delete(key));
-    storing.set(key, p);
-  }
-  return p;
-}
-
-/** Arquivo do Hugging Face, do cache (baixado antes, se faltar). */
-async function asset(model: ModelId, path: string): Promise<Uint8Array> {
-  await store(model, path);
-  const res = await (await caches.open(MODELS[model].cache)).match(url(model, path));
-  if (!res) throw new Error(`${path}: fora do cache`);
-  return new Uint8Array(await res.arrayBuffer());
-}
-
-/** Apaga do cache o que o modelo não usa mais (o Kitten int8, trocado pelo int4 na fase 8). */
-async function prune(model: ModelId) {
-  const cache = await caches.open(MODELS[model].cache);
-  const keep = new Set(MODELS[model].files.map((f) => url(model, f.path)));
-  for (const req of await cache.keys()) if (!keep.has(req.url)) await cache.delete(req);
-}
+const cache = createModelCache({
+  open: (name) => caches.open(name),
+  fetch: (href) => fetch(href),
+  url,
+});
+const { store, asset, prune } = cache;
 
 /**
  * Workers com uma sessão cada; cada trecho vai para o primeiro livre. Na página isolada (o offscreen do Chrome, com
