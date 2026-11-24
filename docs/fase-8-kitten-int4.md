@@ -32,4 +32,8 @@ Plano para trocar o modelo do Kitten (o padrão do português) pela versão int4
 4. **E2E** pelo caminho do motor, e versão nova.
    *E2E (2026-11-24):* 28 passaram e 1 pulado (o screenshot do README, como antes), com o int4 servido no lugar do
    int8. Inclui o teste novo de que o int8 de antes sai do cache quando o Kitten abre, e os Ajustes com "54 MB".
-   Falta a versão nova.
+   *Versão (2026-11-24):* **v0.2.17** publicada (tag no commit `fac678f`, release no GitHub com o zip). O commit da
+   versão só muda o `package.json` e o `package-lock.json`, então o e2e acima vale para ela.
+
+**Fase concluída (2026-11-24).** O Kitten int4 substitui o int8: mesmo som na banca, mesma velocidade e download de 90
+para 54 MB.
