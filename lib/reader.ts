@@ -1,12 +1,13 @@
 // Estado da leitura na página: frase atual, destaque e comunicação com o motor de fala (chrome.tts ou neural).
 
 import { browser } from 'wxt/browser';
+import { detectLang } from './detect-lang';
 import { buildDoc, offsetAt, pickRoot, rangeFor, spanOfRange, type ReadableDoc } from './extract';
 import type { BackgroundMessage, ContentMessage, SelectionMode, SpeechEvent, VoiceInfo } from './messages';
 import { createNeuralEngine, createTtsEngine, type SpeechEngine } from './speech-engine';
 import { t, uiLang } from './i18n';
-import { downloadBytes, modelForLang, modelOf, type ModelId } from './neural/assets';
-import { groupVoices, isNeuralVoice, langBase, NEURAL_DEFAULT, NEURAL_PREFIX, NEURAL_VOICES, pickVoice, voiceLabel } from './voices';
+import { downloadBytes, modelForLang, modelOf, MODELS, voicesOf, type ModelId } from './neural/assets';
+import { groupVoices, isNeuralVoice, langBase, NEURAL_PREFIX, NEURAL_VOICES, pickVoice, PRODUCT_LANGS, textLang, voiceLabel } from './voices';
 import { needsScroll } from './viewport';
 import { createPlayer, type DownloadState, type PlayerLayout, type PlayerView } from './player';
 import { clipSpans, lastAtOrBefore, wordLengthAt } from './text';
@@ -28,7 +29,8 @@ export function startReader(): void {
   if (w.__falaAiReader) return; // já injetado: o listener existente atende as mensagens
   w.__falaAiReader = true;
 
-  const lang = document.documentElement.lang || navigator.language || 'pt-BR';
+  // O marcado na página; `init` troca pelo do texto quando a detecção discorda (veja `textLang`).
+  let lang = document.documentElement.lang || navigator.language || 'pt-BR';
   const hlSentence = new Highlight();
   const hlWord = new Highlight();
   hlWord.priority = 1; // o sublinhado da palavra cobre o da frase
@@ -300,6 +302,7 @@ export function startReader(): void {
   const clearAltCursor = () => document.documentElement.classList.remove('fala-ai-alt');
 
   async function init() {
+    lang = textLang(lang, navigator.language, detectLang((pickRoot() as HTMLElement).innerText.slice(0, 5000)));
     // O lado é lembrado por site: cada site tem widgets em cantos diferentes.
     const layoutKey = `layout:${location.hostname}`;
     // Voz: preferida por idioma (`voice:pt`) e, para páginas com o idioma marcado errado, escolhida por site.
@@ -336,7 +339,7 @@ export function startReader(): void {
       },
       retry: () => void retryVoices(),
       readPage: () => readDoc(pageDoc()),
-      downloadNeural: () => void downloadNeural(),
+      downloadNeural: (model) => void downloadNeural(model),
       dismissNotice: () => {
         st.notice = null;
         render();
@@ -416,18 +419,26 @@ export function startReader(): void {
      * vira a preferida em pt, es e en, por cima de uma escolha anterior (baixar já é pedir por ela), e a leitura em
      * andamento troca na próxima frase.
      */
-    async function downloadNeural() {
-      if (st.download === 'downloading' || st.download === 'ready') return;
-      if (!(await downloadModel(modelForLang(lang)))) return;
-      // Baixar já é pedir pela voz: a natural padrão de cada idioma que ela cobre vira a preferida.
-      const defaults = Object.fromEntries(Object.entries(NEURAL_DEFAULT)
-        .filter(([, name]) => hasModel(name)).map(([base, name]) => [`voice:${base}`, name]));
+    /**
+     * Baixa o modelo escolhido na oferta dos Ajustes. Enquanto baixa, a leitura segue com a voz atual. Baixar já é pedir
+     * pelo modelo: a primeira voz dele em cada idioma que ele cobre vira a preferida, e a leitura em andamento troca na
+     * próxima frase se ele tem voz no idioma dela.
+     */
+    async function downloadNeural(model: ModelId) {
+      if (st.download === 'downloading' || st.models.includes(model)) return;
+      if (!(await downloadModel(model))) return;
+      const own = voicesOf(model);
+      const firstIn = (base: string) => own.find((v) => langBase(v.lang) === base)?.voiceName;
+      const defaults = Object.fromEntries(PRODUCT_LANGS.flatMap((base) => {
+        const name = firstIn(base);
+        return name ? [[`voice:${base}`, name]] : [];
+      }));
       Object.assign(prefs, defaults);
       void browser.storage.local.set(defaults);
-      voices = [...voices, ...NEURAL_VOICES];
+      if (!voices.some((v) => isNeuralVoice(v.voiceName))) voices = [...voices, ...NEURAL_VOICES];
       const current = voices.find((v) => v.voiceName === st.voiceName);
-      const natural = NEURAL_DEFAULT[langBase(current?.lang ?? lang)];
-      if (natural && hasModel(natural) && !isNeuralVoice(st.voiceName)) chooseVoice(natural, false);
+      const natural = firstIn(langBase(current?.lang ?? lang));
+      if (natural && natural !== st.voiceName) chooseVoice(natural, false);
       showVoices();
       render();
     }
@@ -566,6 +577,15 @@ export function startReader(): void {
     render();
   }
 
+  /** Modelos da voz natural que ainda podem ser baixados, o padrão do idioma da página primeiro. */
+  function offers() {
+    const first = modelForLang(lang);
+    return (Object.keys(MODELS) as ModelId[])
+      .filter((m) => !st.models.includes(m))
+      .sort((a, b) => Number(b === first) - Number(a === first))
+      .map((model) => ({ model, bytes: downloadBytes(model) }));
+  }
+
   function render() {
     if (!player) return;
     const total = doc?.sentences.length ?? 0;
@@ -577,7 +597,7 @@ export function startReader(): void {
       canRetry: st.noVoices,
       // Sem texto carregado e sem ser falta de vozes, o único erro possível é "nada selecionado".
       canReadPage: st.error !== null && !doc && !st.noVoices,
-      download: { phase: st.download, pct: st.downloadPct, bytes: downloadBytes(st.downloadModel ?? modelForLang(lang)) },
+      download: { phase: st.download, pct: st.downloadPct, offers: offers() },
       notice: st.notice,
     });
     if (import.meta.env.MODE === 'e2e') {

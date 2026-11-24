@@ -153,15 +153,18 @@ test.describe('motor neural', () => {
     const gear = host.getByRole('button', { name: 'Ajustes' });
     await gear.click();
     const dialog = host.getByRole('dialog', { name: 'Ajustes' });
-    await expect(dialog.locator('.natural span')).toHaveText('Voz natural · 90 MB');
-    await dialog.getByRole('button', { name: 'Baixar a voz natural (90 MB)' }).click();
+    // Um botão por modelo, o padrão do idioma da página (pt-BR: Kitten) primeiro.
+    await expect(dialog.locator('.natural span')).toHaveText('Voz natural: escolha um modelo');
+    await expect(dialog.locator('.natural button')).toHaveText(['Kitten (português) · 90 MB', 'Kokoro (português, espanhol, inglês) · 94 MB']);
+    await dialog.getByRole('button', { name: 'Baixar a voz natural Kitten (português), 90 MB' }).click();
     await expect(dialog.locator('.natural span')).toHaveText(/^Baixando a voz natural… \d+%$/);
     await expect(host.locator('.status')).toHaveText(/^Voz natural: \d+%$/);
     await expect(host.getByRole('combobox', { name: 'Voz' })).toBeFocused(); // o botão sumiu e o foco não se perdeu
 
     await expect.poll(async () => (await state()).download, { timeout: 60_000 }).toBe('ready');
-    await expect(dialog.locator('.natural')).toBeHidden();
     await expect(host.getByRole('status')).toHaveText('Voz natural pronta');
+    // O outro modelo continua oferecido.
+    await expect(dialog.locator('.natural button')).toHaveText(['Kokoro (português, espanhol, inglês) · 94 MB']);
     expect(await h.sw.evaluate(() => chrome.storage.local.get(['neuralModel', 'neuralModels', 'voice:pt', 'voice:es', 'voice:en']))).toEqual({
       neuralModel: 'ready', neuralModels: ['kitten'], 'voice:pt': 'neural:kt_beatriz',
     });
@@ -222,6 +225,7 @@ test.describe('motor neural', () => {
     expect((await state()).voiceName).toBe('neural:kt_beatriz'); // até acabar, a voz atual segue
     await expect.poll(async () => (await state()).voiceName, { timeout: 60_000 }).toBe('neural:pf_dora').catch(diagnose);
     expect(await state()).toMatchObject({ download: 'ready', error: null });
+    await expect(host.getByRole('dialog', { name: 'Ajustes' }).locator('.natural')).toBeHidden(); // não resta modelo a baixar
     expect(await h.sw.evaluate(() => chrome.storage.local.get(['neuralModels', 'voice:pt']))).toEqual({ neuralModels: ['kitten', 'kokoro'], 'voice:pt': 'neural:pf_dora' });
     for (const file of ['onnx/model_quantized.onnx', 'voices/pf_dora.bin']) expect(served.slice(before).filter((p) => p === file), file).toHaveLength(1);
     await page.close();

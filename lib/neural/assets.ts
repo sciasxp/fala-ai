@@ -53,3 +53,6 @@ export const MODELS: Record<ModelId, ModelAssets> = {
 export const modelForLang = (lang: string): ModelId => modelOf((NEURAL_DEFAULT[langBase(lang)] ?? NEURAL_DEFAULT.pt!).slice(NEURAL_PREFIX.length));
 
 export const downloadBytes = (model: ModelId) => MODELS[model].files.reduce((n, f) => n + f.bytes, 0);
+
+/** As vozes do catálogo que são deste modelo, na ordem do catálogo. */
+export const voicesOf = (model: ModelId) => NEURAL_VOICES.filter((v) => modelOf(voiceId(v)) === model);

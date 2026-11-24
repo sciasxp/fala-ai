@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { VoiceInfo } from '../../lib/messages';
 import { downloadBytes, MODELS, modelForLang, modelOf } from '../../lib/neural/assets';
-import { groupVoices, isQuality, NEURAL_DEFAULT, NEURAL_VOICES, pickVoice, voiceLabel } from '../../lib/voices';
+import { groupVoices, isQuality, NEURAL_DEFAULT, NEURAL_VOICES, pickVoice, textLang, voiceLabel } from '../../lib/voices';
 
 const v = (voiceName: string, lang: string, word = true, remote = false): VoiceInfo => ({
   voiceName, lang, remote, eventTypes: word ? ['start', 'word', 'end'] : ['start', 'end'],
@@ -133,4 +133,27 @@ describe('vozes naturais', () => {
     expect(NEURAL_VOICES.map((v) => modelOf(v.voiceName.slice('neural:'.length)))).toEqual([...Array(4).fill('kitten'), ...Array(4).fill('kokoro')]);
   });
 
+});
+
+describe('textLang', () => {
+  const det = (language: string, percentage = 97, isReliable = true) => ({ isReliable, languages: [{ language, percentage }] });
+
+  it('texto em português numa página marcada en: português, com a região do navegador', () => {
+    expect(textLang('en', 'pt-BR', det('pt'))).toBe('pt-BR');
+  });
+  it('navegador em outro idioma: o código detectado', () => {
+    expect(textLang('en-US', 'en-US', det('es'))).toBe('es');
+  });
+  it('mesmo idioma do marcado: fica o marcado, com a região', () => {
+    expect(textLang('pt-BR', 'en-US', det('pt'))).toBe('pt-BR');
+  });
+  it('sem confiança, com pouca certeza ou sem detecção: o marcado', () => {
+    expect(textLang('en', 'pt-BR', det('pt', 97, false))).toBe('en');
+    expect(textLang('en', 'pt-BR', det('pt', 40))).toBe('en');
+    expect(textLang('en', 'pt-BR', { isReliable: true, languages: [] })).toBe('en');
+    expect(textLang('en', 'pt-BR')).toBe('en');
+  });
+  it('idioma fora do produto: o marcado', () => {
+    expect(textLang('en', 'pt-BR', det('fr'))).toBe('en');
+  });
 });

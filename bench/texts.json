@@ -18,5 +18,9 @@
   { "id": "en1", "lang": "en-US", "foco": "numbers and dates",
     "text": "On July 20, 1969, Apollo 11 landed on the Moon after a journey of about 384,000 kilometers. Neil Armstrong stepped out of the lunar module six hours later." },
   { "id": "en2", "lang": "en-US", "foco": "technical jargon and contractions",
-    "text": "Before you deploy, run the test suite and check the CI logs. If the build fails, don't panic: most errors come from a missing environment variable." }
+    "text": "Before you deploy, run the test suite and check the CI logs. If the build fails, don't panic: most errors come from a missing environment variable." },
+  { "id": "en3", "lang": "en-US", "foco": "dialogue, question and narrative rhythm",
+    "text": "\"Are you coming tomorrow?\" asked Joanna, without looking up from her book. Kevin shrugged, closed the door behind him, and walked slowly toward the old train station." },
+  { "id": "en4", "lang": "en-US", "foco": "heteronyms, money and abbreviations",
+    "text": "I read the report yesterday, and I will read it again tonight. Dr. Patel says the new plan costs $2.5 million and could lead to lower prices for people who live in rural areas." }
 ]

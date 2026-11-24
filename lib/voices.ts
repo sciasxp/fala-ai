@@ -10,6 +10,25 @@ export const PRODUCT_LANGS = ['pt', 'es', 'en'] as const;
 
 export const langBase = (lang: string) => lang.slice(0, 2).toLowerCase();
 
+/** Resultado da detecção (`detectLang`), no formato do `i18n.detectLanguage`. */
+export interface DetectedLang {
+  isReliable: boolean;
+  languages: { language: string; percentage: number }[];
+}
+
+/**
+ * Idioma da leitura. Vale o do texto quando a detecção é confiável e aponta outro idioma do produto: páginas sem `lang`
+ * ou com o `lang` errado (texto em português numa página marcada `en`). Se o idioma bate com o marcado ou com o do
+ * navegador, fica a região deles (`pt-BR`).
+ */
+export function textLang(declared: string, browserLang: string, detected?: DetectedLang): string {
+  const top = detected?.isReliable ? detected.languages[0] : undefined;
+  if (!top || top.percentage < 60) return declared;
+  const base = langBase(top.language);
+  if (!(PRODUCT_LANGS as readonly string[]).includes(base) || base === langBase(declared)) return declared;
+  return base === langBase(browserLang) ? browserLang : top.language;
+}
+
 /** Vozes do motor neural: `neural:pf_dora`. As demais são do sistema. */
 export const NEURAL_PREFIX = 'neural:';
 export const isNeuralVoice = (voiceName: string) => voiceName.startsWith(NEURAL_PREFIX);
