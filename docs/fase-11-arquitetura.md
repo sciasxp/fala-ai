@@ -16,7 +16,7 @@ das rodadas de perguntas, todas aceitas, para a implementação começar numa se
 | # | Candidato | Branch | Status |
 |---|---|---|---|
 | 1 | Cartão | `refactor/cartao` | feito (27 e2e passando) |
-| 2 | Escolha de voz na Biblioteca | `refactor/escolha-voz` | a fazer |
+| 2 | Escolha de voz na Biblioteca | `refactor/escolha-voz` | feito (27 e2e passando) |
 | 3 | Relay do offscreen | `refactor/relay-offscreen` | a fazer |
 | 4 | Voz do sistema | `refactor/voz-sistema` | a fazer |
 | 5 | Motor: montagem × lógica | `refactor/motor` | a fazer |
@@ -63,6 +63,10 @@ Os dois caminhos de download (pelo seletor e pela oferta) e a troca para a voz d
 - **Voz de reserva:** `library.fallback(vozAtual)` devolve a voz, a Narração a aplica e o Leitor manda o nome dela ao Cartão.
 - **"Um download por vez":** continua nos dois lugares. O motor natural protege o único slot pendente que tem; a Biblioteca decide o que a interface mostra.
 - **Testes:** unitários para `choose` (já baixado, precisa baixar, ocupado, falha com e sem modelo anterior) e para `adoptOffer`, com uma Narração falsa. O e2e "escolher uma voz do outro modelo…" continua como smoke.
+- **Resultado:** 10 testes novos (1014 unitários). `systemFallback` virou `fallback`; a Narração já aplicava a voz
+  devolvida, e o Leitor deixou de chamar `setVoice` de novo. Sem download, `choose` troca a voz antes da primeira
+  espera, e o seletor mostra a voz nova na hora, como antes. `remember`, `download`, `adopt` e `needsDownload`
+  continuam públicos (têm testes), mas o Leitor não os usa mais. Fica para a limpeza decidir se saem da interface.
 
 ## 3. Relay do offscreen
 

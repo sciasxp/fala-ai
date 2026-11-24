@@ -1,5 +1,6 @@
 // Biblioteca de vozes: que vozes valem agora, quais modelos naturais estão baixados, o que oferecer, qual voz lembrar
-// e o que gravar depois de um download. Não desenha nada: o Leitor lê `state` e redesenha quando `onChange` avisa.
+// e o que gravar depois de um download. Também faz a escolha de voz inteira (baixa se faltar o modelo, troca pela
+// Narração e lembra). Não desenha nada: o Leitor lê `state` e redesenha quando `onChange` avisa.
 
 import type { VoiceInfo } from './messages';
 import { downloadBytes, isNeuralVoice, modelForLang, modelOf, MODELS, NEURAL_PREFIX, NEURAL_VOICES, voicesOf, type ModelId } from './neural/catalog';
@@ -21,10 +22,17 @@ export interface VoiceLibraryDeps {
   download(model: ModelId, lang: string, onProgress: (pct: number) => void): Promise<void>;
   /** O estado mudou (progresso, fase do download). */
   onChange(): void;
+  /** A Narração: a voz atual e a troca. */
+  narration: { readonly state: { readonly voiceName: string }; setVoice(voiceName: string, restart: boolean): void };
+  /** Idioma do texto; o Leitor o corrige pela detecção depois de criar a biblioteca, antes do `loadPrefs`. */
+  lang(): string;
 }
 
 /** Resultado de um download: `failed-first` é a falha sem nenhum modelo baixado antes. */
 export type DownloadResult = 'ok' | 'busy' | 'failed' | 'failed-first';
+
+/** Resultado de uma escolha de voz: trocou, não havia o que trocar, outro download em andamento ou o download falhou. */
+export type ChooseResult = 'switched' | 'unchanged' | Exclude<DownloadResult, 'ok'>;
 
 export interface VoiceLibraryState {
   /** Vozes da lista: as do sistema e, com algum modelo baixado, todas as naturais. */
@@ -38,7 +46,7 @@ export interface VoiceLibraryState {
 
 export interface VoiceLibrary {
   readonly state: VoiceLibraryState;
-  /** Lê os modelos baixados (com a migração de quem só tinha o Kokoro). */
+  /** Lê as vozes lembradas e os modelos baixados (com a migração de quem só tinha o Kokoro). */
   loadPrefs(): Promise<void>;
   /** Busca as vozes do sistema e devolve a voz inicial (nunca de um modelo ainda não baixado). */
   loadVoices(): Promise<string>;
@@ -53,16 +61,25 @@ export interface VoiceLibrary {
    * vira a preferida. Devolve a voz dele para o idioma da voz atual, se houver, para a leitura trocar.
    */
   adopt(model: ModelId, current: string): string | undefined;
+  /**
+   * Escolha no seletor: baixa o modelo se faltar, troca a voz pela Narração e a lembra. Sem download, a troca acontece
+   * antes de qualquer espera, e o seletor já pode mostrar a voz nova.
+   */
+  choose(voiceName: string, restart: boolean): Promise<ChooseResult>;
+  /** Oferta dos Ajustes: baixa o modelo, o adota e a leitura troca para a voz dele na frase seguinte. */
+  adoptOffer(model: ModelId): Promise<ChooseResult>;
   /** A melhor voz do sistema no idioma da voz natural que falhou. */
-  systemFallback(current: string): VoiceInfo | undefined;
+  fallback(current: string): VoiceInfo | undefined;
   /** Modelos que ainda podem ser baixados, o padrão do idioma da página primeiro. */
   offers(): { model: ModelId; bytes: number }[];
 }
 
-export function createVoiceLibrary(deps: VoiceLibraryDeps, lang: string, hostname: string): VoiceLibrary {
+export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): VoiceLibrary {
+  const { lang } = deps;
   // Voz: preferida por idioma (`voice:pt`) e, para páginas com o idioma marcado errado, escolhida por site.
-  const langVoiceKey = `voice:${langBase(lang)}`;
-  const siteVoiceKey = `siteVoice:${hostname}`;
+  // Calculadas no loadPrefs, quando o idioma do texto já está decidido.
+  let langVoiceKey = '';
+  let siteVoiceKey = '';
   const saved = { lang: '', site: '' };
   const st = {
     voices: [] as VoiceInfo[], models: [] as ModelId[],
@@ -82,7 +99,7 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, lang: string, hostnam
     st.downloadModel = model;
     deps.onChange();
     try {
-      await deps.download(model, lang, (pct) => {
+      await deps.download(model, lang(), (pct) => {
         st.downloadPct = pct;
         deps.onChange();
       });
@@ -100,11 +117,45 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, lang: string, hostnam
     return 'ok';
   }
 
+  function remember(voiceName: string) {
+    const chosen = st.voices.find((v) => v.voiceName === voiceName);
+    if (chosen && langBase(chosen.lang) === langBase(lang())) {
+      deps.storage.set({ [langVoiceKey]: voiceName });
+      deps.storage.remove(siteVoiceKey);
+    } else {
+      deps.storage.set({ [siteVoiceKey]: voiceName });
+    }
+  }
+
+  function adopt(model: ModelId, current: string) {
+    const own = voicesOf(model);
+    const firstIn = (base: string) => own.find((v) => langBase(v.lang) === base)?.voiceName;
+    const defaults = Object.fromEntries(PRODUCT_LANGS.flatMap((base) => {
+      const name = firstIn(base);
+      return name ? [[`voice:${base}`, name]] : [];
+    }));
+    if (langVoiceKey in defaults) saved.lang = String(defaults[langVoiceKey]);
+    deps.storage.set(defaults);
+    withNatural();
+    const voice = st.voices.find((v) => v.voiceName === current);
+    const natural = firstIn(langBase(voice?.lang ?? lang()));
+    return natural && natural !== current ? natural : undefined;
+  }
+
+  /** Lembra a voz e a passa à Narração. */
+  function switchTo(voiceName: string, restart: boolean): ChooseResult {
+    remember(voiceName);
+    deps.narration.setVoice(voiceName, restart);
+    return 'switched';
+  }
+
   return {
     get state() {
       return st;
     },
     async loadPrefs() {
+      langVoiceKey = `voice:${langBase(lang())}`;
+      siteVoiceKey = `siteVoice:${hostname}`;
       const prefs = await deps.storage.get({ [langVoiceKey]: '', [siteVoiceKey]: '', neuralModel: '', neuralModels: [] });
       saved.lang = String(prefs[langVoiceKey]);
       saved.site = String(prefs[siteVoiceKey]);
@@ -118,41 +169,34 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, lang: string, hostnam
       st.voices = st.models.length ? [...system, ...NEURAL_VOICES] : system;
       // A voz inicial só vem de um modelo já baixado; as dos outros ficam na lista, para a pessoa escolher.
       const usable = st.voices.filter((v) => !isNeuralVoice(v.voiceName) || hasModel(v.voiceName));
-      return pickVoice(usable, lang, saved);
+      return pickVoice(usable, lang(), saved);
     },
     needsDownload: (voiceName) => isNeuralVoice(voiceName) && !hasModel(voiceName),
-    remember(voiceName) {
-      const chosen = st.voices.find((v) => v.voiceName === voiceName);
-      if (chosen && langBase(chosen.lang) === langBase(lang)) {
-        deps.storage.set({ [langVoiceKey]: voiceName });
-        deps.storage.remove(siteVoiceKey);
-      } else {
-        deps.storage.set({ [siteVoiceKey]: voiceName });
-      }
-    },
+    remember,
     download,
-    adopt(model, current) {
-      const own = voicesOf(model);
-      const firstIn = (base: string) => own.find((v) => langBase(v.lang) === base)?.voiceName;
-      const defaults = Object.fromEntries(PRODUCT_LANGS.flatMap((base) => {
-        const name = firstIn(base);
-        return name ? [[`voice:${base}`, name]] : [];
-      }));
-      if (langVoiceKey in defaults) saved.lang = String(defaults[langVoiceKey]);
-      deps.storage.set(defaults);
-      withNatural();
-      const voice = st.voices.find((v) => v.voiceName === current);
-      const natural = firstIn(langBase(voice?.lang ?? lang));
-      return natural && natural !== current ? natural : undefined;
+    adopt,
+    async choose(voiceName, restart) {
+      if (isNeuralVoice(voiceName) && !hasModel(voiceName)) {
+        const result = await download(modelOf(voiceName.slice(NEURAL_PREFIX.length)));
+        if (result !== 'ok') return result;
+      }
+      return switchTo(voiceName, restart);
     },
-    systemFallback(current) {
+    async adoptOffer(model) {
+      if (st.models.includes(model)) return 'unchanged';
+      const result = await download(model);
+      if (result !== 'ok') return result;
+      const natural = adopt(model, deps.narration.state.voiceName);
+      return natural ? switchTo(natural, false) : 'unchanged';
+    },
+    fallback(current) {
       const natural = st.voices.find((v) => v.voiceName === current);
       const system = st.voices.filter((v) => !isNeuralVoice(v.voiceName));
-      const name = pickVoice(system, natural?.lang ?? lang, {});
+      const name = pickVoice(system, natural?.lang ?? lang(), {});
       return system.find((v) => v.voiceName === name);
     },
     offers() {
-      const first = modelForLang(lang);
+      const first = modelForLang(lang());
       return (Object.keys(MODELS) as ModelId[])
         .filter((m) => !st.models.includes(m))
         .sort((a, b) => Number(b === first) - Number(a === first))

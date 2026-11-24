@@ -6,11 +6,21 @@ import { createVoiceLibrary } from '../../lib/voice-library';
 const voice = (voiceName: string, lang: string): VoiceInfo => ({ voiceName, lang, remote: false, eventTypes: ['word'] });
 const SYSTEM = [voice('Luciana', 'pt-BR'), voice('Samantha', 'en-US'), voice('Monica', 'es-ES')];
 
-function setup(opts: { prefs?: Record<string, unknown>; lang?: string; system?: VoiceInfo[] } = {}) {
+function setup(opts: { prefs?: Record<string, unknown>; lang?: string; system?: VoiceInfo[]; voice?: string } = {}) {
   const stored: Record<string, unknown> = { ...opts.prefs };
   const removed: string[] = [];
   const downloads: { model: ModelId; resolve(): void; reject(e: Error): void; progress(p: number): void }[] = [];
   const changes = { n: 0 };
+  // Narração falsa: só a voz atual e a troca.
+  const switched: [string, boolean][] = [];
+  const narration = {
+    state: { voiceName: opts.voice ?? 'Luciana' },
+    setVoice(voiceName: string, restart: boolean) {
+      switched.push([voiceName, restart]);
+      narration.state.voiceName = voiceName;
+    },
+  };
+  const page = { lang: opts.lang ?? 'pt-BR' };
   const library = createVoiceLibrary({
     storage: {
       get: async (defaults) => ({ ...defaults, ...stored }),
@@ -25,8 +35,10 @@ function setup(opts: { prefs?: Record<string, unknown>; lang?: string; system?: 
       downloads.push({ model, resolve, reject, progress: onProgress });
     }),
     onChange: () => void changes.n++,
-  }, opts.lang ?? 'pt-BR', 'exemplo.com');
-  return { library, stored, removed, downloads, changes };
+    narration,
+    lang: () => page.lang,
+  }, 'exemplo.com');
+  return { library, stored, removed, downloads, changes, switched, narration, page };
 }
 
 beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => {}));
@@ -68,6 +80,15 @@ describe('biblioteca: vozes', () => {
     expect(initial).not.toBe('neural:kt_beatriz');
   });
 
+  it('o idioma é lido no loadPrefs: o Leitor o corrige pelo texto depois de criar a biblioteca', async () => {
+    const t = setup({ lang: 'en', prefs: { 'voice:pt': 'Luciana', 'voice:en': 'Samantha' } });
+    t.page.lang = 'pt-BR';
+    await t.library.loadPrefs();
+    expect(await t.library.loadVoices()).toBe('Luciana');
+    t.library.remember('Luciana');
+    expect(t.stored['voice:pt']).toBe('Luciana');
+  });
+
   it('a escolha do site vale mais que a do idioma', async () => {
     const { library } = setup({ prefs: { 'voice:pt': 'Luciana', 'siteVoice:exemplo.com': 'Samantha' } });
     await library.loadPrefs();
@@ -104,8 +125,8 @@ describe('biblioteca: vozes', () => {
     const { library } = setup({ prefs: { neuralModels: ['kokoro'] }, lang: 'pt-BR' });
     await library.loadPrefs();
     await library.loadVoices();
-    expect(library.systemFallback('neural:am_michael')?.voiceName).toBe('Samantha');
-    expect(library.systemFallback('neural:pf_dora')?.voiceName).toBe('Luciana');
+    expect(library.fallback('neural:am_michael')?.voiceName).toBe('Samantha');
+    expect(library.fallback('neural:pf_dora')?.voiceName).toBe('Luciana');
   });
 });
 
@@ -173,6 +194,94 @@ describe('biblioteca: download', () => {
     await done;
     expect(t.library.adopt('kitten', 'Monica')).toBeUndefined();
     expect(t.stored['voice:pt']).toBe('neural:kt_beatriz');
+  });
+});
+
+describe('biblioteca: escolha de voz', () => {
+  async function ready(opts: Parameters<typeof setup>[0] = {}) {
+    const t = setup(opts);
+    await t.library.loadPrefs();
+    await t.library.loadVoices();
+    return t;
+  }
+
+  it('voz já disponível: troca na hora (antes de qualquer espera) e a lembra', async () => {
+    const t = await ready({ prefs: { neuralModels: ['kokoro'] } });
+    const done = t.library.choose('neural:pf_dora', true);
+    expect(t.switched).toEqual([['neural:pf_dora', true]]); // o seletor já pode mostrar a voz nova
+    expect(await done).toBe('switched');
+    expect(t.stored['voice:pt']).toBe('neural:pf_dora');
+    expect(t.downloads).toHaveLength(0);
+  });
+
+  it('voz de modelo não baixado: baixa, e só então troca e lembra', async () => {
+    // As naturais só entram no seletor com algum modelo baixado.
+    const t = await ready({ prefs: { neuralModels: ['kokoro'] } });
+    const done = t.library.choose('neural:kt_beatriz', true);
+    expect(t.downloads.map((d) => d.model)).toEqual(['kitten']);
+    expect(t.switched).toEqual([]);
+    t.downloads[0]!.resolve();
+    expect(await done).toBe('switched');
+    expect(t.switched).toEqual([['neural:kt_beatriz', true]]);
+    expect(t.library.state.models).toEqual(['kokoro', 'kitten']);
+    expect(t.stored['voice:pt']).toBe('neural:kt_beatriz');
+  });
+
+  it('outro download em andamento: ocupado, nada muda', async () => {
+    const t = await ready();
+    void t.library.adoptOffer('kitten');
+    expect(await t.library.choose('neural:pf_dora', true)).toBe('busy');
+    expect(t.switched).toEqual([]);
+    expect(t.downloads).toHaveLength(1);
+  });
+
+  it('falha sem modelo anterior: failed-first, a voz fica', async () => {
+    const t = await ready();
+    const done = t.library.choose('neural:kt_beatriz', true);
+    t.downloads[0]!.reject(new Error('sem rede'));
+    expect(await done).toBe('failed-first');
+    expect(t.switched).toEqual([]);
+    expect(t.stored['voice:pt']).toBeUndefined();
+  });
+
+  it('falha com outro modelo baixado: failed, a voz fica', async () => {
+    const t = await ready({ prefs: { neuralModels: ['kitten'] } });
+    const done = t.library.choose('neural:pf_dora', true);
+    t.downloads[0]!.reject(new Error('sem rede'));
+    expect(await done).toBe('failed');
+    expect(t.switched).toEqual([]);
+  });
+
+  it('oferta: baixa, adota e a leitura troca para a voz do modelo na frase seguinte', async () => {
+    const t = await ready();
+    const done = t.library.adoptOffer('kitten');
+    t.downloads[0]!.resolve();
+    expect(await done).toBe('switched');
+    expect(t.switched).toEqual([['neural:kt_beatriz', false]]);
+    expect(t.stored['voice:pt']).toBe('neural:kt_beatriz');
+  });
+
+  it('oferta de modelo já baixado: nada a fazer', async () => {
+    const t = await ready({ prefs: { neuralModels: ['kitten'] } });
+    expect(await t.library.adoptOffer('kitten')).toBe('unchanged');
+    expect(t.downloads).toHaveLength(0);
+  });
+
+  it('oferta sem voz no idioma da leitura: baixa, mas a voz fica', async () => {
+    const t = await ready({ lang: 'es-ES', voice: 'Monica' });
+    const done = t.library.adoptOffer('kitten');
+    t.downloads[0]!.resolve();
+    expect(await done).toBe('unchanged');
+    expect(t.switched).toEqual([]);
+    expect(t.library.state.models).toEqual(['kitten']);
+  });
+
+  it('oferta que falha: failed-first, sem troca', async () => {
+    const t = await ready();
+    const done = t.library.adoptOffer('kitten');
+    t.downloads[0]!.reject(new Error('sem rede'));
+    expect(await done).toBe('failed-first');
+    expect(t.switched).toEqual([]);
   });
 });
 

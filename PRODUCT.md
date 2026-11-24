@@ -46,7 +46,7 @@ O Fala Aí é uma extensão de navegador que lê em voz alta o texto da página 
 ## Evidence on Hand
 
 - Não existem usuários, depoimentos, métricas de uso nem avaliações em lojas. Não invente nada disso.
-- Testes automatizados: 1004 unitários e 27 de ponta a ponta no Chromium (o E2E roda num terminal fora do Claude Code).
+- Testes automatizados: 1014 unitários e 27 de ponta a ponta no Chromium (o E2E roda num terminal fora do Claude Code).
 - Screenshot do produto real em `docs/screenshot.png`, usado no README e gerado por `npm run screenshot` (Playwright numa página de demonstração). As imagens em `.impeccable/mocks/` são referências de design, não o produto.
 - Críticas de design do Impeccable em `.impeccable/critique/` (23/40, depois 27/40 duas vezes) e as imagens de referência em `.impeccable/mocks/decision/`.
 - Validação manual no Zigzag: leitura longa de cerca de 4 min na Wikipédia, menu de contexto, ⌥-clique e play/pause; em 2026-11-19, a cápsula recolhida durante a fala (v0.2.8) e o destaque com tom medido em sites claros e escuros (v0.2.9); em 2026-11-23, a cápsula recolhida que se abre no hover (v0.2.12) e o seletor só com vozes de qualidade (v0.2.13).
