@@ -205,17 +205,24 @@ export function styleFor(pack: Float32Array, nTokens: number): Float32Array {
 }
 
 /**
- * Áudio de um trecho como o `_chunk` do kittenml: corta a pausa do começo (menos no primeiro trecho) e a do fim pelas
- * durações do pad inicial e do final (um quadro fica), e aplica fades de 5 ms. `durations` tem uma por token.
+ * O corte de um trecho: a pausa do começo (menos no primeiro trecho) e a do fim, pelas durações do pad inicial e do
+ * final (um quadro fica). Num trecho curto demais para o corte, não corta nada.
  */
-export function finishChunk(wave: Float32Array, durations: ArrayLike<number>, first: boolean): Float32Array {
+function cutOf(samples: number, durations: ArrayLike<number>, first: boolean) {
   let total = 0;
   for (let i = 0; i < durations.length; i++) total += durations[i]!;
-  const perFrame = Math.max(1, Math.round(wave.length / Math.max(total, 1)));
+  const perFrame = Math.max(1, Math.round(samples / Math.max(total, 1)));
   const lead = first ? 0 : Math.max(0, durations[0]! - 1) * perFrame;
   const trail = Math.max(0, durations[durations.length - 1]! - 1) * perFrame;
-  const keep = lead + trail + perFrame < wave.length;
-  const w = Float32Array.from(keep ? wave.subarray(lead, wave.length - trail) : wave, (x) => Math.max(-1, Math.min(1, x)));
+  return lead + trail + perFrame < samples ? { perFrame, lead, trail } : { perFrame, lead: 0, trail: 0 };
+}
+
+/**
+ * Áudio de um trecho como o `_chunk` do kittenml: o corte de `cutOf` e fades de 5 ms. `durations` tem uma por token.
+ */
+export function finishChunk(wave: Float32Array, durations: ArrayLike<number>, first: boolean): Float32Array {
+  const { lead, trail } = cutOf(wave.length, durations, first);
+  const w = Float32Array.from(wave.subarray(lead, wave.length - trail), (x) => Math.max(-1, Math.min(1, x)));
   const f = Math.min(FADE, Math.floor(w.length / 8));
   for (let i = 0; i < f; i++) {
     const gain = f > 1 ? i / (f - 1) : 0; // np.linspace(0, 1, f)
@@ -223,6 +230,27 @@ export function finishChunk(wave: Float32Array, durations: ArrayLike<number>, fi
     w[w.length - 1 - i]! *= gain;
   }
   return w;
+}
+
+/**
+ * O trecho pronto: o áudio de `finishChunk` e o instante (s, desde o começo do áudio já cortado) em que cada palavra
+ * começa, descontando o mesmo corte. `durations`: uma por token de entrada.
+ */
+export function finish(
+  chunk: KittenChunk,
+  wave: Float32Array,
+  durations: ArrayLike<number>,
+  first: boolean,
+): { audio: Float32Array; events: { at: number; event: SpeechEvent }[] } {
+  if (durations.length !== chunk.tokens.length) throw new Error(`${durations.length} durações para ${chunk.tokens.length} tokens`);
+  const { perFrame, lead } = cutOf(wave.length, durations, first);
+  const startFrame = [0];
+  for (let k = 0; k < durations.length; k++) startFrame.push(startFrame[k]! + durations[k]!);
+  const events = chunk.words.map((w) => ({
+    at: Math.max(0, (startFrame[w.token]! - LEAD_FRAMES) * perFrame - lead) / SAMPLE_RATE,
+    event: { type: 'word', charIndex: w.charIndex, length: w.length },
+  }));
+  return { audio: finishChunk(wave, durations, first), events };
 }
 
 /** Os trechos de uma frase com o silêncio entre eles (não depois do último). */
@@ -295,20 +323,4 @@ export function prepare(text: string, lang: string, espeak: EspeakTie, normalize
     chunks[k]!.words.push({ charIndex: w.start, length: w.end - w.start, token });
   });
   return chunks;
-}
-
-/**
- * Instante (s, a partir do começo do áudio do trecho já cortado por `finishChunk`) em que cada palavra começa.
- * `durations`: uma por token de entrada.
- */
-export function wordEvents(chunk: KittenChunk, durations: ArrayLike<number>, samples: number, first: boolean): { at: number; event: SpeechEvent }[] {
-  if (durations.length !== chunk.tokens.length) throw new Error(`${durations.length} durações para ${chunk.tokens.length} tokens`);
-  const startFrame = [0];
-  for (let k = 0; k < durations.length; k++) startFrame.push(startFrame[k]! + durations[k]!);
-  const perFrame = Math.max(1, Math.round(samples / Math.max(startFrame.at(-1)!, 1)));
-  const lead = first ? 0 : Math.max(0, durations[0]! - 1) * perFrame; // o mesmo corte de finishChunk
-  return chunk.words.map((w) => ({
-    at: Math.max(0, (startFrame[w.token]! - LEAD_FRAMES) * perFrame - lead) / SAMPLE_RATE,
-    event: { type: 'word', charIndex: w.charIndex, length: w.length },
-  }));
 }
