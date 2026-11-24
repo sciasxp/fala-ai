@@ -1,5 +1,7 @@
+import { browserBus } from '@/lib/browser-bus';
 import { t } from '@/lib/i18n';
-import type { BackgroundMessage, ContentMessage, OffscreenRequest, SelectionMode, VoiceInfo } from '@/lib/messages';
+import type { BackgroundMessage, ContentMessage, SelectionMode, VoiceInfo } from '@/lib/messages';
+import { relayInBackground } from '@/lib/offscreen-relay';
 
 // Sem "/" inicial, como no spike que funcionou no Zigzag; o tipo do WXT exige a barra.
 const READER_SCRIPT = 'reader.js' as '/reader.js';
@@ -33,11 +35,9 @@ async function ensureOffscreen() {
   await creatingOffscreen;
 }
 
-/** Manda ao offscreen, se ele existir (sem ele, não há o que avisar). */
-const toOffscreen = (msg: OffscreenRequest) => browser.runtime.sendMessage(msg);
-
 export default defineBackground(() => {
   let speakingTabId: number | null = null;
+  const relay = relayInBackground(browserBus, ensureOffscreen);
 
   const toTab = (tabId: number, msg: ContentMessage) => browser.tabs.sendMessage(tabId, msg);
 
@@ -83,12 +83,12 @@ export default defineBackground(() => {
   });
 
   if (import.meta.env.MODE === 'e2e') {
-    const falaTrace = () => toOffscreen({ target: 'offscreen', type: 'trace' }).catch(() => ['sem offscreen']);
+    const falaTrace = () => relay.trace().catch(() => ['sem offscreen']);
     Object.assign(globalThis, { falaRun: run, falaTrace });
   }
 
   function stopIfTab(tabId: number) {
-    if (hasOffscreen()) void toOffscreen({ target: 'offscreen', type: 'drop', tabId }).catch(() => {});
+    if (hasOffscreen()) relay.drop(tabId);
     if (tabId !== speakingTabId) return;
     browser.tts.stop();
     speakingTabId = null;
@@ -138,21 +138,6 @@ export default defineBackground(() => {
         return;
       case 'engine-kind':
         sendResponse(hasOffscreen() ? 'offscreen' : 'iframe');
-        return;
-      case 'engine':
-        if (tabId === undefined) return;
-        ensureOffscreen()
-          .then(() => toOffscreen({ target: 'offscreen', type: 'request', tabId, req: msg.req }))
-          .then(() => sendResponse({}), (e: unknown) => sendResponse({ error: String((e as Error)?.message ?? e) }));
-        return true;
-      case 'engine-reset':
-        if (tabId !== undefined) void toOffscreen({ target: 'offscreen', type: 'drop', tabId }).catch(() => {});
-        return;
-      case 'offscreen-out':
-        // A aba fechou ou navegou: o offscreen esquece a reprodução dela.
-        toTab(msg.tabId, { type: 'engine', msg: msg.msg }).catch(
-          () => void toOffscreen({ target: 'offscreen', type: 'drop', tabId: msg.tabId }).catch(() => {}),
-        );
         return;
     }
   });

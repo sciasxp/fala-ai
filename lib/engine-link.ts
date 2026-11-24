@@ -2,8 +2,10 @@
 // `engine.html` por aba (Zigzag). O background diz qual vale.
 
 import { browser } from 'wxt/browser';
-import type { BackgroundMessage, ContentMessage, EngineMessage } from './messages';
+import { browserBus } from './browser-bus';
+import type { BackgroundMessage, EngineMessage } from './messages';
 import type { EngineLink, Send } from './neural-engine';
+import { offscreenLink } from './offscreen-relay';
 
 /** Se a página do motor não avisar que carregou nesse prazo, ela foi bloqueada (CSP da página) ou não abriu. */
 const FRAME_TIMEOUT_MS = 15_000;
@@ -15,7 +17,7 @@ export function browserLink(): EngineLink {
   return {
     async open(receive) {
       kind ??= browser.runtime.sendMessage({ type: 'engine-kind' } satisfies BackgroundMessage).then(
-        (k) => (k === 'offscreen' ? offscreenLink() : iframeLink()),
+        (k) => (k === 'offscreen' ? offscreenLink(browserBus) : iframeLink()),
         () => iframeLink(),
       );
       current = await kind;
@@ -65,29 +67,6 @@ export function iframeLink(): EngineLink {
         };
         window.addEventListener('message', onMessage);
         document.documentElement.append(el);
-      });
-    },
-    close: () => close?.(),
-  };
-}
-
-/** Offscreen document: o background leva os pedidos e devolve as mensagens do motor como `engine`. */
-export function offscreenLink(): EngineLink {
-  let close: (() => void) | null = null;
-  return {
-    open(receive) {
-      const onRuntime = (msg: ContentMessage) => {
-        if (msg?.type === 'engine') receive(msg.msg);
-      };
-      browser.runtime.onMessage.addListener(onRuntime);
-      close = () => {
-        browser.runtime.onMessage.removeListener(onRuntime);
-        void browser.runtime.sendMessage({ type: 'engine-reset' } satisfies BackgroundMessage).catch(() => {});
-        close = null;
-      };
-      return Promise.resolve(async (req) => {
-        const r = (await browser.runtime.sendMessage({ type: 'engine', req } satisfies BackgroundMessage)) as { error?: string } | undefined;
-        if (r?.error) throw new Error(r.error);
       });
     },
     close: () => close?.(),
