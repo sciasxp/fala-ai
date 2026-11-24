@@ -22,5 +22,7 @@
   { "id": "en3", "lang": "en-US", "foco": "dialogue, question and narrative rhythm",
     "text": "\"Are you coming tomorrow?\" asked Joanna, without looking up from her book. Kevin shrugged, closed the door behind him, and walked slowly toward the old train station." },
   { "id": "en4", "lang": "en-US", "foco": "heteronyms, money and abbreviations",
-    "text": "I read the report yesterday, and I will read it again tonight. Dr. Patel says the new plan costs $2.5 million and could lead to lower prices for people who live in rural areas." }
+    "text": "I read the report yesterday, and I will read it again tonight. Dr. Patel says the new plan costs $2.5 million and could lead to lower prices for people who live in rural areas." },
+  { "id": "en5", "lang": "en-US", "foco": "titles, years, decades, money (normalizador en)",
+    "text": "Dr. Alvarez joined the lab in 1987, during the boom of the 1980s. Her team raised $3.75 million vs. a goal of $2 million, e.g. from Mrs. Chen, who still lives on Main St." }
 ]

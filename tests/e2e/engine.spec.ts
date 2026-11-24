@@ -15,7 +15,7 @@ const KITTEN_DIR = path.resolve('bench/models/kitten-mini');
 /** Caminho no Hugging Face → arquivo local. */
 const KOKORO_FILES: Record<string, string> = {
   'onnx/model_quantized.onnx': path.join(KOKORO_DIR, 'model_quantized.onnx'),
-  ...Object.fromEntries(['pf_dora', 'pm_alex', 'ef_dora', 'af_heart'].map((v) => [`voices/${v}.bin`, path.join(KOKORO_DIR, `${v}.bin`)])),
+  ...Object.fromEntries(['pf_dora', 'pm_alex', 'ef_dora', 'am_michael', 'af_heart'].map((v) => [`voices/${v}.bin`, path.join(KOKORO_DIR, `${v}.bin`)])),
 };
 const KITTEN_FILES: Record<string, string> = {
   'kitten_tts_2_mini.onnx': path.join(KITTEN_DIR, 'kitten_tts_2_mini.onnx'),
@@ -155,7 +155,7 @@ test.describe('motor neural', () => {
     const dialog = host.getByRole('dialog', { name: 'Ajustes' });
     // Um botão por modelo, o padrão do idioma da página (pt-BR: Kitten) primeiro.
     await expect(dialog.locator('.natural span')).toHaveText('Voz natural: escolha um modelo');
-    await expect(dialog.locator('.natural button')).toHaveText(['Kitten (português) · 90 MB', 'Kokoro (português, espanhol, inglês) · 94 MB']);
+    await expect(dialog.locator('.natural button')).toHaveText(['Kitten (português) · 90 MB', 'Kokoro (português, espanhol, inglês) · 95 MB']);
     await dialog.getByRole('button', { name: 'Baixar a voz natural Kitten (português), 90 MB' }).click();
     await expect(dialog.locator('.natural span')).toHaveText(/^Baixando a voz natural… \d+%$/);
     await expect(host.locator('.status')).toHaveText(/^Voz natural: \d+%$/);
@@ -164,7 +164,7 @@ test.describe('motor neural', () => {
     await expect.poll(async () => (await state()).download, { timeout: 60_000 }).toBe('ready');
     await expect(host.getByRole('status')).toHaveText('Voz natural pronta');
     // O outro modelo continua oferecido.
-    await expect(dialog.locator('.natural button')).toHaveText(['Kokoro (português, espanhol, inglês) · 94 MB']);
+    await expect(dialog.locator('.natural button')).toHaveText(['Kokoro (português, espanhol, inglês) · 95 MB']);
     expect(await h.sw.evaluate(() => chrome.storage.local.get(['neuralModel', 'neuralModels', 'voice:pt', 'voice:es', 'voice:en']))).toEqual({
       neuralModel: 'ready', neuralModels: ['kitten'], 'voice:pt': 'neural:kt_beatriz',
     });

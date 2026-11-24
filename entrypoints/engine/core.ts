@@ -13,6 +13,7 @@ import { finishChunk, prepare as kittenPrepare, styleFor as kittenStyle, wordEve
 import { inputIds, prepare, styleFor, wordEvents } from '@/lib/neural/kokoro';
 import { readNpz } from '@/lib/neural/npz';
 import { normalizePtBR } from '@/lib/neural/normalize';
+import { normalizeEnUS } from '@/lib/neural/normalize-en';
 import type { EngineMessage, EngineRequest, SpeechEvent } from '@/lib/messages';
 import { createPlayback } from './playback';
 import type { WorkerRequest, WorkerResponse } from './worker';
@@ -197,7 +198,8 @@ async function synthKitten(text: string, lang: string, voiceName: string, speed:
 export async function synth(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
   if (modelOf(voiceName) === 'kitten') return synthKitten(text, lang, voiceName, speed);
   const [v, p] = await Promise.all([voice(voiceName), getPool('kokoro'), useEspeak(lang)]);
-  const phonemize = lang.startsWith('pt') ? (t: string) => getPhonemes(normalizePtBR(t)) : getPhonemes;
+  const normalize = lang.startsWith('pt') ? normalizePtBR : lang.startsWith('en') ? normalizeEnUS : undefined;
+  const phonemize = normalize ? (t: string) => getPhonemes(normalize(t)) : getPhonemes;
   return Promise.all(
     prepare(text, lang, phonemize).map(async (chunk) => {
       const { audio, durations } = await p.run(inputIds(chunk.tokens), styleFor(v, chunk.tokens.length), speed);
