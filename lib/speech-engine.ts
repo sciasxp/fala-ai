@@ -4,8 +4,7 @@
 
 import { browser } from 'wxt/browser';
 import type { BackgroundMessage, ContentMessage, EngineMessage, EngineRequest, SpeechEvent } from './messages';
-import type { ModelId } from './neural/assets';
-import { NEURAL_PREFIX } from './voices';
+import { NEURAL_PREFIX, type ModelId } from './neural/catalog';
 
 export interface SpeakRequest {
   id: number;

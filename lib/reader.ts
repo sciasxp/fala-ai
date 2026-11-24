@@ -6,8 +6,8 @@ import { buildDoc, offsetAt, pickRoot, rangeFor, spanOfRange, type ReadableDoc }
 import type { BackgroundMessage, ContentMessage, SelectionMode, SpeechEvent, VoiceInfo } from './messages';
 import { createNeuralEngine, createTtsEngine, type SpeechEngine } from './speech-engine';
 import { t, uiLang } from './i18n';
-import { downloadBytes, modelForLang, modelOf, MODELS, voicesOf, type ModelId } from './neural/assets';
-import { groupVoices, isNeuralVoice, langBase, NEURAL_PREFIX, NEURAL_VOICES, pickVoice, PRODUCT_LANGS, textLang, voiceLabel } from './voices';
+import { downloadBytes, isNeuralVoice, modelForLang, modelOf, MODELS, NEURAL_PREFIX, NEURAL_VOICES, voicesOf, type ModelId } from './neural/catalog';
+import { groupVoices, langBase, pickVoice, PRODUCT_LANGS, textLang, voiceLabel } from './voices';
 import { needsScroll } from './viewport';
 import { createPlayer, type DownloadState, type PlayerLayout, type PlayerView } from './player';
 import { clipSpans, lastAtOrBefore, wordLengthAt } from './text';

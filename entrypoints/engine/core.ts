@@ -1,20 +1,20 @@
-// Núcleo do motor neural, comum ao iframe (main.ts, Zigzag) e ao offscreen document (Chrome). Fonemiza com o espeak,
-// sintetiza com o Kokoro q8 ou o Kitten 2 mini (o modelo é o da voz) num pool de workers WASM por modelo e devolve, por
+// Núcleo do motor neural, comum ao iframe (main.ts, Zigzag) e ao offscreen document (Chrome). Escolhe o Modelo de voz
+// natural da voz (models/) e dá a ele o pool de workers WASM, os arquivos do cache e o espeak; o modelo devolve, por
 // trecho da frase, o áudio e os eventos de palavra. A reprodução fica em playback.ts.
 import { getPhonemes, initialize, setVoice } from 'espeak-phonemizer';
 import espeakData from 'espeak-phonemizer/dist/data/data.data?url'; // sem o ru.data (8,6 MB)
 import espeakManifest from 'espeak-phonemizer/dist/data/manifest.json?url';
 import espeakWasm from 'espeak-phonemizer/dist/wasm/espeak-ng.wasm?url';
-import { KITTEN_VOICES_PATH, modelOf, MODELS, voicePath, type ModelId } from '@/lib/neural/assets';
+import { modelOf, MODELS, type ModelId } from '@/lib/neural/catalog';
 import kittenData from '@/lib/neural/kitten-espeak/data.data?url';
 import kittenManifest from '@/lib/neural/kitten-espeak/manifest.json';
 import { createEspeakTie } from '@/lib/neural/espeak';
-import { finishChunk, prepare as kittenPrepare, styleFor as kittenStyle, wordEvents as kittenWordEvents, withGaps, type EspeakTie } from '@/lib/neural/kitten';
-import { inputIds, prepare, styleFor, wordEvents } from '@/lib/neural/kokoro';
-import { readNpz } from '@/lib/neural/npz';
-import { normalizePtBR } from '@/lib/neural/normalize';
-import { normalizeEnUS } from '@/lib/neural/normalize-en';
-import type { EngineMessage, EngineRequest, SpeechEvent } from '@/lib/messages';
+import type { EspeakTie } from '@/lib/neural/kitten';
+import type { Phonemize } from '@/lib/neural/kokoro';
+import type { EngineMessage, EngineRequest } from '@/lib/messages';
+import { createKitten } from './models/kitten';
+import { createKokoro } from './models/kokoro';
+import type { NaturalModel, Session, SynthChunk } from './models/model';
 import { createPlayback } from './playback';
 import type { WorkerRequest, WorkerResponse } from './worker';
 
@@ -24,12 +24,6 @@ import type { WorkerRequest, WorkerResponse } from './worker';
  */
 const HF_OVERRIDE = (import.meta.env.MODE === 'e2e' && new URLSearchParams(location.search).get('hf')) || null;
 const url = (model: ModelId, path: string) => (HF_OVERRIDE ?? MODELS[model].base) + path;
-const ESPEAK: Record<string, string> = { pt: 'pt-br', es: 'es', en: 'en-us' };
-
-export interface SynthChunk {
-  audio: Float32Array;
-  events: { at: number; event: SpeechEvent }[];
-}
 
 const storing = new Map<string, Promise<void>>();
 
@@ -68,10 +62,6 @@ async function asset(model: ModelId, path: string): Promise<Uint8Array> {
   return new Uint8Array(await res.arrayBuffer());
 }
 
-interface Pool {
-  run(ids: BigInt64Array, style: Float32Array, speed: number): Promise<{ audio: Float32Array; durations: Float32Array }>;
-}
-
 /** Apaga do cache o que o modelo não usa mais (o Kitten int8, trocado pelo int4 na fase 8). */
 async function prune(model: ModelId) {
   const cache = await caches.open(MODELS[model].cache);
@@ -84,7 +74,7 @@ async function prune(model: ModelId) {
  * COOP/COEP no manifesto), o WASM tem threads: 1 worker com até 4 delas faz a primeira frase ~3× mais rápido que 3
  * workers de 1 thread (fase 9). Fora dela (o iframe no Zigzag), vários workers de 1 thread em frases diferentes.
  */
-async function createPool(id: ModelId): Promise<Pool> {
+async function createPool(id: ModelId): Promise<Session> {
   const model = await asset(id, MODELS[id].model);
   void prune(id).catch((e: unknown) => console.warn('Fala Aí: limpeza do cache', e));
   const cores = navigator.hardwareConcurrency || 4;
@@ -136,9 +126,9 @@ async function createPool(id: ModelId): Promise<Pool> {
 
 let espeakReady: Promise<void> | null = null;
 let espeakVoice = '';
-const pools = new Map<ModelId, Promise<Pool>>();
+const pools = new Map<ModelId, Promise<Session>>();
 /** O pool de workers do modelo; se a criação falhar, a próxima chamada tenta de novo em vez de repetir a falha. */
-function getPool(id: ModelId): Promise<Pool> {
+function getPool(id: ModelId): Promise<Session> {
   let p = pools.get(id);
   if (!p) {
     pools.set(id, (p = createPool(id).catch((e: unknown) => {
@@ -148,79 +138,34 @@ function getPool(id: ModelId): Promise<Pool> {
   }
   return p;
 }
-const voices = new Map<string, Promise<Float32Array>>();
-let kittenPack: Promise<Record<string, Float32Array>> | null = null;
-let kittenEspeak: Promise<EspeakTie> | null = null;
 
-/** O espeak do Kitten: instância própria, com tie e os dados da revisão do treino (que vão na extensão). */
-function useKittenEspeak(): Promise<EspeakTie> {
-  return (kittenEspeak ??= (async () => {
-    const data = new Uint8Array(await (await fetch(kittenData)).arrayBuffer());
-    return createEspeakTie(espeakWasm, { files: kittenManifest.files, data }, 'pt-br');
-  })().catch((e: unknown) => {
-    kittenEspeak = null;
-    throw e;
-  }));
-}
-
-async function useEspeak(lang: string) {
+/** O espeak do espeak-phonemizer, um por página, com a voz do último pedido (o do Kokoro). */
+async function phonemizerEspeak(voice: string): Promise<Phonemize> {
   espeakReady ??= initialize({ wasm: espeakWasm, manifest: espeakManifest, data: espeakData });
   await espeakReady;
-  const v = ESPEAK[lang.slice(0, 2).toLowerCase()] ?? ESPEAK.pt!;
-  if (v !== espeakVoice) {
-    await setVoice(v);
-    espeakVoice = v;
+  if (voice !== espeakVoice) {
+    await setVoice(voice);
+    espeakVoice = voice;
   }
+  return getPhonemes;
 }
 
-function voice(name: string): Promise<Float32Array> {
-  if (!/^[a-z]{2}_[a-z]+$/.test(name)) throw new Error(`voz inválida: ${name}`);
-  let v = voices.get(name);
-  if (!v) {
-    if (modelOf(name) === 'kitten') {
-      // As vozes do Kitten vêm num .npz só; `kt_beatriz` é a entrada `beatriz`.
-      kittenPack ??= asset('kitten', KITTEN_VOICES_PATH).then(readNpz).catch((e: unknown) => {
-        kittenPack = null;
-        throw e;
-      });
-      v = kittenPack.then((pack) => {
-        const row = pack[name.slice(3)];
-        if (!row) throw new Error(`voz ${name} fora do .npz`);
-        return row;
-      });
-    } else v = asset('kokoro', voicePath(name)).then((b) => new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4));
-    voices.set(name, v);
-    v.catch(() => voices.delete(name)); // falha não fica guardada
-  }
-  return v;
+/** O espeak do Kitten: instância própria, com tie e os dados da revisão do treino (que vão na extensão). */
+async function tieEspeak(voice: string): Promise<EspeakTie> {
+  const data = new Uint8Array(await (await fetch(kittenData)).arrayBuffer());
+  return createEspeakTie(espeakWasm, { files: kittenManifest.files, data }, voice);
 }
 
-/** Kitten: só pt-BR. */
-async function synthKitten(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
-  const [v, p, espeak] = await Promise.all([voice(voiceName), getPool('kitten'), useKittenEspeak()]);
-  const parts = await Promise.all(
-    kittenPrepare(text, lang, espeak, normalizePtBR).map(async (chunk, i) => {
-      const { tokens } = chunk;
-      const { audio, durations } = await p.run(BigInt64Array.from(tokens, BigInt), kittenStyle(v, tokens.length), speed);
-      return { audio: finishChunk(audio, durations, i === 0), events: kittenWordEvents(chunk, durations, audio.length, i === 0) };
-    }),
-  );
-  const audios = withGaps(parts.map((c) => c.audio));
-  return parts.map((c, i) => ({ audio: audios[i]!, events: c.events }));
-}
+const portsOf = (id: ModelId) => ({ session: () => getPool(id), file: (path: string) => asset(id, path) });
+const models: Record<ModelId, NaturalModel> = {
+  kokoro: createKokoro({ ...portsOf('kokoro'), espeak: phonemizerEspeak }),
+  kitten: createKitten({ ...portsOf('kitten'), espeak: tieEspeak }),
+};
 
-/** Sintetiza uma frase. Trechos de uma frase longa saem em paralelo no pool e voltam na ordem. */
+/** Sintetiza uma frase com o modelo da voz (`pf_dora`, `kt_beatriz`). */
 export async function synth(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
-  if (modelOf(voiceName) === 'kitten') return synthKitten(text, lang, voiceName, speed);
-  const [v, p] = await Promise.all([voice(voiceName), getPool('kokoro'), useEspeak(lang)]);
-  const normalize = lang.startsWith('pt') ? normalizePtBR : lang.startsWith('en') ? normalizeEnUS : undefined;
-  const phonemize = normalize ? (t: string) => getPhonemes(normalize(t)) : getPhonemes;
-  return Promise.all(
-    prepare(text, lang, phonemize).map(async (chunk) => {
-      const { audio, durations } = await p.run(inputIds(chunk.tokens), styleFor(v, chunk.tokens.length), speed);
-      return { audio, events: wordEvents(chunk, durations) };
-    }),
-  );
+  if (!/^[a-z]{2}_[a-z]+$/.test(voiceName)) throw new Error(`voz inválida: ${voiceName}`);
+  return models[modelOf(voiceName)].synth(text, lang, voiceName, speed);
 }
 
 /**
@@ -245,7 +190,7 @@ async function download(model: ModelId, lang: string, progress: (pct: number) =>
     report(done);
     step?.(`download ${model}: ${f.path} no cache`);
   }
-  await Promise.all([getPool(model), model === 'kitten' ? useKittenEspeak() : useEspeak(lang)]);
+  await models[model].prepare(lang);
   step?.(`download ${model}: sessão pronta`);
 }
 

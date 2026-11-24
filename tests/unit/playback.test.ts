@@ -54,6 +54,7 @@ class FakeContext {
 /** Um trecho de `seconds` s de áudio com uma palavra no começo e outra no meio. */
 const chunk = (seconds: number) => ({
   audio: new Float32Array(seconds * 24000),
+  sampleRate: 24000,
   events: [0, seconds / 2].map((at, i) => ({ at, event: { type: 'word', charIndex: i * 4, length: 3 } as SpeechEvent })),
 });
 
