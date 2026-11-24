@@ -14,8 +14,8 @@ import { createMotor } from './core';
 import { createKitten } from './models/kitten';
 import { createModelCache } from './model-cache';
 import { createKokoro } from './models/kokoro';
-import { retrying, type NaturalModel, type Session } from './models/model';
-import { createWorkerPool } from './worker-pool';
+import type { NaturalModel, Session } from './models/model';
+import { createWorkerPool, reopening } from './worker-pool';
 
 // No e2e, o rastro de cada fala fica em `trace`, com o tempo em ms desde a abertura da página do motor.
 export const trace: string[] = [];
@@ -39,7 +39,7 @@ const cache = createModelCache({
  * faz a primeira frase ~3× mais rápido que 3 workers de 1 thread (fase 9). Fora dela (o iframe no Zigzag), vários
  * workers de 1 thread em frases diferentes.
  */
-async function openPool(id: ModelId): Promise<Session> {
+async function openPool(id: ModelId, onBroken: () => void): Promise<Session> {
   const model = await cache.asset(id, MODELS[id].model);
   void cache.prune(id).catch((e: unknown) => console.warn('Fala Aí: limpeza do cache', e));
   const cores = navigator.hardwareConcurrency || 4;
@@ -51,6 +51,7 @@ async function openPool(id: ModelId): Promise<Session> {
     size,
     threads,
     model,
+    onBroken,
   });
 }
 
@@ -74,8 +75,8 @@ async function tieEspeak(voice: string): Promise<EspeakTie> {
   return createEspeakTie(espeakWasm, { files: kittenManifest.files, data }, voice);
 }
 
-/** O pool de workers do modelo; se a abertura falhar, a próxima chamada tenta de novo em vez de repetir a falha. */
-const portsOf = (id: ModelId) => ({ session: retrying(() => openPool(id)), file: (path: string) => cache.asset(id, path) });
+/** O pool de workers do modelo; se a abertura falhar ou o pool quebrar, a próxima frase abre outro. */
+const portsOf = (id: ModelId) => ({ session: reopening((onBroken) => openPool(id, onBroken)), file: (path: string) => cache.asset(id, path) });
 const models: Record<ModelId, NaturalModel> = {
   kokoro: createKokoro({ ...portsOf('kokoro'), espeak: phonemizerEspeak }),
   kitten: createKitten({ ...portsOf('kitten'), espeak: tieEspeak }),

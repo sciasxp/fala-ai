@@ -7,6 +7,7 @@ export interface WorkerLike {
   onmessage: ((e: MessageEvent<WorkerResponse>) => void) | null;
   onerror: ((e: ErrorEvent) => void) | null;
   postMessage(msg: WorkerRequest, transfer: Transferable[]): void;
+  terminate(): void;
 }
 
 export interface WorkerPoolOptions {
@@ -16,10 +17,15 @@ export interface WorkerPoolOptions {
   threads: number;
   /** O arquivo ONNX, copiado para cada worker. */
   model: Uint8Array;
+  /** Um worker caiu depois de aberto e o pool foi descartado. */
+  onBroken?: () => void;
 }
 
-/** Abre `size` workers com o modelo e resolve quando todos estão prontos; rejeita se algum não abrir. */
-export async function createWorkerPool({ spawn, size, threads, model }: WorkerPoolOptions): Promise<Session> {
+/**
+ * Abre `size` workers com o modelo e resolve quando todos estão prontos; rejeita se algum não abrir. Se um worker cai
+ * depois, o pool inteiro é descartado: os trechos em andamento e na fila rejeitam na hora, e os seguintes também.
+ */
+export async function createWorkerPool({ spawn, size, threads, model, onBroken }: WorkerPoolOptions): Promise<Session> {
   const workers = await Promise.all(
     Array.from({ length: size }, () => new Promise<WorkerLike>((resolve, reject) => {
       const w = spawn();
@@ -32,10 +38,29 @@ export async function createWorkerPool({ spawn, size, threads, model }: WorkerPo
   );
 
   const idle = [...workers];
-  const waiting: ((w: WorkerLike) => void)[] = [];
+  const waiting: { send(w: WorkerLike): void; reject(e: Error): void }[] = [];
   const pending = new Map<number, { resolve(r: { audio: Float32Array; durations: Float32Array }): void; reject(e: Error): void }>();
   let nextId = 0;
+  let broken: Error | null = null;
+
+  function breakPool(why: Error) {
+    if (broken) return;
+    broken = why;
+    for (const w of workers) {
+      w.onmessage = null;
+      w.onerror = null;
+      w.terminate();
+    }
+    for (const p of [...pending.values(), ...waiting]) p.reject(why);
+    pending.clear();
+    waiting.length = 0;
+    onBroken?.();
+  }
+
   for (const w of workers) {
+    // Sem isto, o `onerror` continuaria sendo o `reject` da abertura, que já resolveu, e os trechos deste worker
+    // esperariam até o prazo da Narração (60 s).
+    w.onerror = (e) => breakPool(new Error(`worker: ${e.message}`));
     w.onmessage = ({ data }) => {
       if (data.type === 'ready' || data.id === undefined) return;
       const p = pending.get(data.id);
@@ -43,13 +68,14 @@ export async function createWorkerPool({ spawn, size, threads, model }: WorkerPo
       if (data.type === 'done') p?.resolve({ audio: data.audio, durations: data.durations });
       else p?.reject(new Error(data.error));
       const next = waiting.shift();
-      if (next) next(w);
+      if (next) next.send(w);
       else idle.push(w);
     };
   }
   return {
     run(ids, style, speed) {
       return new Promise((resolve, reject) => {
+        if (broken) return reject(broken);
         const id = nextId++;
         const send = (w: WorkerLike) => {
           pending.set(id, { resolve, reject });
@@ -57,8 +83,23 @@ export async function createWorkerPool({ spawn, size, threads, model }: WorkerPo
         };
         const w = idle.shift();
         if (w) send(w);
-        else waiting.push(send);
+        else waiting.push({ send, reject });
       });
     },
+  };
+}
+
+/** Guarda o pool aberto por `open`. Se a abertura falhar ou o pool quebrar, a próxima chamada abre outro. */
+export function reopening(open: (onBroken: () => void) => Promise<Session>): () => Promise<Session> {
+  let current: Promise<Session> | null = null;
+  return () => {
+    if (current) return current;
+    const mine: Promise<Session> = open(() => {
+      if (current === mine) current = null;
+    }).catch((e: unknown) => {
+      if (current === mine) current = null;
+      throw e;
+    });
+    return (current = mine);
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkerRequest, WorkerResponse } from '../../entrypoints/engine/worker';
-import { createWorkerPool, type WorkerLike } from '../../entrypoints/engine/worker-pool';
+import { createWorkerPool, reopening, type WorkerLike } from '../../entrypoints/engine/worker-pool';
 
 class FakeWorker implements WorkerLike {
   onmessage: WorkerLike['onmessage'] = null;
@@ -114,5 +114,64 @@ describe('pool de workers: trechos', () => {
     expect(t.workers[0]!.runs).toEqual([0, 1]);
     t.workers[0]!.done(1, 1);
     expect(await status(b)).toBe('resolvida');
+  });
+});
+
+describe('pool de workers: worker que cai depois de aberto', () => {
+  it('rejeita na hora o trecho que estava nele', async () => {
+    const t = await open(2);
+    const a = t.run();
+    t.workers[0]!.crash('sem memória');
+    expect(await status(a)).toBe('rejeitada');
+    await expect(a).rejects.toThrow('worker: sem memória');
+  });
+
+  it('o pool é descartado: os outros trechos rejeitam, os workers são encerrados e um trecho novo falha na hora', async () => {
+    const t = await open(2);
+    const a = t.run();
+    const b = t.run();
+    const c = t.run(); // na fila
+    t.workers[0]!.crash();
+    expect(await Promise.all([status(a), status(b), status(c)])).toEqual(['rejeitada', 'rejeitada', 'rejeitada']);
+    expect(t.workers.map((w) => w.terminated)).toEqual([true, true]);
+    expect(await status(t.run())).toBe('rejeitada');
+  });
+});
+
+describe('pool de workers: reabertura', () => {
+  /** Abre pools de 1 worker; `fail` faz a próxima abertura falhar. */
+  function sessions() {
+    const { workers, spawn } = spawner();
+    const state = { fail: false };
+    const session = reopening((onBroken) => {
+      const opening = createWorkerPool({ spawn, size: 1, threads: 1, model: MODEL, onBroken });
+      workers.at(-1)!.reply(state.fail ? { type: 'error', error: 'não abriu' } : { type: 'ready' });
+      return opening;
+    });
+    return { workers, session, state };
+  }
+
+  it('o pool aberto serve as próximas frases', async () => {
+    const t = sessions();
+    expect(await t.session()).toBe(await t.session());
+    expect(t.workers).toHaveLength(1);
+  });
+
+  it('depois que um worker cai, a próxima frase abre um pool novo', async () => {
+    const t = sessions();
+    const first = await t.session();
+    t.workers[0]!.crash();
+    const second = await t.session();
+    expect(second).not.toBe(first);
+    expect(t.workers).toHaveLength(2);
+  });
+
+  it('a abertura que falha não fica guardada: a próxima chamada tenta de novo', async () => {
+    const t = sessions();
+    t.state.fail = true;
+    await expect(t.session()).rejects.toThrow('não abriu');
+    t.state.fail = false;
+    await t.session();
+    expect(t.workers).toHaveLength(2);
   });
 });
