@@ -18,7 +18,7 @@ das rodadas de perguntas, todas aceitas, para a implementação começar numa se
 | 1 | Cartão | `refactor/cartao` | feito (27 e2e passando) |
 | 2 | Escolha de voz na Biblioteca | `refactor/escolha-voz` | feito (27 e2e passando) |
 | 3 | Relay do offscreen | `refactor/relay-offscreen` | feito (27 e2e passando) |
-| 4 | Voz do sistema | `refactor/voz-sistema` | a fazer |
+| 4 | Voz do sistema | `refactor/voz-sistema` | feito (27 e2e passando) |
 | 5 | Motor: montagem × lógica | `refactor/motor` | a fazer |
 | 6 | Limpeza (itens pequenos) | `refactor/limpeza` | a fazer |
 
@@ -107,6 +107,21 @@ No Chrome, o caminho até o Motor está espalhado em três contextos: `engine-li
   - pausar, retomar e parar só agem se o pedido vier da aba dona da fala;
   - a aba que perde a voz recebe `interrupted` com o id da frase atual, e a Narração trata isso como pausa (o play recomeça a frase). Vale também se outra extensão usar o tts.
   - A mudança na Narração vem com testes próprios.
+- **Resultado:** `entrypoints/background/system-voice.ts`, com 17 testes em `tests/unit/system-voice.test.ts` e 4 na
+  Narração (1053 unitários). O `background.ts` virou `entrypoints/background/index.ts`. O adapter `chromeTts` fica
+  junto do módulo e converte eventos e vozes, e o `tts` falso imita o Chromium: a fala nova interrompe a atual, mas
+  durante a pausa só entra na fila.
+  - **Hipótese confirmada.** O teste com a Narração real em duas abas reproduziu o ciclo antes da correção: em 60 s, 10
+    falas alternando A, B, A, B, e 4 travamentos contados em cada aba. Os 5 testes da hipótese e 3 dos 4 da Narração
+    ficaram vermelhos sem a correção.
+  - **Correção:** pausar, retomar e parar só valem para a aba dona da fala. Na Narração, `interrupted` da frase atual
+    vira pausa sem chamar o motor, e o play recomeça a frase (reusa o `pendingNext`). O `interrupted` já chegava à aba
+    com o id certo, porque o Chromium o manda para a fala interrompida; a Voz do sistema não precisou criá-lo.
+  - **Pequena diferença sem efeito:** quando um evento do tts não chega à aba, a Voz do sistema para a fala dela, mas
+    não manda mais o `drop` ao offscreen. O `drop` já vem do `tabs.onRemoved` e do `tabs.onUpdated` da mesma aba.
+  - **Fica de fora:** se outra extensão toma o tts e a pessoa fecha o leitor da aba que era a dona, o `stop` ainda
+    para a fala da outra extensão, porque a dona só muda quando uma aba fala. Não há teste com o `chrome.tts` real nem
+    com duas abas no e2e.
 
 ## 5. Motor: montagem × lógica
 

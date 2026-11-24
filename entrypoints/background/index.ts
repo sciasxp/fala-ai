@@ -1,7 +1,8 @@
 import { browserBus } from '@/lib/browser-bus';
 import { t } from '@/lib/i18n';
-import type { BackgroundMessage, ContentMessage, SelectionMode, VoiceInfo } from '@/lib/messages';
+import type { BackgroundMessage, ContentMessage, SelectionMode } from '@/lib/messages';
 import { relayInBackground } from '@/lib/offscreen-relay';
+import { chromeTts, createSystemVoice } from './system-voice';
 
 // Sem "/" inicial, como no spike que funcionou no Zigzag; o tipo do WXT exige a barra.
 const READER_SCRIPT = 'reader.js' as '/reader.js';
@@ -36,10 +37,9 @@ async function ensureOffscreen() {
 }
 
 export default defineBackground(() => {
-  let speakingTabId: number | null = null;
   const relay = relayInBackground(browserBus, ensureOffscreen);
-
   const toTab = (tabId: number, msg: ContentMessage) => browser.tabs.sendMessage(tabId, msg);
+  const voice = createSystemVoice({ tts: chromeTts(browser.tts), toTab });
 
   /** Garante o leitor na aba e entrega a mensagem. */
   async function run(tabId: number, msg: ContentMessage) {
@@ -89,52 +89,30 @@ export default defineBackground(() => {
 
   function stopIfTab(tabId: number) {
     if (hasOffscreen()) relay.drop(tabId);
-    if (tabId !== speakingTabId) return;
-    browser.tts.stop();
-    speakingTabId = null;
+    voice.tabGone(tabId);
   }
   browser.tabs.onRemoved.addListener(stopIfTab);
   browser.tabs.onUpdated.addListener((tabId, info) => {
     if (info.status === 'loading') stopIfTab(tabId); // navegar descarta o content script
   });
 
-  let ttsPaused = false;
   browser.runtime.onMessage.addListener((msg: BackgroundMessage, sender, sendResponse) => {
     const tabId = sender.tab?.id;
     switch (msg.type) {
       case 'voices':
-        void getVoicesReady().then(sendResponse);
+        void voice.voices().then(sendResponse);
         return true; // resposta assíncrona
       case 'speak':
-        if (tabId === undefined) return;
-        speakingTabId = tabId;
-        // O Chromium continua pausado ao receber uma fala nova e só a põe na fila: depois de uma pausa, para antes.
-        if (ttsPaused) browser.tts.stop();
-        ttsPaused = false;
-        browser.tts.speak(msg.text, {
-          voiceName: msg.voiceName || undefined,
-          lang: msg.voiceName ? undefined : msg.lang,
-          rate: msg.rate,
-          volume: msg.volume,
-          enqueue: false,
-          onEvent: (e) => {
-            const event = { type: e.type, charIndex: e.charIndex, length: e.length, errorMessage: e.errorMessage };
-            toTab(tabId, { type: 'speech-event', id: msg.id, event }).catch(() => stopIfTab(tabId));
-          },
-        });
+        if (tabId !== undefined) voice.speak(tabId, msg);
         return;
       case 'pause':
-        browser.tts.pause();
-        ttsPaused = true;
+        if (tabId !== undefined) voice.pause(tabId);
         return;
       case 'resume':
-        browser.tts.resume();
-        ttsPaused = false;
+        if (tabId !== undefined) voice.resume(tabId);
         return;
       case 'stop':
-        browser.tts.stop();
-        ttsPaused = false;
-        speakingTabId = null;
+        if (tabId !== undefined) voice.stop(tabId);
         return;
       case 'engine-kind':
         sendResponse(hasOffscreen() ? 'offscreen' : 'iframe');
@@ -142,19 +120,3 @@ export default defineBackground(() => {
     }
   });
 });
-
-// No macOS a lista chega vazia logo após o service worker iniciar: as vozes carregam de forma assíncrona.
-async function getVoicesReady(timeoutMs = 3000): Promise<VoiceInfo[]> {
-  const end = Date.now() + timeoutMs;
-  let voices = await browser.tts.getVoices();
-  while (!voices.length && Date.now() < end) {
-    await new Promise((r) => setTimeout(r, 100));
-    voices = await browser.tts.getVoices();
-  }
-  return voices.map((v) => ({
-    voiceName: v.voiceName ?? '',
-    lang: v.lang ?? '',
-    remote: v.remote ?? false,
-    eventTypes: (v.eventTypes ?? []) as string[],
-  }));
-}

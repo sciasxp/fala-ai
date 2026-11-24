@@ -227,6 +227,52 @@ describe('narração: pausa', () => {
   });
 });
 
+describe('narração: voz tomada por outra aba (interrupted)', () => {
+  it('vira pausa sem pedir pausa ao motor, e o vigia não retoma a leitura', () => {
+    const { narration, tts } = setup();
+    narration.load(SENTENCES, 'pt-BR');
+    const id = lastId(tts);
+    narration.speechEvent(id, { type: 'start' });
+    narration.speechEvent(id, { type: 'interrupted' });
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(narration.state).toMatchObject({ playing: true, paused: true, stalls: 0, i: 0 });
+    expect(tts.calls).toEqual([]);
+    expect(tts.spoken).toHaveLength(1);
+  });
+
+  it('o play recomeça a frase em vez de retomar', () => {
+    const { narration, tts } = setup();
+    narration.load(SENTENCES, 'pt-BR');
+    const id = lastId(tts);
+    narration.speechEvent(id, { type: 'interrupted' });
+    narration.toggle();
+    expect(narration.state).toMatchObject({ playing: true, paused: false, i: 0 });
+    expect(tts.calls).toEqual([]);
+    expect(tts.spoken.map((r) => r.text)).toEqual(['Primeira frase.', 'Primeira frase.']);
+    expect(lastId(tts)).toBe(id + 1);
+  });
+
+  it('tomada durante a pausa: o play também recomeça a frase', () => {
+    const { narration, tts } = setup();
+    narration.load(SENTENCES, 'pt-BR');
+    const id = lastId(tts);
+    narration.pause();
+    narration.speechEvent(id, { type: 'interrupted' });
+    narration.toggle();
+    expect(tts.calls).toEqual(['pause']);
+    expect(tts.spoken.map((r) => r.text)).toEqual(['Primeira frase.', 'Primeira frase.']);
+  });
+
+  it('interrupted de uma frase já trocada não pausa', () => {
+    const { narration, tts } = setup();
+    narration.load(SENTENCES, 'pt-BR');
+    const old = lastId(tts);
+    narration.skip(1);
+    narration.speechEvent(old, { type: 'interrupted' });
+    expect(narration.state).toMatchObject({ paused: false, i: 1 });
+  });
+});
+
 describe('narração: vigia de travamento', () => {
   it('sem nenhum evento, a frase recomeça e conta o travamento', () => {
     const { narration, tts } = setup();
