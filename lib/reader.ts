@@ -3,25 +3,18 @@
 import { browser } from 'wxt/browser';
 import { detectLang } from './detect-lang';
 import { buildDoc, offsetAt, pickRoot, rangeFor, spanOfRange, type ReadableDoc } from './extract';
-import type { BackgroundMessage, ContentMessage, SelectionMode, SpeechEvent, VoiceInfo } from './messages';
-import { createNeuralEngine, createTtsEngine, type SpeechEngine } from './speech-engine';
+import type { BackgroundMessage, ContentMessage, SelectionMode, VoiceInfo } from './messages';
+import { createNarration } from './narration';
+import { createNeuralEngine, createTtsEngine } from './speech-engine';
 import { t, uiLang } from './i18n';
 import { downloadBytes, isNeuralVoice, modelForLang, modelOf, MODELS, NEURAL_PREFIX, NEURAL_VOICES, voicesOf, type ModelId } from './neural/catalog';
 import { groupVoices, langBase, pickVoice, PRODUCT_LANGS, textLang, voiceLabel } from './voices';
 import { needsScroll } from './viewport';
 import { createPlayer, type DownloadState, type PlayerLayout, type PlayerView } from './player';
-import { clipSpans, lastAtOrBefore, wordLengthAt } from './text';
+import { clipSpans, lastAtOrBefore } from './text';
 import { toneOfText, type Tone } from './tone';
 
 const send = (msg: BackgroundMessage) => browser.runtime.sendMessage(msg);
-
-/** Quantas frases seguintes o motor neural sintetiza antes da hora (o pool tem até 3 workers). */
-const LOOKAHEAD = 3;
-/**
- * Prazo para o primeiro som da voz natural. Ele inclui abrir o iframe e a sessão (~3 s) e, se o navegador limpou o
- * cache, baixar o modelo de novo. Sem nenhum sinal nesse tempo, o motor travou (iframe morto, por exemplo).
- */
-const NEURAL_START_MS = 60_000;
 
 export function startReader(): void {
   // Nome próprio: no Zigzag o marcador `__falaAi` do spike apareceu para esta extensão.
@@ -59,76 +52,46 @@ export function startReader(): void {
 
   let doc: ReadableDoc | null = null;
   let player: PlayerView | null = null;
-  let watchdog: ReturnType<typeof setTimeout> | undefined;
-  const tts = createTtsEngine();
-  const neural = createNeuralEngine((id, e) => onSpeechEvent(id, e));
-  /** Motor que falou por último: pausa, retomada e parada vão para ele. */
-  let engine: SpeechEngine | null = null;
-  /** Troca a voz natural que falhou pela melhor do sistema no mesmo idioma (definida no init, que tem a lista). */
-  let useSystemVoice: () => VoiceInfo | undefined = () => undefined;
+  const neural = createNeuralEngine((id, e) => narration.speechEvent(id, e));
+  /** Troca a voz natural que falhou pela melhor do sistema e avisa no cartão (definida no init, que tem a lista). */
+  let useSystemVoice: () => string | undefined = () => undefined;
+  const narration = createNarration({
+    tts: createTtsEngine((id, e) => narration.speechEvent(id, e)),
+    neural,
+    onSentence(i) {
+      hlSentence.clear();
+      const s = i === null ? undefined : doc?.sentences[i];
+      const r = s && doc ? rangeFor(doc, s.start, s.end) : null;
+      if (!r) return;
+      applyTone(r);
+      hlSentence.add(r);
+      scrollToRange(r);
+    },
+    onWord(word) {
+      hlWord.clear();
+      const s = doc?.sentences[narration.state.i];
+      const r = word && s && doc ? rangeFor(doc, s.start + word.at, s.start + word.at + word.length) : null;
+      if (r) hlWord.add(r);
+    },
+    onChange() {
+      // A fala voltou: um erro da página (download da voz natural, por exemplo) não fica preso na tela.
+      if (st.error && narration.state.started && narration.state.playing) st.error = null;
+      render();
+    },
+    useSystemVoice: () => useSystemVoice(),
+  });
   const st = {
-    i: 0, playing: false, paused: false, uttId: 0,
-    rate: 1, volume: 1, voiceName: '', error: null as string | null, loading: true,
-    // Métricas expostas aos testes E2E.
-    wordEvents: 0, latencyMs: null as number | null, stalls: 0, startedAt: 0,
-    // Resumo do fim: frases ouvidas até o fim e tempo de fala, sem contar pausas.
-    heard: 0, heardMs: 0, speakingSince: null as number | null,
-    // Calibração do tempo restante: caracteres por ms na velocidade 1×, medidos nas frases ouvidas até o fim.
-    sentenceMs: 0, calChars: 0, calMs: 0,
+    error: null as string | null, loading: true,
     noVoices: false,
-    // O motor já começou a falar a frase atual (o neural leva segundos para o primeiro som).
-    started: false,
     // Voz natural: oferecida até ser baixada; `downloadPct` vai de 0 a 1.
     download: 'offer' as DownloadState['phase'], downloadPct: 0,
     /** Modelos já baixados e o que está baixando agora (a oferta e o progresso mostram o tamanho dele). */
     models: [] as ModelId[], downloadModel: null as ModelId | null,
     // Aviso no cartão até ser dispensado (a voz natural falhou e a leitura seguiu com a do sistema).
     notice: null as string | null,
-    // A frase acabou enquanto a pausa chegava ao motor de voz: não há fala parada para retomar, o play fala a próxima.
-    pendingNext: false,
   };
 
-  function stopClock() {
-    if (st.speakingSince !== null) {
-      const elapsed = performance.now() - st.speakingSince;
-      st.heardMs += elapsed;
-      st.sentenceMs += elapsed;
-    }
-    st.speakingSince = null;
-  }
-
-  // Sem medição ainda: cerca de 14 caracteres por segundo a 1× (fala corrida em pt-BR).
-  const DEFAULT_CHARS_PER_MS = 14 / 1000;
-  function remainingMs(): number | null {
-    if (!doc || st.i >= doc.sentences.length) return null;
-    let chars = 0;
-    for (let k = st.i; k < doc.sentences.length; k++) chars += doc.sentences[k]!.end - doc.sentences[k]!.start;
-    const perMsAt1x = st.calMs > 3000 ? st.calChars / st.calMs : DEFAULT_CHARS_PER_MS;
-    return chars / (perMsAt1x * st.rate);
-  }
-
-  const sentence = () => doc?.sentences[st.i];
-  const sentenceText = () => {
-    const s = sentence();
-    return s && doc ? doc.text.slice(s.start, s.end) : '';
-  };
-
-  // Se o service worker morrer no meio da frase, os eventos somem e a leitura trava: reinicia a frase.
-  function armWatchdog() {
-    clearTimeout(watchdog);
-    // Pausado não arma: um evento de palavra que chega depois da pausa religaria o vigia, e ele voltaria a ler sozinho.
-    if (st.paused) return;
-    // O motor neural pode levar segundos para o primeiro som: antes do `start`, o vigia só pega um motor travado.
-    if (engine?.slowStart && !st.started) {
-      watchdog = setTimeout(() => fallBack('a voz natural não respondeu'), NEURAL_START_MS);
-      return;
-    }
-    const ms = (sentenceText().length / (12 * st.rate)) * 2000 + 5000;
-    watchdog = setTimeout(() => {
-      st.stalls++;
-      speakCurrent();
-    }, ms);
-  }
+  const sentence = () => doc?.sentences[narration.state.i];
 
   function scrollToRange(r: Range) {
     const rect = r.getBoundingClientRect();
@@ -138,113 +101,23 @@ export function startReader(): void {
     }
   }
 
-  const upcoming = (): string[] => {
-    const d = doc;
-    return d ? d.sentences.slice(st.i + 1, st.i + 1 + LOOKAHEAD).map((x) => d.text.slice(x.start, x.end)) : [];
-  };
-
-  function speakCurrent() {
-    clearTimeout(watchdog);
-    st.pendingNext = false;
-    st.started = false;
-    stopClock(); // frase interrompida (pulo, troca de voz): conta o tempo já falado
-    st.sentenceMs = 0; // frase incompleta não entra na calibração
-    hlSentence.clear();
-    hlWord.clear();
-    const s = sentence();
-    if (!s || !doc) {
-      st.playing = false;
-      st.paused = false;
-      render();
-      return;
-    }
-    const r = rangeFor(doc, s.start, s.end);
-    if (r) {
-      applyTone(r);
-      hlSentence.add(r);
-      scrollToRange(r);
-    }
-    const id = ++st.uttId;
-    st.startedAt = performance.now();
-    const next = isNeuralVoice(st.voiceName) ? neural : tts;
-    if (engine && engine !== next) engine.stop(); // trocou de voz no meio da leitura
-    engine = next;
-    engine.speak({ id, text: sentenceText(), rate: st.rate, volume: st.volume, voiceName: st.voiceName, lang, next: upcoming() });
-    armWatchdog();
-    render();
-  }
-
-  function play() {
-    if (!doc) return;
-    if (st.i >= doc.sentences.length) {
-      st.i = 0;
-      st.heard = 0;
-      st.heardMs = 0;
-    }
-    st.playing = true;
-    st.paused = false;
-    st.error = null;
-    speakCurrent();
-  }
-  function pause() {
-    stopClock();
-    st.paused = true;
-    clearTimeout(watchdog);
-    engine?.pause();
-    render();
-  }
-  function resume() {
-    if (st.pendingNext) {
-      st.paused = false;
-      speakCurrent();
-      return;
-    }
-    st.speakingSince = performance.now();
-    st.paused = false;
-    armWatchdog();
-    engine?.resume();
-    render();
-  }
-  function stop() {
-    st.notice = null;
-    st.playing = false;
-    st.paused = false;
-    st.uttId++; // descarta eventos da frase em andamento
-    clearTimeout(watchdog);
-    engine?.stop();
-    hlSentence.clear();
-    hlWord.clear();
-    render();
-  }
   function togglePlay() {
-    if (!st.playing) play();
-    else if (st.paused) resume();
-    else pause();
+    if (doc && !narration.state.playing) st.error = null;
+    narration.toggle();
   }
-  function jump(delta: number) {
-    if (!doc) return;
-    st.i = Math.max(0, Math.min(doc.sentences.length - 1, st.i + delta));
-    if (st.playing) {
-      st.paused = false;
-      speakCurrent();
-    } else render();
-  }
-  function setPref(pref: { rate?: number }) {
-    Object.assign(st, pref);
+  function setPref(pref: { rate: number }) {
     void browser.storage.local.set(pref);
-    if (st.playing && !st.paused) speakCurrent(); // reinicia a frase com o novo ajuste
+    narration.setRate(pref.rate);
   }
 
   /** Troca o texto em leitura e começa da frase `index`. */
   function readDoc(next: ReadableDoc, index = 0) {
     st.notice = null;
+    st.error = null;
     doc = next;
-    st.i = index;
-    st.heard = 0;
-    st.heardMs = 0;
     if (import.meta.env.MODE === 'e2e') player!.host.dataset.text = next.text;
     player!.host.hidden = false;
-    play();
+    narration.load(next.sentences.map((x) => next.text.slice(x.start, x.end)), lang, index);
   }
 
   const pageDoc = () => buildDoc(pickRoot(), lang, player!.host);
@@ -317,15 +190,16 @@ export function startReader(): void {
     const saved = prefs.neuralModels as ModelId[];
     st.models = saved.length ? saved : prefs.neuralModel === 'ready' ? ['kokoro'] : [];
     st.download = st.models.length ? 'ready' : 'offer';
-    st.rate = Number(prefs.rate);
-    st.volume = Number(prefs.volume);
+    narration.setRate(Number(prefs.rate));
+    narration.setVolume(Number(prefs.volume));
     // O player aparece antes das vozes: no Zigzag a lista pode levar alguns segundos.
-    player = createPlayer({ rate: st.rate, layout: prefs[layoutKey] as PlayerLayout, hintSeen: Boolean(prefs.hintAltClick) }, {
+    player = createPlayer({ rate: Number(prefs.rate), layout: prefs[layoutKey] as PlayerLayout, hintSeen: Boolean(prefs.hintAltClick) }, {
       togglePlay,
-      prev: () => jump(-1),
-      next: () => jump(1),
+      prev: () => narration.skip(-1),
+      next: () => narration.skip(1),
       close: () => {
-        stop();
+        st.notice = null;
+        narration.stop();
         player!.host.hidden = true;
       },
       setRate: (rate) => setPref({ rate }),
@@ -358,7 +232,7 @@ export function startReader(): void {
         word: (name) => t('voiceGroupWord', name),
         sentence: (name) => t('voiceGroupSentence', name),
       });
-      player!.setVoices(groups, st.voiceName);
+      player!.setVoices(groups, narration.state.voiceName);
       return groups;
     }
 
@@ -385,28 +259,27 @@ export function startReader(): void {
       } else {
         void browser.storage.local.set({ [siteVoiceKey]: voiceName });
       }
-      st.voiceName = voiceName;
       st.notice = null; // a pessoa já escolheu: o aviso de troca de voz perdeu o sentido
-      if (restart && st.playing && !st.paused) speakCurrent(); // recomeça a frase com a voz nova
+      narration.setVoice(voiceName, restart);
     }
 
     useSystemVoice = () => {
-      const natural = voices.find((v) => v.voiceName === st.voiceName);
+      const natural = voices.find((v) => v.voiceName === narration.state.voiceName);
       const system = voices.filter((v) => !isNeuralVoice(v.voiceName));
       const name = pickVoice(system, natural?.lang ?? lang, {});
       const fallback = system.find((v) => v.voiceName === name);
-      if (fallback) {
-        st.voiceName = fallback.voiceName;
-        showVoices();
-      }
-      return fallback;
+      if (!fallback) return undefined;
+      narration.setVoice(fallback.voiceName, false);
+      st.notice = t('naturalFallback', voiceLabel(fallback, uiLang(), t('voiceOnline')));
+      showVoices();
+      return fallback.voiceName;
     };
 
     async function loadVoices() {
       const system: VoiceInfo[] = (await send({ type: 'voices' })) ?? [];
       voices = st.models.length ? [...system, ...NEURAL_VOICES] : system;
       // A voz inicial só vem de um modelo já baixado; as dos outros ficam na lista, para a pessoa escolher.
-      st.voiceName = pickVoice(voices.filter((v) => !isNeuralVoice(v.voiceName) || hasModel(v.voiceName)), lang, { site: String(prefs[siteVoiceKey]), lang: String(prefs[langVoiceKey]) });
+      narration.setVoice(pickVoice(voices.filter((v) => !isNeuralVoice(v.voiceName) || hasModel(v.voiceName)), lang, { site: String(prefs[siteVoiceKey]), lang: String(prefs[langVoiceKey]) }), false);
       const groups = showVoices();
       st.loading = false;
       st.noVoices = !groups.primary.length && !groups.more.length;
@@ -436,9 +309,9 @@ export function startReader(): void {
       Object.assign(prefs, defaults);
       void browser.storage.local.set(defaults);
       if (!voices.some((v) => isNeuralVoice(v.voiceName))) voices = [...voices, ...NEURAL_VOICES];
-      const current = voices.find((v) => v.voiceName === st.voiceName);
+      const current = voices.find((v) => v.voiceName === narration.state.voiceName);
       const natural = firstIn(langBase(current?.lang ?? lang));
-      if (natural && natural !== st.voiceName) chooseVoice(natural, false);
+      if (natural && natural !== narration.state.voiceName) chooseVoice(natural, false);
       showVoices();
       render();
     }
@@ -506,77 +379,6 @@ export function startReader(): void {
     togglePlay();
   }
 
-  /**
-   * A voz natural falhou (iframe, download, workers, áudio bloqueado ou sem resposta): a frase recomeça com a melhor
-   * voz do sistema e o cartão avisa. Vale só nesta aba: a preferência guardada continua sendo a natural, que volta a
-   * ser tentada na próxima página ou se a pessoa escolhê-la de novo.
-   */
-  function fallBack(reason: string) {
-    console.warn('Fala Aí: a voz natural falhou', reason);
-    clearTimeout(watchdog);
-    neural.reset();
-    const voice = useSystemVoice();
-    if (!voice) {
-      st.error = t('speechError');
-      nextSentence();
-      return;
-    }
-    st.notice = t('naturalFallback', voiceLabel(voice, uiLang(), t('voiceOnline')));
-    if (!st.paused) return speakCurrent();
-    st.pendingNext = true; // pausada: o play fala a frase atual, já com a voz do sistema
-    render();
-  }
-
-  /** Segue para a próxima frase; se a pausa já foi pedida, ela espera o play em vez de começar a falar. */
-  function nextSentence() {
-    st.i++;
-    if (!st.paused) return speakCurrent();
-    st.pendingNext = true;
-    render();
-  }
-
-  function onSpeechEvent(id: number, e: SpeechEvent) {
-    if (id !== st.uttId) return; // evento de uma frase já interrompida
-    const s = sentence();
-    if (!s || !doc) return;
-    switch (e.type) {
-      case 'start':
-        st.error = null; // a fala voltou: um erro de frase anterior não fica preso na tela
-        st.started = true;
-        st.speakingSince = performance.now();
-        armWatchdog();
-        if (st.latencyMs === null) st.latencyMs = Math.round(performance.now() - st.startedAt);
-        break;
-      case 'word': {
-        st.wordEvents++;
-        const at = e.charIndex ?? 0;
-        const len = e.length || wordLengthAt(sentenceText(), at, lang);
-        const r = rangeFor(doc, s.start + at, s.start + at + len);
-        hlWord.clear();
-        if (r) hlWord.add(r);
-        armWatchdog();
-        break;
-      }
-      case 'end':
-        stopClock();
-        // Calibra o tempo restante com a frase completa, normalizada para 1×.
-        st.calChars += s.end - s.start;
-        st.calMs += st.sentenceMs * st.rate;
-        st.sentenceMs = 0;
-        st.heard++;
-        nextSentence();
-        return;
-      case 'error':
-        if (engine === neural) return fallBack(e.errorMessage ?? '');
-        // Mensagem técnica fica no console; a pessoa vê o que aconteceu e que a leitura continua.
-        console.warn('Fala Aí: erro na fala', e.errorMessage);
-        st.error = t('speechError');
-        nextSentence();
-        return;
-    }
-    render();
-  }
-
   /** Modelos da voz natural que ainda podem ser baixados, o padrão do idioma da página primeiro. */
   function offers() {
     const first = modelForLang(lang);
@@ -588,12 +390,14 @@ export function startReader(): void {
 
   function render() {
     if (!player) return;
+    const n = narration.state;
     const total = doc?.sentences.length ?? 0;
-    const finished = !st.playing && total > 0 && st.i >= total;
+    const finished = !n.playing && total > 0 && n.i >= total;
+    const error = st.error ?? (n.error ? t('speechError') : null);
     player.update({
-      index: st.i, total, playing: st.playing, paused: st.paused, error: st.error, loading: st.loading,
-      summary: finished ? { sentences: st.heard, ms: st.heardMs } : null,
-      remainingMs: remainingMs(),
+      index: n.i, total, playing: n.playing, paused: n.paused, error, loading: st.loading,
+      summary: finished ? { sentences: n.heard, ms: n.heardMs } : null,
+      remainingMs: narration.remainingMs(),
       canRetry: st.noVoices,
       // Sem texto carregado e sem ser falta de vozes, o único erro possível é "nada selecionado".
       canReadPage: st.error !== null && !doc && !st.noVoices,
@@ -601,9 +405,9 @@ export function startReader(): void {
       notice: st.notice,
     });
     if (import.meta.env.MODE === 'e2e') {
-      const { i, playing, paused, wordEvents, latencyMs, stalls, error, loading, uttId } = st;
+      const { i, playing, paused, wordEvents, latencyMs, stalls, uttId, voiceName } = n;
       player.host.dataset.state = JSON.stringify({
-        i, n: total, uttId, playing, paused, wordEvents, latencyMs, stalls, error, loading, voiceName: st.voiceName, tone,
+        i, n: total, uttId, playing, paused, wordEvents, latencyMs, stalls, error, loading: st.loading, voiceName, tone,
         download: st.download, notice: st.notice,
       });
     }
@@ -613,7 +417,6 @@ export function startReader(): void {
     if (msg.type === 'toggle') void toggle();
     else if (msg.type === 'read-selection') void readSelection(msg.mode);
     else if (msg.type === 'focus') void focusPlayer();
-    else if (msg.type === 'speech-event') onSpeechEvent(msg.id, msg.event);
   });
 }
 
