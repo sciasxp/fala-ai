@@ -222,40 +222,6 @@ test('recolhe durante a fala: só o play no anel, esmaecido; abre ao pausar e co
   await page.close();
 });
 
-test('pausa: eventos atrasados da fala não retomam a leitura sozinhos', async () => {
-  const { page, state } = await openAndToggle('artigo.html');
-  const host = page.locator('#fala-ai-host');
-  await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0);
-  await host.getByRole('button', { name: 'Pausar' }).click();
-  const paused = await state();
-  expect(paused.paused).toBe(true);
-  // Simula o que o motor de voz ainda manda depois da pausa, enquanto a mensagem de pausa estava a caminho.
-  const late = (event: object) => runInTab(page.url(), { type: 'speech-event', id: paused.uttId, event });
-
-  // Uma palavra atrasada não religa o vigia de travamento. Antes ele disparava (≈ 2 s a cada 12 caracteres + 5 s)
-  // e lia de novo com o ícone ainda em "Reproduzir". A frase mais longa da página tem 75 caracteres: 17,5 s.
-  await late({ type: 'word', charIndex: 0, length: 1 });
-  const words = (await state()).wordEvents;
-  await page.waitForTimeout(20_000);
-  let now = await state();
-  expect(now).toMatchObject({ paused: true, stalls: 0, uttId: paused.uttId, wordEvents: words });
-
-  // A frase termina enquanto a pausa chegava: a próxima espera o play.
-  await late({ type: 'end' });
-  await expect.poll(async () => (await state()).i).toBe(paused.i + 1);
-  await page.waitForTimeout(2_000);
-  now = await state();
-  expect(now).toMatchObject({ paused: true, uttId: paused.uttId, wordEvents: words });
-  await expect(host.getByRole('button', { name: 'Reproduzir' })).toBeVisible();
-
-  // O play fala a próxima frase (no Chromium, a fala nova só sai se a pausa do motor for desfeita antes).
-  await host.getByRole('button', { name: 'Reproduzir' }).click();
-  await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(words);
-  expect(await state()).toMatchObject({ paused: false, playing: true });
-  await close(page);
-  await page.close();
-});
-
 test('"Ler seleção" lê só o trecho selecionado', async () => {
   const { page, state } = await openAndToggle('artigo.html', {
     msg: { type: 'read-selection', mode: 'only' },

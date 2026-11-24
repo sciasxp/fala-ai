@@ -26,9 +26,12 @@ export interface SpeechEngine {
   stop(): void;
 }
 
-/** chrome.tts, pelo service worker. Os eventos voltam como mensagens `speech-event`, que o leitor já escuta. */
-export function createTtsEngine(): SpeechEngine {
+/** chrome.tts, pelo service worker. Os eventos voltam como mensagens `speech-event`, entregues a `onEvent`. */
+export function createTtsEngine(onEvent: (id: number, event: SpeechEvent) => void): SpeechEngine {
   const send = (msg: BackgroundMessage) => void browser.runtime.sendMessage(msg);
+  browser.runtime.onMessage.addListener((msg: ContentMessage) => {
+    if (msg.type === 'speech-event') onEvent(msg.id, msg.event);
+  });
   return {
     slowStart: false,
     speak: ({ id, text, rate, volume, voiceName, lang }) => send({ type: 'speak', id, text, rate, volume, voiceName, lang }),
