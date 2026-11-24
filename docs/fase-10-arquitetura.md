@@ -9,7 +9,7 @@ Refatoração guiada por `/improve-codebase-architecture`. Dois candidatos escol
 | 1. Modelo de voz natural | `refactor/modelo-voz-natural` | Concluído; e2e 27 passou, 1 pulado (screenshot) |
 | 2. Narração | `refactor/narracao` | Concluído; e2e 27 passou, 1 pulado (screenshot) |
 
-Ambos entraram em `main` com merge `--no-ff` (`d8303b7`, `d3c4786`). Testes: 985 unitários (21 pulados quando o modelo ONNX não está em `bench/models/`).
+Ambos entraram em `main` com merge `--no-ff` (`d8303b7`, `d3c4786`). Testes: 990 unitários (21 pulados quando o modelo ONNX não está em `bench/models/`).
 
 ## 1. Modelo de voz natural
 
@@ -51,3 +51,10 @@ Ambos entraram em `main` com merge `--no-ff` (`d8303b7`, `d3c4786`). Testes: 985
 - `lib/reader.ts` (431 → 372 linhas): monta a biblioteca, decide erro ou aviso no cartão e redesenha.
 - Testes: `tests/unit/voice-library.test.ts` (18, com storage e download falsos). E2e: 27 passou, 1 pulado (screenshot).
 - Os dois e2e dos Ajustes ficaram; o relatório sugeria trocá-los por unit, mas isso não foi combinado.
+
+## 6. Cache de modelos
+
+- `entrypoints/engine/model-cache.ts`: `store`, `asset` e `prune` fora do `core.ts`, com Cache Storage e `fetch` injetados.
+- Correção: quem pede um arquivo que já está baixando (a segunda aba no offscreen) recebe os bytes já recebidos e os seguintes; antes a barra dela ficava parada até o fim do arquivo.
+- `prune` apaga pela URL em vez do `Request` (mesmo efeito).
+- Testes: `tests/unit/model-cache.test.ts` (5, com cache e fetch em memória). Sem a correção, o teste das duas abas falha. E2e: 27 passou, 1 pulado (screenshot).
