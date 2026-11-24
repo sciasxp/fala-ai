@@ -18,7 +18,7 @@ das rodadas de perguntas, todas aceitas, para a implementação começar numa se
 | 1 | Cartão | `refactor/cartao` | feito (27 e2e passando) |
 | 2 | Escolha de voz na Biblioteca | `refactor/escolha-voz` | feito (27 e2e passando) |
 | 3 | Relay do offscreen | `refactor/relay-offscreen` | feito (27 e2e passando) |
-| 4 | Voz do sistema | `refactor/voz-sistema` | feito; e2e com a pessoa |
+| 4 | Voz do sistema | `refactor/voz-sistema` | feito (27 e2e passando) |
 | 5 | Motor: montagem × lógica | `refactor/motor` | a fazer |
 | 6 | Limpeza (itens pequenos) | `refactor/limpeza` | a fazer |
 
