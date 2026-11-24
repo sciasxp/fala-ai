@@ -17,7 +17,7 @@ das rodadas de perguntas, todas aceitas, para a implementação começar numa se
 |---|---|---|---|
 | 1 | Cartão | `refactor/cartao` | feito (27 e2e passando) |
 | 2 | Escolha de voz na Biblioteca | `refactor/escolha-voz` | feito (27 e2e passando) |
-| 3 | Relay do offscreen | `refactor/relay-offscreen` | a fazer |
+| 3 | Relay do offscreen | `refactor/relay-offscreen` | feito (27 e2e passando) |
 | 4 | Voz do sistema | `refactor/voz-sistema` | a fazer |
 | 5 | Motor: montagem × lógica | `refactor/motor` | a fazer |
 | 6 | Limpeza (itens pequenos) | `refactor/limpeza` | a fazer |
@@ -83,6 +83,16 @@ No Chrome, o caminho até o Motor está espalhado em três contextos: `engine-li
 - **Ports:** o bus (`send`, `onMessage`, `toTab`) e `ensureOffscreen` (`chrome.offscreen` + `getContexts`). Os entrypoints ficam com uma linha cada.
 - **Comportamento:** nenhum muda. A pendência da fase 3 (download esperando para sempre se o offscreen fechar) fica registrada. Talvez nem aconteça mais com o motivo `WORKERS`, o que não foi verificado. Um prazo de inatividade é uma decisão separada.
 - **Testes:** unitários com bus em memória: rota por aba, `drop` quando a aba fecha ou navega, `{ error }` quando o offscreen não abre, e duas abas sem cruzar eventos. Os e2e do offscreen ficam.
+- **Resultado:** `lib/offscreen-relay.ts` e 18 testes novos em `tests/unit/offscreen-relay.test.ts` (1032 unitários), com
+  um navegador em memória que entrega como o `runtime`: cópia da mensagem, primeira resposta vence, rejeita sem receptor.
+  Nada mudou de comportamento. Três diferenças em relação ao plano:
+  - `relayInBackground` devolve `{ drop, trace }`: o background chama `relay.drop(tabId)` quando a aba fecha ou navega e
+    `relay.trace()` no e2e, e deixou de montar mensagens do offscreen.
+  - `serveInOffscreen` ganhou um 3º parâmetro, `trace`, que o entrypoint só passa no modo e2e. O módulo não lê
+    `import.meta.env`.
+  - O `Bus` real fica em `lib/browser-bus.ts` (`browserBus`), para o módulo do relay não importar o `wxt/browser`.
+    `ensureOffscreen` continua no `background.ts`, que é onde está o `chrome.offscreen`.
+  A pendência da fase 3 (download esperando para sempre se o offscreen fechar) segue como estava, sem teste.
 
 ## 4. Voz do sistema
 
