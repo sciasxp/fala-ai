@@ -19,8 +19,12 @@ Plano para dar ao inglês as vozes do Kitten 2 mini, ao lado das do Kokoro (hoje
 
 ## Passos (um por vez, cada um verificado)
 
-1. **Banca de escuta, rodada 5** (página pronta em `bench/escuta-r5/index.html`, 28 amostras às cegas; faltam as
-   notas). O Kitten no melhor caso (o fonemizador de referência em Python) com
+1. **Banca de escuta, rodada 5** (feita em 2026-11-24; notas em `bench/out/r5/notas.json`). **Empate: não vale
+   portar.** Médias de 1 a 5, por voz nos 4 textos: Kokoro Michael 4,00; Kitten Grace 3,50; Kitten Danny, Vincent e
+   Martha 3,25; Kokoro Heart e Bella 3,00. Por motor: Kitten 3,31 e Kokoro 3,33. O Kitten no melhor caso (o
+   fonemizador de referência) não passa do Kokoro, e o porte custaria 1,4 MB de léxico e a lógica do misaki em JS.
+   A melhor voz é a Michael, do Kokoro, que já baixamos. Todas as 7 erraram "$2.5 million" no en4 (Kitten pelo
+   `tts_norm`, Kokoro pelo espeak): um normalizador en serve ao Kokoro do mesmo jeito. O Kitten no melhor caso (o fonemizador de referência em Python) com
    Martha, Grace, Vincent e Danny, contra o Kokoro pelo caminho do motor com Heart, Bella e Michael, nos textos en de
    `bench/texts.json` (en1 a en4). Decide se vale portar o fonemizador. Arquivos: `bench/gen5.py`,
    `bench/browser/r5.bench.ts`, `build_page.py r5`.
@@ -64,3 +68,6 @@ Plano para dar ao inglês as vozes do Kitten 2 mini, ao lado das do Kokoro (hoje
 3. **Normalizador en** (números, dinheiro, datas, siglas), no lugar do `tts_norm`.
 4. **Motor e catálogo:** vozes `kt_` en, `voices_en.npz` no download do Kitten, padrão por idioma.
 5. **E2E e banca final** pelo caminho do motor.
+
+**Passos 3 a 5 suspensos** pelo resultado do passo 1: o Kitten não fica à frente do Kokoro em inglês. A medida do
+passo 2 continua válida se o assunto voltar (por exemplo, com outra versão do Kitten).
