@@ -36,5 +36,7 @@ Nesta fase, o inglês continua no Kokoro, com o que a banca apontou.
    nenhum. Michael teve 4 nas 4 amostras e Heart 3 nas 4, como na rodada 5.
    **Banca rodada 6** (página em `bench/escuta-r6/index.html`, 8 amostras às cegas): Michael e
    Heart, com e sem o normalizador, em en4 e no novo en5 (títulos, anos, década, dinheiro, "vs.", "e.g."), cortados em
-   frases como o leitor corta. Gerador: `bench/browser/r6.bench.ts`. **E2E:** falta rodar no Terminal (o Chromium do
-   Playwright aborta dentro da sessão): `npm run test:e2e`.
+   frases como o leitor corta. Gerador: `bench/browser/r6.bench.ts`. **E2E (2026-11-24, v0.2.16, no Terminal do
+   usuário):** 27 passaram, 1 pulado (o screenshot do README), motor e leitor.
+
+**Fase concluída** na v0.2.16.
