@@ -21,8 +21,12 @@ export type SpeakMessage = Omit<Extract<BackgroundMessage, { type: 'speak' }>, '
 export interface SystemVoice {
   /** No macOS a lista chega vazia logo após o service worker iniciar (as vozes carregam depois): espera até 3 s. */
   voices(): Promise<VoiceInfo[]>;
-  /** Fala a frase pela aba, que passa a ser a dona da fala. Os eventos voltam para ela como `speech-event`. */
+  /**
+   * Fala a frase pela aba, que passa a ser a dona da fala. Os eventos voltam para ela como `speech-event`; a aba que
+   * perde a voz recebe `interrupted` com o id da frase dela.
+   */
   speak(tabId: number, req: SpeakMessage): void;
+  /** Pausar, retomar e parar só valem para a aba dona da fala: os de outra aba atingiriam a fala dela. */
   pause(tabId: number): void;
   resume(tabId: number): void;
   stop(tabId: number): void;
@@ -70,15 +74,18 @@ export function createSystemVoice({ tts, toTab }: {
         onEvent: (event) => void toTab(tabId, { type: 'speech-event', id, event }).catch(() => tabGone(tabId)),
       });
     },
-    pause() {
+    pause(tabId) {
+      if (tabId !== owner) return;
       tts.pause();
       paused = true;
     },
-    resume() {
+    resume(tabId) {
+      if (tabId !== owner) return;
       tts.resume();
       paused = false;
     },
-    stop() {
+    stop(tabId) {
+      if (tabId !== owner) return;
       tts.stop();
       paused = false;
       owner = null;

@@ -88,7 +88,8 @@ export function createNarration(deps: NarrationDeps): Narration {
   let sentenceMs = 0;
   let calChars = 0;
   let calMs = 0;
-  // A frase acabou enquanto a pausa chegava ao motor de voz: não há fala parada para retomar, o play fala a próxima.
+  // Não há fala parada para retomar, e o play fala a frase atual: ela acabou enquanto a pausa chegava ao motor de voz
+  // (a atual já é a próxima), ou outra aba tomou a voz do sistema.
   let pendingNext = false;
 
   const text = () => sentences[st.i] ?? '';
@@ -294,6 +295,14 @@ export function createNarration(deps: NarrationDeps): Narration {
           st.heard++;
           nextSentence();
           return;
+        case 'interrupted':
+          // Outra aba (ou outra extensão) tomou a voz do sistema. Vira pausa, sem pedir pausa ao motor, que agora fala
+          // a dela; sem isso o vigia recomeçaria a frase e tomaria a voz de volta, e as duas se interromperiam em ciclo.
+          stopClock();
+          clearTimeout(watchdog);
+          st.paused = true;
+          pendingNext = true;
+          break;
         case 'error':
           if (engine === neural) return fallBack(e.errorMessage ?? '');
           // Mensagem técnica fica no console; a pessoa vê o que aconteceu e que a leitura continua.
