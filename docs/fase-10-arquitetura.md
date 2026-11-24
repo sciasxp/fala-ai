@@ -9,7 +9,7 @@ Refatoração guiada por `/improve-codebase-architecture`. Dois candidatos escol
 | 1. Modelo de voz natural | `refactor/modelo-voz-natural` | Concluído; e2e 27 passou, 1 pulado (screenshot) |
 | 2. Narração | `refactor/narracao` | Concluído; e2e 27 passou, 1 pulado (screenshot) |
 
-Ambos entraram em `main` com merge `--no-ff` (`d8303b7`, `d3c4786`). Testes: 954 unitários (21 pulados quando o modelo ONNX não está em `bench/models/`).
+Ambos entraram em `main` com merge `--no-ff` (`d8303b7`, `d3c4786`). Testes: 967 unitários (21 pulados quando o modelo ONNX não está em `bench/models/`).
 
 ## 1. Modelo de voz natural
 
@@ -36,3 +36,11 @@ Ambos entraram em `main` com merge `--no-ff` (`d8303b7`, `d3c4786`). Testes: 954
 - Para isso, `ABBREVIATIONS` (pt) e `TITLES` (en) foram exportadas. Comportamento inalterado.
 - Verificado: tirar "Lt" e "Srta" do divisor faz o teste falhar.
 - Não feito: módulo por idioma. Não há idioma novo no plano (Fase 7 suspensa).
+
+## 4. Ligação com o motor natural
+
+- `lib/neural-engine.ts`: fala, controles, download e descarte do motor natural, sobre uma `EngineLink` (`open(receive)`, `close()`). Um download por vez passa a ser garantido aqui (o segundo rejeita).
+- `lib/engine-link.ts`: `iframeLink()` (Zigzag, prazo de 15 s), `offscreenLink()` (Chrome, pelo background) e `browserLink()`, que pergunta ao background qual usar.
+- `lib/speech-engine.ts` ficou com o tipo `SpeechEngine` e o adaptador do sistema.
+- Testes: `tests/unit/neural-engine.test.ts` (13, com ligação em memória). E2e: 27 passou, 1 pulado (screenshot).
+- Desvio do relatório: a ligação de teste é falsa, sem `createEngineHost` real; o host já tem testes próprios.
