@@ -200,6 +200,8 @@ test.describe('motor neural', () => {
     await host.getByRole('button', { name: 'Reproduzir' }).click();
     await expect.poll(async () => (await engineTrace()).some((l) => / word$/.test(l)), { timeout: 30_000 }).toBe(true);
     expect(page.frames().some((f) => f.url().endsWith('/engine.html'))).toBe(false); // no Chrome, o motor é o offscreen
+    // O offscreen é cross-origin isolated (COOP/COEP no manifesto): 1 worker com threads no WASM (fase 9).
+    expect(await engineTrace()).toEqual(expect.arrayContaining([expect.stringMatching(/ pool kitten: 1 worker\(s\) × [2-4] thread\(s\)$/)]));
     expect((await state()).error).toBeNull();
     expect(remote).toEqual([]);
     await page.close();

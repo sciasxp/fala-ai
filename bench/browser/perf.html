@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Desempenho: workers × threads</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; }
+  body { max-width: 56rem; margin: 2rem auto; padding: 0 1rem; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { text-align: left; padding: .3rem .6rem; border-bottom: 1px solid #8884; font-variant-numeric: tabular-nums; }
+  #log { white-space: pre-wrap; font: 12px ui-monospace, monospace; opacity: .8; }
+</style>
+<h1>Kitten int4: espera até a primeira fala</h1>
+<p>O motor com o pool de verdade, em várias combinações de workers e threads, e no WebGPU. Leva uns 5 minutos; deixe a
+aba em primeiro plano.</p>
+<p><button id="rodar">Rodar</button> <button id="copiar" disabled>Copiar relatório</button> <span id="info"></span></p>
+<table><thead><tr><th>Configuração</th><th>pt1</th><th>pt3</th><th>pt6</th><th>RTF médio</th></tr></thead><tbody id="linhas"></tbody></table>
+<div id="log"></div>
+<script type="module" src="./perf.ts"></script>

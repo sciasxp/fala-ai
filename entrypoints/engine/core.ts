@@ -79,11 +79,18 @@ async function prune(model: ModelId) {
   for (const req of await cache.keys()) if (!keep.has(req.url)) await cache.delete(req);
 }
 
-/** Workers com uma sessão cada; cada trecho vai para o primeiro livre. */
+/**
+ * Workers com uma sessão cada; cada trecho vai para o primeiro livre. Na página isolada (o offscreen do Chrome, com
+ * COOP/COEP no manifesto), o WASM tem threads: 1 worker com até 4 delas faz a primeira frase ~3× mais rápido que 3
+ * workers de 1 thread (fase 9). Fora dela (o iframe no Zigzag), vários workers de 1 thread em frases diferentes.
+ */
 async function createPool(id: ModelId): Promise<Pool> {
   const model = await asset(id, MODELS[id].model);
   void prune(id).catch((e: unknown) => console.warn('Fala Aí: limpeza do cache', e));
-  const size = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1));
+  const cores = navigator.hardwareConcurrency || 4;
+  const threads = self.crossOriginIsolated ? Math.max(1, Math.min(4, cores - 1)) : 1;
+  const size = threads > 1 ? 1 : Math.max(1, Math.min(3, cores - 1));
+  step?.(`pool ${id}: ${size} worker(s) × ${threads} thread(s)`);
   const workers = await Promise.all(
     Array.from({ length: size }, () => new Promise<Worker>((resolve, reject) => {
       const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
@@ -91,7 +98,7 @@ async function createPool(id: ModelId): Promise<Pool> {
         data.type === 'error' ? data.error : 'resposta inesperada do worker',
       )));
       w.onerror = (e) => reject(new Error(`worker: ${e.message}`));
-      w.postMessage({ type: 'init', model } satisfies WorkerRequest);
+      w.postMessage({ type: 'init', model, threads } satisfies WorkerRequest);
     })),
   );
 
