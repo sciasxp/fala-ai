@@ -6,6 +6,19 @@ import { modelOf, MODELS, type ModelId } from '../../lib/neural/catalog';
 import type { ModelCache } from './model-cache';
 import type { NaturalModel, SynthChunk } from './models/model';
 import { createPlayback } from './playback';
+import { stretch } from '../../lib/neural/stretch';
+
+/** Acima disso o Kokoro perde o começo da frase e o Kitten, o fim (medido com o Whisper a 1,5, 1,75 e 2). */
+export const MAX_MODEL_SPEED = 1.5;
+
+/** O trecho `factor` vezes mais rápido, sem mudar o tom; as palavras chegam antes na mesma proporção. */
+function faster(chunk: SynthChunk, factor: number): SynthChunk {
+  return {
+    ...chunk,
+    audio: stretch(chunk.audio, chunk.sampleRate, factor),
+    events: chunk.events.map((e) => ({ ...e, at: e.at / factor })),
+  };
+}
 
 export interface MotorDeps {
   models: Record<ModelId, NaturalModel>;
@@ -25,12 +38,21 @@ export function createMotor({ models, cache, files: filesOf, step }: MotorDeps) 
 
   /** Sintetiza uma frase inteira com o modelo da voz. */
   async function synth(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
-    return modelFor(voiceName).synth(text, lang, voiceName, speed);
+    const modelSpeed = Math.min(speed, MAX_MODEL_SPEED);
+    const made = await modelFor(voiceName).synth(text, lang, voiceName, modelSpeed);
+    const factor = speed / modelSpeed;
+    return factor === 1 ? made : made.map((c) => faster(c, factor));
   }
 
-  /** Sintetiza uma frase com o modelo da voz, um trecho por promessa (a reprodução toca cada um quando fica pronto). */
+  /**
+   * Sintetiza uma frase com o modelo da voz, um trecho por promessa (a reprodução toca cada um quando fica pronto).
+   * O modelo fala no máximo a MAX_MODEL_SPEED; o que passa disso é compressão de tempo do áudio.
+   */
   async function parts(text: string, lang: string, voiceName: string, speed: number): Promise<Promise<SynthChunk>[]> {
-    return modelFor(voiceName).parts(text, lang, voiceName, speed);
+    const modelSpeed = Math.min(speed, MAX_MODEL_SPEED);
+    const made = await modelFor(voiceName).parts(text, lang, voiceName, modelSpeed);
+    const factor = speed / modelSpeed;
+    return factor === 1 ? made : made.map((p) => p.then((c) => faster(c, factor)));
   }
 
   /**

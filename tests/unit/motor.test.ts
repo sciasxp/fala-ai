@@ -63,6 +63,29 @@ describe('motor: síntese', () => {
     expect(t.calls).toEqual(['kitten synth kt_beatriz Olá.', 'kokoro synth pf_dora Olá.']);
   });
 
+  it('acima de 1,5× o modelo fala a 1,5× e o áudio é comprimido no tempo, com as palavras antes', async () => {
+    const speeds: number[] = [];
+    const chunk = { audio: new Float32Array(24000), sampleRate: 24000, events: [{ at: 0.6, event: { type: 'word' as const } }] };
+    const model: NaturalModel = {
+      async synth(_t, _l, _v, speed) {
+        speeds.push(speed);
+        return [chunk];
+      },
+      async parts(_t, _l, _v, speed) {
+        speeds.push(speed);
+        return [Promise.resolve(chunk)];
+      },
+      async prepare() {},
+    };
+    const motor = createMotor({ models: { kokoro: model, kitten: model }, cache: fakeCache().cache });
+    const [whole] = await motor.synth('Olá.', 'pt-BR', 'kt_beatriz', 2);
+    expect(speeds).toEqual([1.5]);
+    expect(whole!.audio.length).toBe(18000);
+    expect(whole!.events[0]!.at).toBeCloseTo(0.45);
+    await motor.synth('Olá.', 'pt-BR', 'kt_beatriz', 1.25);
+    expect(speeds).toEqual([1.5, 1.25]);
+  });
+
   it('recusa um nome de voz fora do formato, ainda com o prefixo, por exemplo', async () => {
     const t = setup();
     await expect(t.motor.synth('Olá.', 'pt-BR', 'neural:pf_dora', 1)).rejects.toThrow('voz inválida: neural:pf_dora');
