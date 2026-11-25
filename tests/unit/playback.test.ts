@@ -58,12 +58,15 @@ const chunk = (seconds: number) => ({
   events: [0, seconds / 2].map((at, i) => ({ at, event: { type: 'word', charIndex: i * 4, length: 3 } as SpeechEvent })),
 });
 
+/** Trechos já prontos, como o motor os devolve: uma promessa por trecho. */
+const ready = (...chunks: ReturnType<typeof chunk>[]) => chunks.map((c) => Promise.resolve(c));
+
 const args = (over: Partial<SpeakArgs> = {}): SpeakArgs => ({
   id: 1, text: 'Olá, mundo.', lang: 'pt-BR', voice: 'pf_dora', speed: 1, volume: 1, next: [], ...over,
 });
 
 describe('reprodução do motor neural', () => {
-  const synth = vi.fn(async (_text: string, _lang: string, _voice: string, _speed: number) => [chunk(2)]);
+  const synth = vi.fn(async (_text: string, _lang: string, _voice: string, _speed: number) => ready(chunk(2)));
   let events: [number, SpeechEvent][];
   let play: ReturnType<typeof createPlayback>;
   const ctx = () => FakeContext.last;
@@ -80,7 +83,7 @@ describe('reprodução do motor neural', () => {
     vi.stubGlobal('AudioContext', FakeContext);
     FakeContext.blocked = false;
     synth.mockReset();
-    synth.mockImplementation(async () => [chunk(2)]);
+    synth.mockImplementation(async () => ready(chunk(2)));
     events = [];
     play = createPlayback(synth, (id, e) => events.push([id, e]));
   });
@@ -109,7 +112,7 @@ describe('reprodução do motor neural', () => {
   });
 
   it('trechos de uma frase longa tocam em sequência, com as palavras deslocadas', async () => {
-    synth.mockResolvedValueOnce([chunk(2), chunk(1)]);
+    synth.mockResolvedValueOnce(ready(chunk(2), chunk(1)));
     play.speak(args());
     await settle();
     expect(ctx().sources.map((s) => s.startedAt)).toEqual([expect.closeTo(0.05), expect.closeTo(2.05)]);
@@ -139,12 +142,12 @@ describe('reprodução do motor neural', () => {
   });
 
   it('uma fala trocada durante a síntese descarta o resultado antigo', async () => {
-    let release!: (c: ReturnType<typeof chunk>[]) => void;
+    let release!: (c: Promise<ReturnType<typeof chunk>>[]) => void;
     synth.mockImplementationOnce(() => new Promise((r) => (release = r)));
     play.speak(args());
     play.speak(args({ id: 2, text: 'Outra.' }));
     await settle();
-    release([chunk(1)]);
+    release(ready(chunk(1)));
     await settle();
     expect(ctx().sources).toHaveLength(1); // só a segunda tocou
   });
@@ -178,7 +181,7 @@ describe('reprodução do motor neural', () => {
   });
 
   it('frase antecipada que falhou é sintetizada de novo na vez dela', async () => {
-    synth.mockResolvedValueOnce([chunk(1)]).mockRejectedValueOnce(new Error('falhou'));
+    synth.mockResolvedValueOnce(ready(chunk(1))).mockRejectedValueOnce(new Error('falhou'));
     play.speak(args({ text: 'A.', next: ['B.'] }));
     await settle();
     expect(events).toEqual([]); // o erro da antecipada não aparece
@@ -212,17 +215,91 @@ describe('reprodução do motor neural', () => {
   });
 
   it('contexto suspenso por uma pausa do leitor não conta como bloqueio', async () => {
-    let release!: (c: ReturnType<typeof chunk>[]) => void;
+    let release!: (c: Promise<ReturnType<typeof chunk>>[]) => void;
     synth.mockImplementationOnce(() => new Promise((r) => (release = r)));
     play.speak(args());
     play.pause(); // pausou enquanto a frase sintetizava
-    release([chunk(1)]);
+    release(ready(chunk(1)));
     await vi.advanceTimersByTimeAsync(2000);
     expect(events).toEqual([]);
     expect(ctx().sources).toHaveLength(1); // agendada, à espera do play
     play.resume();
     await tick(0.1);
     expect(types()).toEqual(['start', 'word']);
+  });
+
+  describe('cada trecho toca quando fica pronto', () => {
+    /** Um trecho que só fica pronto quando o teste manda. */
+    function later() {
+      let resolve!: (c: ReturnType<typeof chunk>) => void;
+      let reject!: (e: Error) => void;
+      const promise = new Promise<ReturnType<typeof chunk>>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    }
+
+    it('o primeiro toca sem esperar o segundo, que entra logo depois dele se chegar a tempo', async () => {
+      const second = later();
+      synth.mockResolvedValueOnce([Promise.resolve(chunk(2)), second.promise]);
+      play.speak(args());
+      await settle();
+      expect(ctx().sources.map((s) => s.startedAt)).toEqual([expect.closeTo(0.05)]);
+      await tick(1);
+      expect(types()).toEqual(['start', 'word']);
+      second.resolve(chunk(1));
+      await settle();
+      expect(ctx().sources.map((s) => s.startedAt)).toEqual([expect.closeTo(0.05), expect.closeTo(2.05)]);
+      ctx().sources[0]!.onended?.(); // o fim de um trecho do meio não encerra a frase
+      expect(types()).not.toContain('end');
+      await tick(2.6);
+      expect(events.filter(([, e]) => e.type === 'word').map(([, e]) => e.charIndex)).toEqual([0, 4, 0, 4]);
+      ctx().sources[1]!.onended!();
+      expect(types().at(-1)).toBe('end');
+    });
+
+    it('trecho que chega depois de o anterior acabar toca na hora, com as palavras a partir dali', async () => {
+      const second = later();
+      synth.mockResolvedValueOnce([Promise.resolve(chunk(2)), second.promise]);
+      play.speak(args());
+      await settle();
+      await tick(3); // o primeiro (0,05 a 2,05 s) já acabou
+      ctx().sources[0]!.onended?.();
+      expect(types()).not.toContain('end');
+      second.resolve(chunk(2));
+      await settle();
+      expect(ctx().sources[1]!.startedAt).toBeCloseTo(3.05);
+      const words = events.length;
+      await tick(3.06);
+      expect(events.length).toBe(words + 1); // a primeira palavra do segundo, em 3,05 s
+      ctx().sources[1]!.onended!();
+      expect(types().at(-1)).toBe('end');
+    });
+
+    it('trecho que falha no meio da frase para o áudio, vira erro e não fica guardado', async () => {
+      const second = later();
+      synth.mockResolvedValueOnce([Promise.resolve(chunk(2)), second.promise]);
+      play.speak(args());
+      await settle();
+      second.reject(new Error('worker caiu'));
+      await settle();
+      expect(ctx().sources[0]!.stopped).toBe(true);
+      expect(events.at(-1)).toEqual([1, { type: 'error', errorMessage: 'worker caiu' }]);
+      play.speak(args({ id: 2 })); // mesma frase: sintetiza de novo
+      await settle();
+      expect(synth).toHaveBeenCalledTimes(2);
+    });
+
+    it('trecho de uma antecipada que falha não aparece e a frase é sintetizada de novo na vez dela', async () => {
+      synth.mockResolvedValueOnce(ready(chunk(1))).mockResolvedValueOnce([Promise.resolve(chunk(1)), Promise.reject(new Error('falhou'))]);
+      play.speak(args({ text: 'A.', next: ['B.'] }));
+      await settle();
+      expect(events).toEqual([]);
+      play.speak(args({ id: 2, text: 'B.' }));
+      await settle();
+      expect(synth.mock.calls.map((c) => c[0])).toEqual(['A.', 'B.', 'B.']);
+    });
   });
 
   it('frase sem nada para falar termina na hora', async () => {

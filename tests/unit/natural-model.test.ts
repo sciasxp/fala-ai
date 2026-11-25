@@ -27,7 +27,7 @@ function fakeSession(frames = 2) {
   return { session, calls };
 }
 
-function kokoro(file: (path: string) => Promise<Uint8Array> = async () => new Uint8Array(Float32Array.from(rows(510)).buffer)) {
+function kokoro(file: (path: string) => Promise<Uint8Array> = async () => new Uint8Array(Float32Array.from(rows(510)).buffer), cut = false) {
   const { session, calls } = fakeSession();
   const espeakVoices: string[] = [];
   const phonemized: string[] = [];
@@ -41,11 +41,11 @@ function kokoro(file: (path: string) => Promise<Uint8Array> = async () => new Ui
         return [{ phonemes: letters(text), terminator: '' }];
       };
     },
-  });
+  }, { cut });
   return { model, calls, espeakVoices, phonemized };
 }
 
-function kitten(file: (path: string) => Promise<Uint8Array> = async () => npz({ beatriz: rows(60), camila: rows(60, 1000) })) {
+function kitten(file: (path: string) => Promise<Uint8Array> = async () => npz({ beatriz: rows(60), camila: rows(60, 1000) }), cut = false) {
   const { session, calls } = fakeSession();
   const espeakVoices: string[] = [];
   const phonemized: string[] = [];
@@ -59,7 +59,7 @@ function kitten(file: (path: string) => Promise<Uint8Array> = async () => npz({ 
         return letters(text);
       };
     },
-  });
+  }, { cut });
   return { model, calls, espeakVoices, phonemized };
 }
 
@@ -120,6 +120,21 @@ describe('Kokoro', () => {
     await model.prepare('en-US');
     expect(espeakVoices).toEqual(['en-us']);
   });
+
+  it('com corte: uma sessão por pedaço da frase, em ordem, com todas as palavras; sem corte, uma só', async () => {
+    const text = 'À noite, o pai saiu; depois voltou.';
+    const withCut = kokoro(undefined, true);
+    const chunks = await withCut.model.synth(text, 'pt-BR', 'pf_dora', 1);
+    expect(withCut.calls).toHaveLength(3);
+    expect(chunks.map((c) => c.events.map((e) => text.slice(e.event.charIndex!, e.event.charIndex! + e.event.length!)))).toEqual([
+      ['À', 'noite'],
+      ['o', 'pai', 'saiu'],
+      ['depois', 'voltou'],
+    ]);
+    const without = kokoro();
+    await without.model.synth(text, 'pt-BR', 'pf_dora', 1);
+    expect(without.calls).toHaveLength(1);
+  });
 });
 
 describe('Kitten', () => {
@@ -154,6 +169,26 @@ describe('Kitten', () => {
       for (const e of c.events) expect(e.at).toBeLessThan(c.audio.length / SR);
     });
     expect(chunks.flatMap((c) => c.events)).toHaveLength(wordCount(LONG));
+  });
+
+  it('com corte: uma sessão por pedaço da frase, em ordem, com o silêncio entre eles e todas as palavras', async () => {
+    const text = 'À noite, o pai saiu; depois voltou.';
+    const { model, calls } = kitten(undefined, true);
+    const chunks = await model.synth(text, 'pt-BR', 'kt_beatriz', 1);
+    expect(calls).toHaveLength(3);
+    expect(chunks).toHaveLength(3);
+    expect(chunks.map((c) => c.events.map((e) => text.slice(e.event.charIndex!, e.event.charIndex! + e.event.length!)))).toEqual([
+      ['À', 'noite'],
+      ['o', 'pai', 'saiu'],
+      ['depois', 'voltou'],
+    ]);
+    chunks.forEach((c, i) => expect(c.audio.length).toBe(calls[i]!.ids.length * 2 * 600 - (i === 0 ? 600 : 1200) + (i < 2 ? 0.15 * SR : 0)));
+  });
+
+  it('sem corte: a mesma frase vai inteira numa sessão', async () => {
+    const { model, calls } = kitten();
+    await model.synth('À noite, o pai saiu; depois voltou.', 'pt-BR', 'kt_beatriz', 1);
+    expect(calls).toHaveLength(1);
   });
 
   it('só pt-BR: qualquer idioma passa pelo espeak pt-br e pelo normalizador pt', async () => {

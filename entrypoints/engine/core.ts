@@ -15,10 +15,20 @@ export interface MotorDeps {
 }
 
 export function createMotor({ models, cache, step }: MotorDeps) {
-  /** Sintetiza uma frase com o modelo da voz (`pf_dora`, `kt_beatriz`). */
-  async function synth(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
+  /** O modelo da voz (`pf_dora`, `kt_beatriz`). */
+  function modelFor(voiceName: string): NaturalModel {
     if (!/^[a-z]{2}_[a-z]+$/.test(voiceName)) throw new Error(`voz inválida: ${voiceName}`);
-    return models[modelOf(voiceName)].synth(text, lang, voiceName, speed);
+    return models[modelOf(voiceName)];
+  }
+
+  /** Sintetiza uma frase inteira com o modelo da voz. */
+  async function synth(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
+    return modelFor(voiceName).synth(text, lang, voiceName, speed);
+  }
+
+  /** Sintetiza uma frase com o modelo da voz, um trecho por promessa (a reprodução toca cada um quando fica pronto). */
+  async function parts(text: string, lang: string, voiceName: string, speed: number): Promise<Promise<SynthChunk>[]> {
+    return modelFor(voiceName).parts(text, lang, voiceName, speed);
   }
 
   /**
@@ -52,7 +62,7 @@ export function createMotor({ models, cache, step }: MotorDeps) {
    * vozes e o pool de workers são da página toda.
    */
   function createEngineHost(send: (msg: EngineMessage) => void): (m: EngineRequest) => void {
-    const playback = createPlayback(synth, (id, event) => {
+    const playback = createPlayback(parts, (id, event) => {
       step?.(`${id}: ${event.type}${event.errorMessage ? ` (${event.errorMessage})` : ''}`);
       send({ from: 'fala-engine', type: 'event', id, event });
     }, step);

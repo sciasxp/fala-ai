@@ -126,6 +126,33 @@ describe('prepare', () => {
   });
 });
 
+describe('prepare com corte nas pausas (pool sem threads)', () => {
+  async function cut(text: string, lang: string) {
+    await setVoice(ESPEAK[lang]!);
+    return prepare(text, lang, getPhonemes, true);
+  }
+  const said = (text: string, c: Chunk) => c.words.map((w) => text.slice(w.charIndex, w.charIndex + w.length));
+
+  it('um trecho por pausa interna, cada um com as suas palavras e começando na primeira', async () => {
+    const text = 'À noite, o pai saiu; depois: voltou com o cachorro.';
+    const chunks = await cut(text, 'pt-BR');
+    expect(chunks.map((c) => said(text, c))).toEqual([['À', 'noite'], ['o', 'pai', 'saiu'], ['depois'], ['voltou', 'com', 'o', 'cachorro']]);
+    for (const c of chunks) expect(c.words[0]!.token).toBe(0);
+    for (const c of chunks) c.words.slice(1).forEach((w, i) => expect(w.token).toBeGreaterThan(c.words[i]!.token));
+  });
+
+  it('em inglês também', async () => {
+    const text = 'When she came home, the dog was asleep.';
+    expect((await cut(text, 'en-US')).map((c) => said(text, c))).toEqual([['When', 'she', 'came', 'home'], ['the', 'dog', 'was', 'asleep']]);
+  });
+
+  it('frase sem pausa interna ou com vírgula entre algarismos: igual a sem corte', async () => {
+    for (const text of ['O pai saiu com o cachorro.', 'Paguei R$ 49,90 ontem.']) {
+      expect(await cut(text, 'pt-BR')).toEqual(await chunksOf(text, 'pt-BR'));
+    }
+  });
+});
+
 describe('wordEvents', () => {
   const chunk: Chunk = {
     tokens: [1, 2, 3],

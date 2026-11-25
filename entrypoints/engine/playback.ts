@@ -3,7 +3,8 @@
 import type { EngineRequest, SpeechEvent } from '../../lib/messages';
 import type { SynthChunk } from './models/model';
 
-type Synth = (text: string, lang: string, voice: string, speed: number) => Promise<SynthChunk[]>;
+/** Os trechos de uma frase, na ordem, cada um resolvendo quando fica pronto. */
+type Synth = (text: string, lang: string, voice: string, speed: number) => Promise<Promise<SynthChunk>[]>;
 
 export type SpeakArgs = Omit<Extract<EngineRequest, { type: 'speak' }>, 'to' | 'type'>;
 
@@ -30,14 +31,20 @@ export function createPlayback(synth: Synth, emit: (id: number, event: SpeechEve
   let held = false;
   // Síntese por texto|voz|velocidade|idioma: a antecipada fica aqui até a frase chegar. Trocar a velocidade muda a
   // chave, então o que estava pronto na velocidade antiga é descartado.
-  const cache = new Map<string, Promise<SynthChunk[]>>();
+  const cache = new Map<string, Promise<Promise<SynthChunk>[]>>();
 
-  function synthesized(key: string, args: SpeakArgs, text: string): Promise<SynthChunk[]> {
+  function synthesized(key: string, args: SpeakArgs, text: string): Promise<Promise<SynthChunk>[]> {
     let p = cache.get(key);
     if (!p) {
-      p = synth(text, args.lang, args.voice, args.speed);
-      cache.set(key, p);
-      p.catch(() => cache.delete(key)); // falha não fica guardada: a próxima tentativa sintetiza de novo
+      const made = synth(text, args.lang, args.voice, args.speed);
+      cache.set(key, made);
+      // Falha da frase ou de um trecho não fica guardada: a próxima tentativa sintetiza de novo. Isto também dá destino
+      // às falhas das antecipadas, que ninguém espera.
+      const forget = () => {
+        if (cache.get(key) === made) cache.delete(key);
+      };
+      made.then((parts) => parts.forEach((part) => part.catch(forget)), forget);
+      p = made;
     }
     return p;
   }
@@ -76,18 +83,23 @@ export function createPlayback(synth: Synth, emit: (id: number, event: SpeechEve
     for (const k of [...cache.keys()]) if (!wanted.some((t) => keyOf(t) === k)) cache.delete(k);
     for (const j of jobs.slice(1)) j.catch(() => {}); // uma antecipada que falha é sintetizada de novo na vez dela
 
-    let chunks: SynthChunk[];
+    const fail = (e: unknown) => {
+      if (run !== mine) return; // stop ou uma fala nova já tomou o lugar
+      halt();
+      emit(args.id, { type: 'error', errorMessage: String((e as Error)?.message ?? e) });
+    };
+    // A frase toca a partir do primeiro trecho pronto; os outros entram na fila do áudio quando ficam prontos (fase 12).
+    let parts: Promise<SynthChunk>[];
+    let first: SynthChunk | undefined;
     try {
-      chunks = await jobs[0]!;
+      parts = await jobs[0]!;
+      first = await parts[0];
     } catch (e) {
-      if (run === mine) {
-        run = null;
-        emit(args.id, { type: 'error', errorMessage: String((e as Error)?.message ?? e) });
-      }
+      fail(e);
       return;
     }
-    if (run !== mine) return; // stop ou uma fala nova já tomou o lugar
-    trace?.(`${args.id}: sintetizada, contexto ${ctx.state}`);
+    if (run !== mine) return;
+    trace?.(`${args.id}: primeiro trecho sintetizado, contexto ${ctx.state}`);
 
     // Sem gesto na página, o Chrome cria o contexto suspenso e o relógio não anda: sem isto a frase nunca começaria
     // e o leitor, que só arma o vigia depois do `start`, ficaria parado sem aviso.
@@ -106,33 +118,50 @@ export function createPlayback(synth: Synth, emit: (id: number, event: SpeechEve
       }
     }
     const t0 = c.currentTime + LEAD_S;
+    // Os eventos entram em ordem de tempo: cada trecho começa depois do anterior.
     const timeline: { at: number; event: SpeechEvent }[] = [{ at: t0, event: { type: 'start' } }];
-    let offset = 0;
-    for (const chunk of chunks) {
-      const buffer = c.createBuffer(1, chunk.audio.length, chunk.sampleRate);
-      buffer.getChannelData(0).set(chunk.audio);
-      const source = c.createBufferSource();
-      source.buffer = buffer;
-      source.connect(gain!);
-      source.start(t0 + offset);
-      mine.sources.push(source);
-      for (const e of chunk.events) timeline.push({ at: t0 + offset + e.at, event: e.event });
-      offset += chunk.audio.length / chunk.sampleRate;
-    }
-
     let next = 0;
     const flush = (until: number) => {
       while (next < timeline.length && timeline[next]!.at <= until) emit(args.id, timeline[next++]!.event);
     };
-    const last = mine.sources.at(-1);
-    if (!last) {
+    if (!first) {
       flush(Infinity); // frase sem nada para falar (só pontuação)
       run = null;
       emit(args.id, { type: 'end' });
       return;
     }
-    trace?.(`${args.id}: ${mine.sources.length} trecho(s) agendado(s) em ${t0.toFixed(2)} s`);
+
+    let cursor = t0;
+    /** Agenda o trecho logo depois do anterior, ou agora, se ele chegou depois que o anterior acabou. */
+    const schedule = (chunk: SynthChunk) => {
+      const at = Math.max(cursor, c.currentTime + LEAD_S);
+      const buffer = c.createBuffer(1, chunk.audio.length, chunk.sampleRate);
+      buffer.getChannelData(0).set(chunk.audio);
+      const source = c.createBufferSource();
+      source.buffer = buffer;
+      source.connect(gain!);
+      source.start(at);
+      mine.sources.push(source);
+      for (const e of chunk.events) timeline.push({ at: at + e.at, event: e.event });
+      const seconds = chunk.audio.length / chunk.sampleRate;
+      cursor = at + seconds;
+      return source;
+    };
+    let last = schedule(first);
+    trace?.(`${args.id}: primeiro trecho agendado em ${t0.toFixed(2)} s`);
     mine.timer = setInterval(() => flush(c.currentTime), TICK_MS);
+    for (const part of parts.slice(1)) {
+      let chunk: SynthChunk;
+      try {
+        chunk = await part;
+      } catch (e) {
+        fail(e);
+        return;
+      }
+      if (run !== mine) return;
+      last = schedule(chunk);
+    }
+    trace?.(`${args.id}: ${mine.sources.length} trecho(s) agendado(s)`);
     last.onended = () => {
       if (run !== mine) return;
       halt();
