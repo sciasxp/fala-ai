@@ -56,22 +56,35 @@ function densestParagraphParent(): Element {
   return best;
 }
 
+/** Primeiro contêiner de `el` (ele incluso) com <h1>; null se só o <body> tem: o título é de outro lugar. */
+function titledAncestor(el: Element): Element | null {
+  let root: Element | null = el;
+  while (root && root !== document.body && !root.querySelector('h1')) root = root.parentElement;
+  return root && root !== document.body ? root : null;
+}
+
 /** Escolhe o contêiner do conteúdo principal. */
 export function pickRoot(): Element {
   const articles = [...document.querySelectorAll('article')];
   // Sites com cards de "matérias relacionadas" têm vários <article>, e o da matéria pode nem existir:
   // vale o de mais texto em parágrafos, e só se for texto de verdade.
   const best = articles.reduce<Element | null>((a, b) => (!a || paragraphLen(b) > paragraphLen(a) ? b : a), null);
-  if (best && (articles.length === 1 || paragraphLen(best) >= MIN_ARTICLE_PARAGRAPHS)) return best;
+  if (best && (articles.length === 1 || paragraphLen(best) >= MIN_ARTICLE_PARAGRAPHS)) {
+    // Portais como o g1 põem o título fora do <article> do corpo: sobe até ele, se no caminho não
+    // entram outros <article> (cards) nem muito mais texto (linha fina e créditos, não outra seção).
+    const titled = titledAncestor(best);
+    const fits =
+      titled &&
+      [...titled.querySelectorAll('article')].every((a) => best.contains(a)) &&
+      paragraphLen(titled) <= paragraphLen(best) * 1.5;
+    return fits ? titled : best;
+  }
   const main = document.querySelector('main, [role=main]');
   // <main> com <article> dentro e nenhum deles lido acima: são os cards, e <main> os traria junto.
   if (main && !main.querySelector('article')) return main;
-  // Sobe do trecho de parágrafos até o contêiner que tem o título (<h1>), para ler o título junto;
-  // se só o <body> o tem, o título é de outro lugar da página e fica o trecho.
+  // Sobe do trecho de parágrafos até o título, para ler o título junto.
   const dense = densestParagraphParent();
-  let root: Element | null = dense;
-  while (root && root !== document.body && !root.querySelector('h1')) root = root.parentElement;
-  return root && root !== document.body ? root : dense;
+  return titledAncestor(dense) ?? dense;
 }
 
 /** Monta o texto de `root`, ignorando `exclude` (o próprio player). */

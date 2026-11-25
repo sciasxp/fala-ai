@@ -151,6 +151,20 @@ test('extração lê a matéria e não os cards de <article> relacionados', asyn
   await page.close();
 });
 
+test('extração lê o título que fica fora do <article> do corpo, sem o resumo recolhido', async () => {
+  const { page, text } = await openAndToggle('titulo-fora.html');
+  await close(page);
+
+  const lines = text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  expect(lines).toEqual([
+    'Concurso elimina candidatos por acessórios',
+    'Candidatos foram excluídos por usar aliança e brincos.',
+    'Dois candidatos de um concurso público para professor foram eliminados no último domingo.',
+    'O edital proibia o porte de objetos metálicos durante a prova, como anéis e brincos.',
+  ]);
+  await page.close();
+});
+
 test('pílula: pausa, retoma e fecha devolvendo o foco', async () => {
   const { page, state } = await openAndToggle('artigo.html');
   const host = page.locator('#fala-ai-host');
