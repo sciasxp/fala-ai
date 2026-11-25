@@ -4,13 +4,15 @@ import { getPhonemes, initialize, setVoice } from 'espeak-phonemizer';
 import espeakData from 'espeak-phonemizer/dist/data/data.data?url'; // sem o ru.data (8,6 MB)
 import espeakManifest from 'espeak-phonemizer/dist/data/manifest.json?url';
 import espeakWasm from 'espeak-phonemizer/dist/wasm/espeak-ng.wasm?url';
-import { MODELS, type ModelId } from '@/lib/neural/catalog';
+import { GEPARD_DEV, gepardFiles, MODELS, type ModelId } from '@/lib/neural/catalog';
 import kittenData from '@/lib/neural/kitten-espeak/data.data?url';
 import kittenManifest from '@/lib/neural/kitten-espeak/manifest.json';
 import { createEspeakTie } from '@/lib/neural/espeak';
 import type { EspeakTie } from '@/lib/neural/kitten';
 import type { Phonemize } from '@/lib/neural/kokoro';
 import { createMotor } from './core';
+import { openGepardNet, STEP_ON_WASM } from './gepard-net';
+import { createGepard } from './models/gepard';
 import { createKitten } from './models/kitten';
 import { createModelCache } from './model-cache';
 import { createKokoro } from './models/kokoro';
@@ -26,7 +28,11 @@ export const step = import.meta.env.MODE === 'e2e' ? (s: string) => void trace.p
  * dele); os caminhos de um e de outro não se repetem.
  */
 const HF_OVERRIDE = (import.meta.env.MODE === 'e2e' && new URLSearchParams(location.search).get('hf')) || null;
-const url = (model: ModelId, path: string) => (HF_OVERRIDE ?? MODELS[model].base) + path;
+/** A voz de desenvolvimento do gepard (CC-BY-NC) não está no Hugging Face: vem do servidor local (bench/serve_cors.py). */
+const GEPARD_DEV_VOICES = 'http://127.0.0.1:8766/';
+const baseOf = (model: ModelId, path: string) =>
+  GEPARD_DEV && model === 'gepard' && path === 'voices/gp_dev.bin' ? GEPARD_DEV_VOICES : MODELS[model].base;
+const url = (model: ModelId, path: string) => (HF_OVERRIDE ?? baseOf(model, path)) + path;
 
 const cache = createModelCache({
   open: (name) => caches.open(name),
@@ -83,6 +89,14 @@ const models: Record<ModelId, NaturalModel> = {
   // Com vários workers (sem threads, como no Zigzag), cada frase é cortada nas vírgulas e eles a dividem (fase 12).
   kokoro: createKokoro({ ...portsOf('kokoro'), espeak: phonemizerEspeak }, { cut: size > 1 }),
   kitten: createKitten({ ...portsOf('kitten'), espeak: tieEspeak }, { cut: size > 1 }),
+  // O gepard não usa o pool: as redes rodam no WebGPU desta página.
+  gepard: createGepard({
+    net: (cfg) => openGepardNet((path) => cache.blob('gepard', path), cfg),
+    file: (path) => cache.asset('gepard', path),
+    blob: (path) => cache.blob('gepard', path),
+    log: GEPARD_DEV ? (s) => console.info(`Fala Aí gepard: ${s}`) : undefined,
+  }),
 };
 
-export const { synth, createEngineHost } = createMotor({ models, cache, step });
+const files = (model: ModelId) => (model === 'gepard' ? gepardFiles(STEP_ON_WASM) : MODELS[model].files);
+export const { synth, createEngineHost } = createMotor({ models, cache, files, step });

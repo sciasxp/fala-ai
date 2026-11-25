@@ -24,6 +24,8 @@ export interface ModelCache {
   store(model: ModelId, path: string, onBytes?: (n: number) => void): Promise<void>;
   /** Arquivo do cache (baixado antes, se faltar). */
   asset(model: ModelId, path: string): Promise<Uint8Array>;
+  /** O mesmo, como Blob: os arquivos grandes do gepard são lidos em pedaços sem ficar inteiros na memória. */
+  blob(model: ModelId, path: string): Promise<Blob>;
   /** Apaga do cache o que o modelo não usa mais (o Kitten int8, trocado pelo int4 na fase 8). */
   prune(model: ModelId): Promise<void>;
 }
@@ -71,6 +73,12 @@ export function createModelCache(deps: ModelCacheDeps): ModelCache {
       const res = await (await deps.open(MODELS[model].cache)).match(deps.url(model, path));
       if (!res) throw new Error(`${path}: fora do cache`);
       return new Uint8Array(await res.arrayBuffer());
+    },
+    async blob(model, path) {
+      await store(model, path);
+      const res = await (await deps.open(MODELS[model].cache)).match(deps.url(model, path));
+      if (!res) throw new Error(`${path}: fora do cache`);
+      return res.blob();
     },
     async prune(model) {
       const cache = await deps.open(MODELS[model].cache);

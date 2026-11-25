@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Sonda: o WebGPU existe dentro de um Worker (onde o gepard vai rodar na extensão)? Roda o codec do gepard
+     (codec_decode_t64.fp16.onnx) no WebGPU do worker e compara com o WASM. Servir a raiz do repositório e abrir:
+     http://localhost:8765/bench/browser/gpu-worker.html -->
+<meta charset="utf-8">
+<title>WebGPU no worker</title>
+<style>body { font: 14px ui-monospace, monospace; margin: 2rem; background: #fff; color: #111 } pre { white-space: pre-wrap }</style>
+<pre id="out"></pre>
+<script type="module">
+const out = document.getElementById('out');
+const log = (s) => { out.textContent += s + '\n'; };
+log(navigator.userAgent);
+log(`página: navigator.gpu ${'gpu' in navigator ? 'sim' : 'NÃO'}`);
+const src = `
+import * as ort from '${location.origin}/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs';
+ort.env.wasm.numThreads = 1;
+const DIR = '${location.origin}/bench/models/gepard-onnx/', F = 'codec_decode_t64.fp16.onnx';
+const say = (s) => postMessage(s);
+try {
+  say('worker: navigator.gpu ' + ('gpu' in navigator ? 'sim' : 'NÃO'));
+  const a = await navigator.gpu?.requestAdapter();
+  say('worker: adaptador ' + (a ? 'sim' : 'NÃO'));
+  const codes = new ort.Tensor('int64', BigInt64Array.from({ length: 32 * 64 }, (_, i) => BigInt(i % 5)), [1, 32, 64]);
+  const peaks = {};
+  for (const ep of ['webgpu', 'wasm']) {
+    const s = await ort.InferenceSession.create(DIR + F, { executionProviders: [ep], externalData: [{ path: F + '.data', data: DIR + F + '.data' }] });
+    await s.run({ codes });
+    const t0 = performance.now();
+    const pcm = await (await s.run({ codes })).audio.getData();
+    let m = 0; for (const x of pcm) m = Math.max(m, Math.abs(x));
+    peaks[ep] = m;
+    say('worker ' + ep + ': ' + (performance.now() - t0).toFixed(0) + ' ms para 2,98 s de áudio, pico ' + m.toFixed(3));
+  }
+  say(Math.abs(peaks.webgpu - peaks.wasm) < 0.01 ? 'OK: WebGPU no worker funciona e bate com o WASM' : 'DIFERENTE: WebGPU e WASM não batem');
+} catch (e) { say('ERRO: ' + (e?.message ?? e)); }
+say('fim');
+`;
+const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), { type: 'module' });
+w.onmessage = (e) => log(e.data);
+w.onerror = (e) => log('ERRO no worker: ' + e.message);
+</script>

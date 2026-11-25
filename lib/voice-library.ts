@@ -209,7 +209,7 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
     offers() {
       const first = modelForLang(lang());
       return (Object.keys(MODELS) as ModelId[])
-        .filter((m) => !st.models.includes(m))
+        .filter((m) => !st.models.includes(m) && voicesOf(m).length > 0) // o gepard só tem voz no build de desenvolvimento
         .sort((a, b) => Number(b === first) - Number(a === first))
         .map((model) => ({ model, bytes: downloadBytes(model) }));
     },
