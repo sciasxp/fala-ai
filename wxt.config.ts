@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'wxt';
 
@@ -26,7 +27,10 @@ function noEspeakCdn(): Plugin {
 }
 
 export default defineConfig({
-  manifest: {
+  manifest: ({ mode }) => ({
+    // O build de teste do gepard (voz de desenvolvimento) fica acima de qualquer 0.2.x.y instalado: o Zigzag guarda uma
+    // cópia por versão e, com a da loja maior, as páginas novas carregavam o leitor dela (sem a voz "dev").
+    ...(mode === 'gepard' ? { version: `${(JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version}.100` } : {}),
     name: '__MSG_extName__',
     description: '__MSG_extDescription__',
     default_locale: 'pt_BR',
@@ -50,7 +54,7 @@ export default defineConfig({
     // fica isolado (o topo não é) e segue com 1 thread.
     cross_origin_embedder_policy: { value: 'require-corp' },
     cross_origin_opener_policy: { value: 'same-origin' },
-  },
+  }),
   // O worker do ORT precisa ser módulo: o ORT acha o .wasm por import.meta.url. O Vite empacota esse .wasm e os do
   // espeak como assets da extensão: nada vem de CDN, que a Chrome Web Store proíbe para código.
   vite: () => ({ worker: { format: 'es' }, plugins: [noEspeakCdn()] }),

@@ -5,7 +5,8 @@
      http://localhost:8765/bench/browser/gepard.html?ep=wasm            (WASM 1 thread, fp16)
      http://localhost:8765/bench/browser/gepard.html?m=fp32             (pesos fp32 em tudo)
      http://localhost:8765/bench/browser/gepard.html?cm=fp32            (só o codec em fp32; cm/sm separam codec e passo)
-     http://localhost:8765/bench/browser/gepard.html?dec=wasm           (codec no WASM, passo no ep escolhido) -->
+     http://localhost:8765/bench/browser/gepard.html?dec=wasm           (codec no WASM, passo no ep escolhido)
+     http://localhost:8765/bench/browser/gepard.html?ep=wasm&dec=webgpu&sm=int8   (passo int8 no WASM, codec fp16 no WebGPU) -->
 <meta charset="utf-8">
 <title>Gepard no navegador</title>
 <style>body { font: 14px ui-monospace, monospace; margin: 2rem; background: #fff; color: #111 } pre { white-space: pre-wrap }</style>
@@ -17,7 +18,7 @@ const out = document.getElementById('out');
 const log = (s) => { out.textContent += s + '\n'; console.log(s); };
 const q = new URLSearchParams(location.search);
 const EP = q.get('ep') ?? 'webgpu', DEC_EP = q.get('dec') ?? EP;
-const prec = (k) => (q.get(k) ?? q.get('m') ?? 'fp16') === 'fp32' ? '' : '.fp16';
+const prec = (k) => ({ fp32: '', int8: '.int8', q8: '.q8' })[q.get(k) ?? q.get('m') ?? 'fp16'] ?? '.fp16';
 const STEP_SUFFIX = prec('sm'), CODEC_SUFFIX = prec('cm'), SUFFIX = '.fp16';  // os embeddings ficam em fp16
 const DIR = '/bench/models/gepard-onnx/';
 const SR = 22050, TEMPERATURE = 0.3, STOP = 0.5, MAX_FRAMES = 1000, L = 14, H = 2, D = 256;
@@ -122,8 +123,10 @@ try {
       const frame = sample(logits, test.vocab);
       frames.push(frame);
       const pending = frames.length - decoded;
+      // Pedaço mínimo que se paga (lib/neural/gepard.ts, shouldDecode): áudio do pedaço ≥ custo de gerá-lo e decodificá-lo.
+      const gain = HOP / SR * 1000 - (frameEma ?? 50), least = gain > 0 ? Math.ceil(decEma / gain) : NEW;
       const due = decoded === 0 ? pending === FIRST
-        : pending === NEW || now() - t0 + (frameEma ?? 50) + decEma + MARGIN >= playEnd;
+        : pending === NEW || (pending >= least && now() - t0 + (frameEma ?? 50) + decEma + MARGIN >= playEnd);
       if (due) { await decode(decoded, frames.length); decoded = frames.length; }
       x = (await audioEmbed.run({ frame: new ort.Tensor('int64', frame, [1, 32]) })).embed;
       // Custo de parede de um quadro (passo + amostragem + embedding), sem o codec; o prefill fica de fora.

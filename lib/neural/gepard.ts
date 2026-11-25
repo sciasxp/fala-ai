@@ -84,7 +84,8 @@ export function embedRows(table: Uint16Array, ids: readonly number[], dim: numbe
 /**
  * Pedaços adaptativos do codec (medido em bench/browser/gepard.html): o primeiro tem `first` quadros, para começar a
  * tocar cedo; depois os quadros se acumulam até `max`, mas o pedaço sai antes se esperar mais um quadro arriscar
- * pausa na reprodução. Tempos em ms desde o início da frase; `playEnd` é o fim do áudio já entregue.
+ * pausa na reprodução. Tempos em ms desde o início da frase; `playEnd` é o fim do áudio já entregue; `audioMs` é o
+ * áudio de um quadro.
  */
 export interface DecodePolicy {
   first: number;
@@ -97,12 +98,18 @@ export const DECODE_POLICY: DecodePolicy = { first: 12, max: 40, margin: 100 };
 export function shouldDecode(
   pending: number,
   decoded: number,
-  t: { now: number; playEnd: number; frameMs: number; decodeMs: number },
+  t: { now: number; playEnd: number; frameMs: number; decodeMs: number; audioMs: number },
   p: DecodePolicy = DECODE_POLICY,
 ): boolean {
   if (pending <= 0) return false;
   if (decoded === 0) return pending >= p.first;
-  return pending >= p.max || t.now + t.frameMs + t.decodeMs + p.margin >= t.playEnd;
+  if (pending >= p.max) return true;
+  // Um pedaço só se paga se o áudio dele (n × audioMs) cobre o custo de gerá-lo e decodificá-lo (n × frameMs + codec).
+  // Menor que isso, decodificar cedo só atrasa mais: no WebKit (codec ~300 ms) a geração atrasada caía para pedaços de
+  // 1 quadro e o RTF ia a 7.
+  const gain = t.audioMs - t.frameMs;
+  const least = gain > 0 ? Math.ceil(t.decodeMs / gain) : p.max;
+  return pending >= least && t.now + t.frameMs + t.decodeMs + p.margin >= t.playEnd;
 }
 
 /** Média móvel do custo de um quadro ou do codec. */

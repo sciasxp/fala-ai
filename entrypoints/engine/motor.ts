@@ -4,14 +4,14 @@ import { getPhonemes, initialize, setVoice } from 'espeak-phonemizer';
 import espeakData from 'espeak-phonemizer/dist/data/data.data?url'; // sem o ru.data (8,6 MB)
 import espeakManifest from 'espeak-phonemizer/dist/data/manifest.json?url';
 import espeakWasm from 'espeak-phonemizer/dist/wasm/espeak-ng.wasm?url';
-import { GEPARD_DEV, MODELS, type ModelId } from '@/lib/neural/catalog';
+import { GEPARD_DEV, gepardFiles, MODELS, type ModelId } from '@/lib/neural/catalog';
 import kittenData from '@/lib/neural/kitten-espeak/data.data?url';
 import kittenManifest from '@/lib/neural/kitten-espeak/manifest.json';
 import { createEspeakTie } from '@/lib/neural/espeak';
 import type { EspeakTie } from '@/lib/neural/kitten';
 import type { Phonemize } from '@/lib/neural/kokoro';
 import { createMotor } from './core';
-import { openGepardNet } from './gepard-net';
+import { openGepardNet, STEP_ON_WASM } from './gepard-net';
 import { createGepard } from './models/gepard';
 import { createKitten } from './models/kitten';
 import { createModelCache } from './model-cache';
@@ -98,4 +98,5 @@ const models: Record<ModelId, NaturalModel> = {
   }),
 };
 
-export const { synth, createEngineHost } = createMotor({ models, cache, step });
+const files = (model: ModelId) => (model === 'gepard' ? gepardFiles(STEP_ON_WASM) : MODELS[model].files);
+export const { synth, createEngineHost } = createMotor({ models, cache, files, step });

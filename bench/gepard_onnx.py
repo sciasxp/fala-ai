@@ -220,13 +220,42 @@ def fp16():
         print(f'{dst.name}: {sum(f.stat().st_size for f in DST.glob(dst.name + "*")) / 2**20:.0f} MB', flush=True)
 
 
+def int8():
+    """Passo com quantização dinâmica int8 dos MatMul (como os q8 do transformers.js), para o WASM do WebKit: no
+    WebGPU do WebKit o passo fp16 leva ~40 ms/quadro, perto do limite do tempo real."""
+    from onnxruntime.quantization import QuantType, quantize_dynamic
+    src, dst = DST / 'step.onnx', DST / 'step.int8.onnx'
+    for f in (dst, DST / f'{dst.name}.data'):
+        f.unlink(missing_ok=True)
+    quantize_dynamic(src, dst, weight_type=QuantType.QInt8, per_channel=True, op_types_to_quantize=['MatMul'],
+                     use_external_data_format=True, extra_options={'MatMulConstBOnly': True})
+    print(f'{dst.name}: {sum(f.stat().st_size for f in DST.glob(dst.name + "*")) / 2**20:.0f} MB', flush=True)
+
+
+def nbits(bits=8):
+    """Passo com pesos de `bits` bits só nos MatMul (MatMulNBits, conta em fp32): o int8 dinâmico ficou mais lento que o
+    fp32 no WASM do WebKit (36 contra 18,7 ms/quadro)."""
+    import onnx
+    from onnxruntime.quantization.matmul_nbits_quantizer import DefaultWeightOnlyQuantConfig, MatMulNBitsQuantizer
+    src, dst = DST / 'step.onnx', DST / f'step.q{bits}.onnx'
+    for f in (dst, DST / f'{dst.name}.data'):
+        f.unlink(missing_ok=True)
+    cfg = DefaultWeightOnlyQuantConfig(block_size=32, is_symmetric=True, bits=bits)
+    q = MatMulNBitsQuantizer(onnx.load(src), algo_config=cfg)
+    q.process()
+    q.model.save_model_to_file(str(dst), use_external_data_format=True)
+    print(f'{dst.name}: {sum(f.stat().st_size for f in DST.glob(dst.name + "*")) / 2**20:.0f} MB', flush=True)
+
+
 class OrtGepard:
     """O laço do GepardRunner (sem CFG) em numpy sobre os grafos ONNX."""
 
     def __init__(self, s, suffix=''):
         import onnxruntime as ort
         o = ort.SessionOptions()
-        sess = lambda n: ort.InferenceSession(DST / f'{n}{suffix}.onnx', o, providers=['CPUExecutionProvider'])
+        # O int8 só existe para o passo: os outros grafos ficam em fp32.
+        has = lambda n: (DST / f'{n}{suffix}.onnx').exists()
+        sess = lambda n: ort.InferenceSession(DST / f'{n}{suffix if has(n) else ""}.onnx', o, providers=['CPUExecutionProvider'])
         self.step, self.text, self.audio = sess('step'), sess('text_embed'), sess('audio_embed')
         self.dec = sess('codec_decode')
         self.prefix = np.load(DST / 'prefix.npy')
@@ -259,7 +288,7 @@ def check(s):
     import onnxruntime as ort
     import soundfile as sf
     gm = s.runner.model
-    suffix = '.fp16' if 'fp16' in sys.argv[2:] else ''
+    suffix = next((f'.{t}' for t in ('fp16', 'int8', 'q8', 'q4') if t in sys.argv[2:]), '')
     sess = ort.InferenceSession(DST / f'step{suffix}.onnx', providers=['CPUExecutionProvider'])
     x = torch.randn(1, 12, 1024) * 0.05
     z = torch.zeros(14, 1, 2, 0, 256)
@@ -329,6 +358,10 @@ def voice(s, wav, name):
 
 
 def main():
+    if sys.argv[1] == 'int8':
+        return int8()
+    if sys.argv[1] == 'nbits':
+        return nbits(int(sys.argv[2]) if len(sys.argv) > 2 else 8)
     if sys.argv[1] == 'fp16':
         return fp16()
     s = load()

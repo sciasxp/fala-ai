@@ -10,11 +10,13 @@ import { createPlayback } from './playback';
 export interface MotorDeps {
   models: Record<ModelId, NaturalModel>;
   cache: Pick<ModelCache, 'store'>;
+  /** Os arquivos de um modelo neste navegador, quando diferem do catálogo (o passo do gepard no WebKit). */
+  files?: (model: ModelId) => (typeof MODELS)[ModelId]['files'];
   /** Rastro do e2e. */
   step?: (s: string) => void;
 }
 
-export function createMotor({ models, cache, step }: MotorDeps) {
+export function createMotor({ models, cache, files: filesOf, step }: MotorDeps) {
   /** O modelo da voz (`pf_dora`, `kt_beatriz`). */
   function modelFor(voiceName: string): NaturalModel {
     if (!/^[a-z]{2}_[a-z]+$/.test(voiceName)) throw new Error(`voz inválida: ${voiceName}`);
@@ -36,7 +38,7 @@ export function createMotor({ models, cache, step }: MotorDeps) {
    * abre a sessão. O que já está no cache conta como baixado.
    */
   async function download(model: ModelId, lang: string, progress: (pct: number) => void) {
-    const files = MODELS[model].files;
+    const files = filesOf?.(model) ?? MODELS[model].files;
     const total = files.reduce((n, f) => n + f.bytes, 0);
     let done = 0;
     let last = -1;

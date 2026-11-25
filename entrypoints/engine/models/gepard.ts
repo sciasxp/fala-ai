@@ -126,7 +126,7 @@ export function createGepard(ports: GepardPorts): NaturalModel {
         const frame = sampleFrame(out.logits, vocab, cfg.temperature, rand);
         frames.push(frame);
         let spent = 0;
-        const timing = { now: now() - t0, playEnd, frameMs: frameMs ?? 50, decodeMs: decodeMs ?? 30 };
+        const timing = { now: now() - t0, playEnd, frameMs: frameMs ?? 50, decodeMs: decodeMs ?? 30, audioMs: (hop * 1000) / cfg.sample_rate };
         if (shouldDecode(frames.length - decoded, decoded, timing, policy)) {
           const td = now();
           await decode(frames.length);

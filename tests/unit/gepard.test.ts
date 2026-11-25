@@ -56,7 +56,7 @@ describe('fp16', () => {
 });
 
 describe('shouldDecode', () => {
-  const t = { now: 1000, playEnd: 5000, frameMs: 27, decodeMs: 30 };
+  const t = { now: 1000, playEnd: 5000, frameMs: 27, decodeMs: 30, audioMs: 46.4 };
   it('o primeiro pedaço sai com `first` quadros', () => {
     expect(shouldDecode(DECODE_POLICY.first - 1, 0, t)).toBe(false);
     expect(shouldDecode(DECODE_POLICY.first, 0, t)).toBe(true);
@@ -69,6 +69,13 @@ describe('shouldDecode', () => {
     expect(shouldDecode(3, 12, { ...t, now: 5000 - 27 - 30 - 100 })).toBe(true);
     expect(shouldDecode(3, 12, { ...t, now: 5000 - 27 - 30 - 101 })).toBe(false);
     expect(shouldDecode(0, 12, { ...t, now: 9999 })).toBe(false);
+  });
+  it('atrasado, não decodifica pedaço que não se paga: espera o mínimo (codec ÷ ganho por quadro)', () => {
+    const late = { ...t, now: 9999, frameMs: 36, decodeMs: 300 }; // WebKit: 300 / (46,4 − 36) → 29 quadros
+    expect(shouldDecode(28, 12, late)).toBe(false);
+    expect(shouldDecode(29, 12, late)).toBe(true);
+    expect(shouldDecode(DECODE_POLICY.max, 12, { ...late, frameMs: 50 })).toBe(true); // sem ganho: só no máximo
+    expect(shouldDecode(39, 12, { ...late, frameMs: 50 })).toBe(false);
   });
 });
 
