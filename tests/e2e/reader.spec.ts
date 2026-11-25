@@ -137,6 +137,20 @@ test('extração ignora nota, infobox, citações, edição e figura; separa ite
   await page.close();
 });
 
+test('extração lê a matéria e não os cards de <article> relacionados', async () => {
+  const { page, text } = await openAndToggle('portal.html');
+  await close(page);
+
+  const lines = text.split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  expect(lines).toEqual([
+    'Navegadores rivais na UE',
+    'Por Redação',
+    'Empresas como Mozilla e Vivaldi criticam as regras da Apple para navegadores rivais na União Europeia.',
+    'A coalizão afirma que as exigências técnicas impedem a concorrência real entre os navegadores no iPhone.',
+  ]);
+  await page.close();
+});
+
 test('pílula: pausa, retoma e fecha devolvendo o foco', async () => {
   const { page, state } = await openAndToggle('artigo.html');
   const host = page.locator('#fala-ai-host');
