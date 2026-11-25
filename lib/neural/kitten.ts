@@ -155,6 +155,12 @@ function* wrap(ps: string): Generator<string> {
   if (ps) yield ps;
 }
 
+/**
+ * Pedaços de uma frase nas pausas internas (, ; : —), com a pontuação no pedaço da esquerda. Vírgula entre
+ * algarismos (49,90) não corta, porque não tem espaço depois.
+ */
+export const clauses = (sentence: string) => sentence.split(/(?<=[,;:])\s+|\s+(?=—)/u).filter((p) => p.trim());
+
 /** Texto → trechos de fonemas, cada um sintetizado de uma vez. Texto longo é cortado em fim de frase. */
 export function phonemize(text: string, espeak: EspeakTie): string[] {
   const whole = g2p(text, espeak);
@@ -253,14 +259,16 @@ export function finish(
   return { audio: finishChunk(wave, durations, first), events };
 }
 
+/** Um trecho com o silêncio que vem depois dele, quando não é o último da frase. */
+export function withGap(part: Float32Array): Float32Array {
+  const out = new Float32Array(part.length + GAP_SAMPLES);
+  out.set(part);
+  return out;
+}
+
 /** Os trechos de uma frase com o silêncio entre eles (não depois do último). */
 export function withGaps(parts: Float32Array[]): Float32Array[] {
-  return parts.map((p, i) => {
-    if (i === parts.length - 1) return p;
-    const out = new Float32Array(p.length + GAP_SAMPLES);
-    out.set(p);
-    return out;
-  });
+  return parts.map((p, i) => (i === parts.length - 1 ? p : withGap(p)));
 }
 
 // ---- destaque de palavra -----------------------------------------------------------------------------------------
@@ -280,9 +288,15 @@ const body = (t: number[]) => t.slice(1, -2);
  * Prepara uma frase como o kittenml (os mesmos trechos e tokens de `phonemize`, sobre o texto normalizado) e acha o
  * primeiro token de cada palavra do texto original: cada palavra é fonemizada sozinha e alinhada, por distância de
  * edição, à sequência da frase inteira, como no Kokoro. `charIndex` aponta para `text`.
+ *
+ * `cut`: um trecho por pedaço de `clauses`, para vários workers dividirem a mesma frase (pool sem threads, fase 12).
+ * Muda a entonação nas emendas.
  */
-export function prepare(text: string, lang: string, espeak: EspeakTie, normalize: (t: string) => string): KittenChunk[] {
-  const chunks = phonemize(normalize(text), espeak).map((ps) => ({ tokens: tokens(ps), words: [] as ChunkWord[] }));
+export function prepare(text: string, lang: string, espeak: EspeakTie, normalize: (t: string) => string, cut = false): KittenChunk[] {
+  const normalized = normalize(text);
+  const chunks = (cut ? clauses(normalized) : [normalized])
+    .flatMap((piece) => phonemize(piece, espeak))
+    .map((ps) => ({ tokens: tokens(ps), words: [] as ChunkWord[] }));
   if (!chunks.length) return [];
   // A frase inteira, trecho após trecho, e de onde veio cada token.
   const whole: number[] = [];

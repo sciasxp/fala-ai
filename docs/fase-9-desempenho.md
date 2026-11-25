@@ -103,3 +103,7 @@ download.
 
 **Fase concluída (2026-11-24).** No Chrome, a primeira fala sai ~3× mais rápido (threads no WASM do offscreen); no
 Zigzag, nada mudou e nada quebrou.
+
+*Correção (2026-11-25, fase 12):* no Zigzag o motor não roda no iframe, e sim no offscreen, porque o Zigzag tem
+`chrome.offscreen`. Mas ele ignora o COOP/COEP (`crossOriginIsolated=false`, sem `SharedArrayBuffer`), então segue com
+3 workers de 1 thread, como dito acima. Ver `docs/fase-12-desempenho-zigzag.md`.

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createEspeakTie } from '../../lib/neural/espeak';
-import { finish, KITTEN_VOCAB, phonemize, prepare, tokens, type EspeakTie, type KittenChunk } from '../../lib/neural/kitten';
+import { clauses, finish, KITTEN_VOCAB, phonemize, prepare, tokens, type EspeakTie, type KittenChunk } from '../../lib/neural/kitten';
 import { normalizePtBR } from '../../lib/neural/normalize';
 
 let espeak: EspeakTie;
@@ -60,6 +60,37 @@ describe('prepare', () => {
 
   it('só pontuação: nenhum trecho ou nenhuma palavra', () => {
     expect(prep('...').flatMap((c) => c.words)).toEqual([]);
+  });
+});
+
+describe('prepare com corte nas pausas (pool sem threads)', () => {
+  const cut = (text: string) => prepare(text, 'pt-BR', espeak, normalizePtBR, true);
+
+  it('clauses: corta depois de , ; : e antes de —, mas não entre algarismos', () => {
+    expect(clauses('À noite, o pai saiu; depois: nada — fim.')).toEqual(['À noite,', 'o pai saiu;', 'depois:', 'nada', '— fim.']);
+    expect(clauses('Paguei R$ 49,90 ontem.')).toEqual(['Paguei R$ 49,90 ontem.']);
+  });
+
+  it('um trecho por pedaço, com os tokens de cada pedaço fonemizado sozinho', () => {
+    const text = 'À noite, o pai saiu com o cachorro.';
+    expect(cut(text).map((c) => c.tokens)).toEqual(clauses(normalizePtBR(text)).flatMap((p) => phonemize(p, espeak)).map(tokens));
+  });
+
+  it('as palavras ficam no trecho do seu pedaço, na ordem, e cada trecho começa na primeira palavra dele', () => {
+    const text = 'À noite, o pai saiu com o cachorro.';
+    const [a, b, ...rest] = cut(text);
+    expect(rest).toEqual([]);
+    const said = (c: KittenChunk) => c.words.map((w) => text.slice(w.charIndex, w.charIndex + w.length));
+    expect(said(a!)).toEqual(['À', 'noite']);
+    expect(said(b!)).toEqual(['o', 'pai', 'saiu', 'com', 'o', 'cachorro']);
+    expect(b!.words[0]!.token).toBe(1);
+    expect(from(b!, b!.words[1]!.token)).toMatch(/^p/);
+    expect(from(b!, b!.words[5]!.token)).toMatch(/^k/);
+  });
+
+  it('frase sem pausa interna: igual a sem corte', () => {
+    const text = 'Paguei R$ 49,90 ontem.';
+    expect(cut(text)).toEqual(prep(text));
   });
 });
 

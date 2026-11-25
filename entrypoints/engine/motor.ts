@@ -36,23 +36,25 @@ const cache = createModelCache({
 
 /**
  * Na página isolada (o offscreen do Chrome, com COOP/COEP no manifesto), o WASM tem threads: 1 worker com até 4 delas
- * faz a primeira frase ~3× mais rápido que 3 workers de 1 thread (fase 9). Fora dela (o iframe no Zigzag), vários
- * workers de 1 thread em frases diferentes.
+ * faz a primeira frase ~3× mais rápido que 3 workers de 1 thread (fase 9). Fora dela (o Zigzag, que não isola nem o
+ * offscreen: fase 12), vários workers de 1 thread.
  */
+const cores = navigator.hardwareConcurrency || 4;
+const threads = self.crossOriginIsolated ? Math.max(1, Math.min(4, cores - 1)) : 1;
+const size = threads > 1 ? 1 : Math.max(1, Math.min(3, cores - 1));
+
 async function openPool(id: ModelId, onBroken: () => void): Promise<Session> {
   const model = await cache.asset(id, MODELS[id].model);
   void cache.prune(id).catch((e: unknown) => console.warn('Fala Aí: limpeza do cache', e));
-  const cores = navigator.hardwareConcurrency || 4;
-  const threads = self.crossOriginIsolated ? Math.max(1, Math.min(4, cores - 1)) : 1;
-  const size = threads > 1 ? 1 : Math.max(1, Math.min(3, cores - 1));
   step?.(`pool ${id}: ${size} worker(s) × ${threads} thread(s)`);
-  return createWorkerPool({
+  const pool = await createWorkerPool({
     spawn: () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }),
     size,
     threads,
     model,
     onBroken,
   });
+  return pool;
 }
 
 let espeakReady: Promise<void> | null = null;
@@ -78,8 +80,9 @@ async function tieEspeak(voice: string): Promise<EspeakTie> {
 /** O pool de workers do modelo; se a abertura falhar ou o pool quebrar, a próxima frase abre outro. */
 const portsOf = (id: ModelId) => ({ session: reopening((onBroken) => openPool(id, onBroken)), file: (path: string) => cache.asset(id, path) });
 const models: Record<ModelId, NaturalModel> = {
-  kokoro: createKokoro({ ...portsOf('kokoro'), espeak: phonemizerEspeak }),
-  kitten: createKitten({ ...portsOf('kitten'), espeak: tieEspeak }),
+  // Com vários workers (sem threads, como no Zigzag), cada frase é cortada nas vírgulas e eles a dividem (fase 12).
+  kokoro: createKokoro({ ...portsOf('kokoro'), espeak: phonemizerEspeak }, { cut: size > 1 }),
+  kitten: createKitten({ ...portsOf('kitten'), espeak: tieEspeak }, { cut: size > 1 }),
 };
 
 export const { synth, createEngineHost } = createMotor({ models, cache, step });

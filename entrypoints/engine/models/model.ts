@@ -25,12 +25,20 @@ export interface ModelPorts<Espeak> {
 
 export interface NaturalModel {
   /**
-   * Sintetiza uma frase. `voice` é o id do catálogo sem o `neural:` (`pf_dora`, `kt_beatriz`). Os trechos de uma frase
-   * longa saem em paralelo na sessão e voltam na ordem.
+   * Sintetiza uma frase, um trecho por promessa, na ordem: os trechos saem em paralelo na sessão e cada um resolve
+   * quando fica pronto, para a reprodução tocar o primeiro sem esperar os outros (fase 12). `voice` é o id do catálogo
+   * sem o `neural:` (`pf_dora`, `kt_beatriz`).
    */
+  parts(text: string, lang: string, voice: string, speed: number): Promise<Promise<SynthChunk>[]>;
+  /** A frase inteira: `parts` com todos os trechos prontos. */
   synth(text: string, lang: string, voice: string, speed: number): Promise<SynthChunk[]>;
   /** Abre a sessão e o espeak do idioma, para a primeira frase não esperar. */
   prepare(lang: string): Promise<void>;
+}
+
+/** Completa um modelo com `synth`, a partir de `parts`. */
+export function withWhole(model: Omit<NaturalModel, 'synth'>): NaturalModel {
+  return { ...model, synth: async (...a) => Promise.all(await model.parts(...a)) };
 }
 
 /** Guarda a promessa de `make`; se ela falhar, a próxima chamada tenta de novo em vez de repetir a falha. */

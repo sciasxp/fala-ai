@@ -11,6 +11,10 @@ function fakeModel(name: ModelId, calls: string[], opts: { prepareFails?: string
       calls.push(`${name} synth ${voice} ${text}`);
       return [];
     },
+    async parts(text, _lang, voice) {
+      calls.push(`${name} parts ${voice} ${text}`);
+      return [];
+    },
     async prepare(lang) {
       calls.push(`${name} prepare ${lang}`);
       if (opts.prepareFails) throw new Error(opts.prepareFails);

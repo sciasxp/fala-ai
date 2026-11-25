@@ -88,8 +88,11 @@ export function words(text: string, lang: string): { start: number; end: number 
 /**
  * Prepara uma frase para o modelo: um ou mais trechos com os tokens e o primeiro token de cada palavra.
  * `text` é a frase como o reader a lê; os `charIndex` apontam para ela.
+ *
+ * `cut`: um trecho por pausa interna (, ; :), para vários workers dividirem a mesma frase (pool sem threads, fase 12).
+ * Muda a entonação nas emendas.
  */
-export function prepare(text: string, lang: string, phonemize: Phonemize): Chunk[] {
+export function prepare(text: string, lang: string, phonemize: Phonemize, cut = false): Chunk[] {
   const ws = words(text, lang);
   if (!ws.length) return [];
   // Cada palavra leva junto o que vem até a próxima (pontuação, "%", "$"), que o espeak lê com ela. A que sai muda
@@ -104,7 +107,7 @@ export function prepare(text: string, lang: string, phonemize: Phonemize): Chunk
   const endsClause = ws.map((w, i) => /[,;:.!?…]/.test(text.slice(w.end, ws[i + 1]?.start ?? text.length)));
 
   const chunks: Chunk[] = [];
-  for (const [first, end] of groups(pieces.map((p) => p.length + 1), endsClause)) {
+  for (const [first, end] of groups(pieces.map((p) => p.length + 1), endsClause, cut)) {
     const from = first === 0 ? 0 : ws[first]!.start;
     const to = end < ws.length ? ws[end]!.start : text.length;
     const tokens = toTokens(phonemesOf(phonemize(text.slice(from, to))));
@@ -141,8 +144,11 @@ export function prepare(text: string, lang: string, phonemize: Phonemize): Chunk
   return chunks;
 }
 
-/** Divide as palavras em grupos de até CHUNK_TOKENS, de preferência depois de uma pontuação. [início, fim). */
-function groups(sizes: number[], endsClause: boolean[]): [number, number][] {
+/**
+ * Divide as palavras em grupos de até CHUNK_TOKENS, de preferência depois de uma pontuação. [início, fim). `each`: fecha
+ * o grupo em toda pontuação.
+ */
+function groups(sizes: number[], endsClause: boolean[], each: boolean): [number, number][] {
   const out: [number, number][] = [];
   let start = 0;
   while (start < sizes.length) {
@@ -153,6 +159,7 @@ function groups(sizes: number[], endsClause: boolean[]): [number, number][] {
       size += sizes[end]!;
       if (endsClause[end]) cut = end + 1;
       end++;
+      if (each && endsClause[end - 1]) break;
     }
     if (end < sizes.length && cut > start) end = cut;
     out.push([start, end]);
