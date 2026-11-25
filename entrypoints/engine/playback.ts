@@ -150,11 +150,14 @@ export function createPlayback(synth: Synth, emit: (id: number, event: SpeechEve
     let last = schedule(first);
     trace?.(`${args.id}: primeiro trecho agendado em ${t0.toFixed(2)} s`);
     mine.timer = setInterval(() => flush(c.currentTime), TICK_MS);
-    for (const part of parts.slice(1)) {
+    // Pelo índice, e não por uma cópia: num modelo em fluxo (gepard) a lista cresce enquanto a frase toca, e cada
+    // trecho só fica pronto depois que o seguinte já está nela.
+    for (let i = 1; i < parts.length; i++) {
       let chunk: SynthChunk;
       try {
-        chunk = await part;
+        chunk = await parts[i]!;
       } catch (e) {
+        cache.delete(keyOf(args.text)); // um trecho que entrou depois na lista não tem o `forget` da síntese
         fail(e);
         return;
       }

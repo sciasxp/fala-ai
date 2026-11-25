@@ -49,7 +49,7 @@ function setup(opts: Parameters<typeof fakeCache>[0] & { prepareFails?: string }
   const calls: string[] = [];
   const { cache, stored } = fakeCache(opts);
   const motor = createMotor({
-    models: { kokoro: fakeModel('kokoro', calls, opts), kitten: fakeModel('kitten', calls, opts) },
+    models: { kokoro: fakeModel('kokoro', calls, opts), kitten: fakeModel('kitten', calls, opts), gepard: fakeModel('gepard', calls, opts) },
     cache,
   });
   return { motor, calls, stored };
