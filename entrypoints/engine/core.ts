@@ -36,9 +36,16 @@ export function createMotor({ models, cache, files: filesOf, step }: MotorDeps) 
     return models[modelOf(voiceName)];
   }
 
+  /**
+   * A velocidade que vai ao modelo. O gepard não usa velocidade e a lista de `parts` dele cresce durante a geração
+   * (não dá para mapeá-la de uma vez): fica fora do limite.
+   */
+  const modelSpeedOf = (voiceName: string, speed: number) =>
+    modelOf(voiceName) === 'gepard' ? speed : Math.min(speed, MAX_MODEL_SPEED);
+
   /** Sintetiza uma frase inteira com o modelo da voz. */
   async function synth(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
-    const modelSpeed = Math.min(speed, MAX_MODEL_SPEED);
+    const modelSpeed = modelSpeedOf(voiceName, speed);
     const made = await modelFor(voiceName).synth(text, lang, voiceName, modelSpeed);
     const factor = speed / modelSpeed;
     return factor === 1 ? made : made.map((c) => faster(c, factor));
@@ -49,7 +56,7 @@ export function createMotor({ models, cache, files: filesOf, step }: MotorDeps) 
    * O modelo fala no máximo a MAX_MODEL_SPEED; o que passa disso é compressão de tempo do áudio.
    */
   async function parts(text: string, lang: string, voiceName: string, speed: number): Promise<Promise<SynthChunk>[]> {
-    const modelSpeed = Math.min(speed, MAX_MODEL_SPEED);
+    const modelSpeed = modelSpeedOf(voiceName, speed);
     const made = await modelFor(voiceName).parts(text, lang, voiceName, modelSpeed);
     const factor = speed / modelSpeed;
     return factor === 1 ? made : made.map((p) => p.then((c) => faster(c, factor)));

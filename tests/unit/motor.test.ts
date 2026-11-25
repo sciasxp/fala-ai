@@ -77,13 +77,17 @@ describe('motor: síntese', () => {
       },
       async prepare() {},
     };
-    const motor = createMotor({ models: { kokoro: model, kitten: model }, cache: fakeCache().cache });
+    const motor = createMotor({ models: { kokoro: model, kitten: model, gepard: model }, cache: fakeCache().cache });
     const [whole] = await motor.synth('Olá.', 'pt-BR', 'kt_beatriz', 2);
     expect(speeds).toEqual([1.5]);
     expect(whole!.audio.length).toBe(18000);
     expect(whole!.events[0]!.at).toBeCloseTo(0.45);
     await motor.synth('Olá.', 'pt-BR', 'kt_beatriz', 1.25);
     expect(speeds).toEqual([1.5, 1.25]);
+    // O gepard não usa velocidade e gera em fluxo: passa direto, sem compressão.
+    const [gp] = await motor.synth('Olá.', 'pt-BR', 'gp_dev', 2);
+    expect(speeds).toEqual([1.5, 1.25, 2]);
+    expect(gp!.audio.length).toBe(24000);
   });
 
   it('recusa um nome de voz fora do formato, ainda com o prefixo, por exemplo', async () => {
