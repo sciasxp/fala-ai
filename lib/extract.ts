@@ -33,14 +33,14 @@ function shouldSkip(el: Element): boolean {
   return false;
 }
 
-/** Escolhe o contêiner do conteúdo principal. */
-export function pickRoot(): Element {
-  const textLen = (el: Element) => (el as HTMLElement).innerText?.length ?? 0;
-  const articles = [...document.querySelectorAll('article')];
-  if (articles.length) return articles.reduce((a, b) => (textLen(b) > textLen(a) ? b : a));
-  const main = document.querySelector('main, [role=main]');
-  if (main) return main;
-  // Heurística no estilo Readability: o pai (e meio ponto ao avô) acumula o texto dos <p>.
+// Abaixo disso, um <article> é card de listagem (título + resumo), não o texto da matéria.
+const MIN_ARTICLE_PARAGRAPHS = 200;
+
+const paragraphLen = (el: Element) =>
+  [...el.querySelectorAll('p')].reduce((n, p) => n + (p.textContent?.trim().length ?? 0), 0);
+
+/** Heurística no estilo Readability: o pai (e meio ponto ao avô) acumula o texto dos <p>. */
+function densestParagraphParent(): Element {
   const scores = new Map<Element, number>();
   for (const p of document.querySelectorAll('p')) {
     const n = p.textContent?.trim().length ?? 0;
@@ -54,6 +54,24 @@ export function pickRoot(): Element {
   let bestScore = 0;
   for (const [el, s] of scores) if (s > bestScore) [best, bestScore] = [el, s];
   return best;
+}
+
+/** Escolhe o contêiner do conteúdo principal. */
+export function pickRoot(): Element {
+  const articles = [...document.querySelectorAll('article')];
+  // Sites com cards de "matérias relacionadas" têm vários <article>, e o da matéria pode nem existir:
+  // vale o de mais texto em parágrafos, e só se for texto de verdade.
+  const best = articles.reduce<Element | null>((a, b) => (!a || paragraphLen(b) > paragraphLen(a) ? b : a), null);
+  if (best && (articles.length === 1 || paragraphLen(best) >= MIN_ARTICLE_PARAGRAPHS)) return best;
+  const main = document.querySelector('main, [role=main]');
+  // <main> com <article> dentro e nenhum deles lido acima: são os cards, e <main> os traria junto.
+  if (main && !main.querySelector('article')) return main;
+  // Sobe do trecho de parágrafos até o contêiner que tem o título (<h1>), para ler o título junto;
+  // se só o <body> o tem, o título é de outro lugar da página e fica o trecho.
+  const dense = densestParagraphParent();
+  let root: Element | null = dense;
+  while (root && root !== document.body && !root.querySelector('h1')) root = root.parentElement;
+  return root && root !== document.body ? root : dense;
 }
 
 /** Monta o texto de `root`, ignorando `exclude` (o próprio player). */
