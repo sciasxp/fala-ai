@@ -46,7 +46,7 @@ const ports = {
 type Sentence = { text: string; lang: string; voice: string };
 const done = new Map<string, SynthChunk[][]>();
 
-/** Uma configuração: abre o pool, aquece e sintetiza cada frase como o motor (cortada nas vírgulas, como no Zigzag). */
+/** Uma configuração: abre o pool, aquece e sintetiza cada frase como o motor (cortada nas vírgulas só com vários workers). */
 async function measure(name: string, model: 'kitten' | 'kokoro', file: string, gpu: boolean, sentences: Sentence[]) {
   const workers: Worker[] = [];
   try {
@@ -68,8 +68,8 @@ async function measure(name: string, model: 'kitten' | 'kokoro', file: string, g
     const open = (performance.now() - t0) / 1000;
     const use = async () => session;
     const natural: NaturalModel = model === 'kitten'
-      ? createKitten({ ...ports.kitten, session: use }, { cut: true })
-      : createKokoro({ ...ports.kokoro, session: use }, { cut: true });
+      ? createKitten({ ...ports.kitten, session: use })
+      : createKokoro({ ...ports.kokoro, session: use });
     const synth = async (s: Sentence) => {
       const start = performance.now();
       const parts = await natural.parts(s.text, s.lang, s.voice, 1);

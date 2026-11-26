@@ -106,8 +106,11 @@ test.describe('motor neural', () => {
     const page = await h.ctx.newPage();
     const frame = await engineIn(page);
     const chunks: Result[] = await synth(frame, 'Lá fora, a chuva caía às 21h30.');
-    // O iframe não é isolado (sem threads): com vários workers, a frase é cortada na vírgula (fase 12).
-    expect(chunks).toHaveLength(2);
+    // O iframe não é isolado (sem threads): sem GPU, vários workers dividem a frase cortada na vírgula (fase 12); com
+    // GPU, ela vai inteira (fase 13).
+    const gpu = await frame.evaluate(() =>
+      (globalThis as unknown as { falaEngine: { trace: string[] } }).falaEngine.trace.some((l) => l.endsWith(' pool kokoro: webgpu')));
+    expect(chunks).toHaveLength(gpu ? 1 : 2);
     expect(chunks.flatMap((c) => c.charIndex)).toEqual([0, 3, 9, 11, 17, 22, 25]); // posições na frase inteira
     expect(chunks.reduce((n, c) => n + c.samples, 0)).toBeGreaterThan(24000); // mais de 1 s de fala ("vinte e uma horas e trinta" incluído)
     for (const c of chunks) {

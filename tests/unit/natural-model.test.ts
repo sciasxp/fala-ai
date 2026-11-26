@@ -27,12 +27,12 @@ function fakeSession(frames = 2) {
   return { session, calls };
 }
 
-function kokoro(file: (path: string) => Promise<Uint8Array> = async () => new Uint8Array(Float32Array.from(rows(510)).buffer), cut = false) {
+function kokoro(file: (path: string) => Promise<Uint8Array> = async () => new Uint8Array(Float32Array.from(rows(510)).buffer), split = false) {
   const { session, calls } = fakeSession();
   const espeakVoices: string[] = [];
   const phonemized: string[] = [];
   const model = createKokoro({
-    session: async () => session,
+    session: async () => ({ ...session, split }),
     file,
     espeak: async (voice) => {
       espeakVoices.push(voice);
@@ -41,16 +41,16 @@ function kokoro(file: (path: string) => Promise<Uint8Array> = async () => new Ui
         return [{ phonemes: letters(text), terminator: '' }];
       };
     },
-  }, { cut });
+  });
   return { model, calls, espeakVoices, phonemized };
 }
 
-function kitten(file: (path: string) => Promise<Uint8Array> = async () => npz({ beatriz: rows(60), camila: rows(60, 1000) }), cut = false) {
+function kitten(file: (path: string) => Promise<Uint8Array> = async () => npz({ beatriz: rows(60), camila: rows(60, 1000) }), split = false) {
   const { session, calls } = fakeSession();
   const espeakVoices: string[] = [];
   const phonemized: string[] = [];
   const model = createKitten({
-    session: async () => session,
+    session: async () => ({ ...session, split }),
     file,
     espeak: async (voice) => {
       espeakVoices.push(voice);
@@ -59,7 +59,7 @@ function kitten(file: (path: string) => Promise<Uint8Array> = async () => npz({ 
         return letters(text);
       };
     },
-  }, { cut });
+  });
   return { model, calls, espeakVoices, phonemized };
 }
 

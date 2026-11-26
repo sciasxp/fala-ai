@@ -1,5 +1,5 @@
 // Banca rodada 12, lado do navegador: o Kokoro do produto no Zigzag, o q8 em 3 workers WASM (hoje) contra o int8 só nos
-// pesos no WebGPU (fase 13), com o corte nas vírgulas como lá. Cada amostra vai em WAV para o r12.mjs.
+// pesos no WebGPU (fase 13). Com vários workers, a frase é cortada nas vírgulas. Cada amostra vai em WAV para o r12.mjs.
 import { getPhonemes, initialize, setVoice } from 'espeak-phonemizer';
 import espeakData from 'espeak-phonemizer/dist/data/data.data?url';
 import espeakManifest from 'espeak-phonemizer/dist/data/manifest.json?url';
@@ -67,7 +67,7 @@ async function main() {
       session: async () => session,
       file: (p) => bytes(`/models/kokoro-web/${p.replace('voices/', '')}`),
       espeak: async (v) => (await setVoice(v), getPhonemes),
-    }, { cut: true });
+    });
     for (const [voices, ids] of CASES) {
       for (const id of ids) {
         const t = texts.find((x) => x.id === id)!;

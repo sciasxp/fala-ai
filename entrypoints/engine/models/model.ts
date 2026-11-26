@@ -12,6 +12,8 @@ export interface SynthChunk {
 
 /** A sessão ONNX do modelo (no app, o pool de workers). As durações vêm uma por token de entrada. */
 export interface Session {
+  /** Vários workers dividem uma frase: o modelo a corta nas pausas internas (WASM sem threads, fase 12). */
+  readonly split?: boolean;
   run(ids: BigInt64Array, style: Float32Array, speed: number): Promise<{ audio: Float32Array; durations: Float32Array }>;
 }
 
