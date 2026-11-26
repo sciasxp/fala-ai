@@ -14,7 +14,7 @@ import { createVoiceLibrary, type ChooseResult } from './voice-library';
 import { groupVoices, textLang, voiceLabel } from './voices';
 import { needsScroll } from './viewport';
 import { createPlayer, type PlayerLayout, type PlayerView } from './player';
-import { clipSpans, lastAtOrBefore } from './text';
+import { clipSpans, lastAtOrBefore, paragraphEnds } from './text';
 import { toneOfText, type Tone } from './tone';
 
 const send = (msg: BackgroundMessage) => browser.runtime.sendMessage(msg);
@@ -151,7 +151,8 @@ export function startReader(): void {
     doc = next;
     if (import.meta.env.MODE === 'e2e') player!.host.dataset.text = next.text;
     player!.host.hidden = false;
-    narration.load(next.sentences.map((x) => next.text.slice(x.start, x.end)), lang, index);
+    const sentences = next.sentences.map((x) => next.text.slice(x.start, x.end));
+    narration.load(sentences, lang, index, paragraphEnds(next.text, next.sentences));
   }
 
   const pageDoc = () => buildDoc(pickRoot(), lang, player!.host);

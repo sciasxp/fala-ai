@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createMotor } from '../../entrypoints/engine/core';
 import type { NaturalModel } from '../../entrypoints/engine/models/model';
 import type { EngineMessage } from '../../lib/messages';
@@ -88,6 +88,39 @@ describe('motor: síntese', () => {
     const [gp] = await motor.synth('Olá.', 'pt-BR', 'gp_dev', 2);
     expect(speeds).toEqual([1.5, 1.25, 2]);
     expect(gp!.audio.length).toBe(24000);
+  });
+
+  it('encurta o silêncio das pontas da frase na reprodução do Kitten e do Kokoro, não na do gepard', async () => {
+    const audio = new Float32Array(24000);
+    audio.fill(0.5, 9600, 14400);
+    const made = { audio, sampleRate: 24000, events: [] };
+    const model: NaturalModel = { synth: async () => [made], parts: async () => [Promise.resolve(made)], prepare: async () => {} };
+    const motor = createMotor({ models: { kokoro: model, kitten: model, gepard: model }, cache: fakeCache().cache });
+    const spoken = async (voice: string) => {
+      const sources: Float32Array[] = [];
+      vi.stubGlobal('AudioContext', class {
+        state = 'running';
+        currentTime = 0;
+        destination = {};
+        createGain = () => ({ gain: { value: 1 }, connect() {} });
+        createBuffer = (_c: number, length: number) => {
+          const data = new Float32Array(length);
+          sources.push(data);
+          return { getChannelData: () => data };
+        };
+        createBufferSource = () => ({ connect() {}, disconnect() {}, start() {}, stop() {} });
+        resume = async () => {};
+      });
+      const host = motor.createEngineHost(() => {});
+      host({ to: 'fala-engine', type: 'speak', id: 1, text: 'Olá.', lang: 'pt-BR', voice, speed: 1, volume: 1, next: [] });
+      await vi.waitFor(() => expect(sources).toHaveLength(1));
+      host({ to: 'fala-engine', type: 'stop' });
+      return sources[0]!.length;
+    };
+    expect(await spoken('kt_beatriz')).toBe(4800 + 2 * 1200);
+    expect(await spoken('pf_dora')).toBe(4800 + 2 * 3000);
+    expect(await spoken('gp_dev')).toBe(24000);
+    vi.unstubAllGlobals();
   });
 
   it('recusa um nome de voz fora do formato, ainda com o prefixo, por exemplo', async () => {

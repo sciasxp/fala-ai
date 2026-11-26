@@ -14,6 +14,8 @@ export interface SpeakRequest {
   lang: string;
   /** As próximas frases, para o motor neural sintetizar antes da hora. O do sistema ignora. */
   next: string[];
+  /** A frase fecha um parágrafo ou é um título: o motor neural mantém a pausa longa depois dela. */
+  paragraphEnd?: boolean;
 }
 
 export interface SpeechEngine {

@@ -43,6 +43,11 @@ export function segmentSentences(text: string, lang: string): Span[] {
   return out;
 }
 
+/** Para cada frase, se ela fecha um parágrafo: há quebra de linha até a seguinte, ou é a última. */
+export function paragraphEnds(text: string, sentences: readonly Span[]): boolean[] {
+  return sentences.map((s, i) => i === sentences.length - 1 || text.slice(s.end, sentences[i + 1]!.start).includes('\n'));
+}
+
 /** Quantos caracteres faltam, a partir de idx, para terminar a palavra que contém idx. */
 export function wordLengthAt(text: string, idx: number, lang: string): number {
   const seg = segmenter(lang, 'word').segment(text).containing(idx);

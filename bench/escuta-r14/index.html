@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banca de escuta, rodada 14</title>
+<style>
+  :root { --bg: #fbfaf7; --fg: #1d1b18; --muted: #6b665e; --line: #e4e0d8; --card: #fff; --accent: #b45309; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171614; --fg: #ece8e1; --muted: #a49e94; --line: #34312c; --card: #201f1c; --accent: #f59e0b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 120px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .intro { color: var(--muted); margin: 0 0 24px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 20px; }
+  h2 { font-size: 1rem; margin: 0; }
+  .foco { color: var(--muted); font-size: .875rem; margin: 2px 0 8px; }
+  blockquote { margin: 0 0 12px; padding-left: 12px; border-left: 3px solid var(--accent); }
+  .clip { display: grid; grid-template-columns: 2rem 1fr; gap: 4px 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .letra { font-weight: 700; font-size: 1.125rem; grid-row: span 2; }
+  audio { width: 100%; height: 36px; }
+  .controles { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 4px; }
+  legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  fieldset label { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line);
+    border-radius: 8px; cursor: pointer; font-variant-numeric: tabular-nums; }
+  fieldset input { position: absolute; opacity: 0; }
+  fieldset input:checked + span { color: var(--bg); }
+  fieldset label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 700; }
+  fieldset label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .obs { flex: 1 1 180px; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+    background: transparent; color: inherit; }
+  footer { position: fixed; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--line); }
+  footer div { max-width: 760px; margin: 0 auto; padding: 12px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  #progresso { flex: 1; color: var(--muted); }
+  button { font: inherit; padding: 8px 16px; border-radius: 9999px; border: 0; background: var(--accent); color: var(--bg);
+    font-weight: 600; cursor: pointer; }
+  #saida { width: 100%; height: 6rem; font: 12px ui-monospace, monospace; }
+  .voto label { width: auto; padding: 0 12px; }
+  /* A duração denunciaria o lado. */
+  audio::-webkit-media-controls-current-time-display, audio::-webkit-media-controls-time-remaining-display { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Banca de escuta, rodada 14</h1>
+  <p class="intro">Em cada par, ouça A e B até o fim e escolha qual você prefere para ouvir um artigo. Preste atenção na
+    entonação, nas pausas entre as frases e na naturalidade. Se não perceber diferença que importe, marque “iguais”.
+    Use fones.</p>
+  <div id="textos"></div>
+</main>
+<footer><div>
+  <span id="progresso" aria-live="polite"></span>
+  <button type="button" id="copiar">Copiar notas</button>
+  <textarea id="saida" hidden readonly aria-label="Notas em JSON"></textarea>
+</div></footer>
+<script src="clips.js"></script>
+<script>
+  const KEY = 'banca-escuta-notas-r14';
+  let notas = {};
+  try { notas = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { notas = {}; }
+  const salvar = () => { try { localStorage.setItem(KEY, JSON.stringify(notas)); } catch {} progresso(); };
+  const progresso = () => {
+    const feitos = BANCA.filter((p) => notas[p.id]?.voto).length;
+    document.getElementById('progresso').textContent = `${feitos} de ${BANCA.length} pares com voto`;
+  };
+
+  const raiz = document.getElementById('textos');
+  BANCA.forEach((p, i) => {
+    const r = notas[p.id] ?? {};
+    const sec = document.createElement('section');
+    const amostra = (letra, clip) => `<div class="clip"><span class="letra" aria-hidden="true">${letra}</span>
+      <audio controls preload="none" src="clips/${clip}.wav" aria-label="Amostra ${letra} do par ${i + 1}"></audio></div>`;
+    sec.innerHTML = `<h2>Par ${i + 1}</h2><blockquote lang="${p.lang}"></blockquote>${amostra('A', p.a)}${amostra('B', p.b)}
+      <div class="controles">
+        <fieldset class="voto"><legend>Preferência no par ${i + 1}</legend>
+          ${[['a', 'A melhor'], ['=', 'iguais'], ['b', 'B melhor']].map(([v, nome]) => `<label><input type="radio" name="${p.id}" value="${v}" ${r.voto === v ? 'checked' : ''}><span>${nome}</span></label>`).join('')}
+        </fieldset>
+        <input class="obs" type="text" placeholder="o que fez diferença?" aria-label="Observação do par ${i + 1}">
+      </div>`;
+    sec.querySelector('blockquote').textContent = p.text;
+    sec.querySelector('.obs').value = r.obs ?? '';
+    sec.querySelectorAll('input[type=radio]').forEach((el) => el.onchange = () => { (notas[p.id] ??= {}).voto = el.value; salvar(); });
+    sec.querySelector('.obs').oninput = (e) => { (notas[p.id] ??= {}).obs = e.target.value; salvar(); };
+    raiz.append(sec);
+  });
+  // Uma amostra por vez.
+  document.addEventListener('play', (e) => {
+    document.querySelectorAll('audio').forEach((a) => { if (a !== e.target) a.pause(); });
+  }, true);
+
+  document.getElementById('copiar').onclick = async () => {
+    const json = JSON.stringify(notas);
+    const saida = document.getElementById('saida');
+    try {
+      await navigator.clipboard.writeText(json);
+      document.getElementById('progresso').textContent = 'Notas copiadas. Cole na conversa.';
+    } catch {
+      saida.hidden = false;
+      saida.value = json;
+      saida.select();
+    }
+  };
+  progresso();
+</script>
+</body>
+</html>

@@ -8,6 +8,8 @@ export interface SynthChunk {
   audio: Float32Array;
   sampleRate: number;
   events: { at: number; event: SpeechEvent }[];
+  /** Silêncio (s) a mais depois deste trecho quando a frase fecha um parágrafo (pause.ts). */
+  pad?: number;
 }
 
 /** A sessão ONNX do modelo (no app, o pool de workers). As durações vêm uma por token de entrada. */

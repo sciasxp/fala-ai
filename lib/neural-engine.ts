@@ -58,9 +58,9 @@ export function createNeuralEngine(onEvent: (id: number, event: SpeechEvent) => 
 
   return {
     slowStart: true,
-    speak({ id, text, rate, volume, voiceName, lang, next }) {
+    speak({ id, text, rate, volume, voiceName, lang, next, paragraphEnd }) {
       const msg: EngineRequest = {
-        to: 'fala-engine', type: 'speak', id, text, lang, voice: voiceName.slice(NEURAL_PREFIX.length), speed: rate, volume, next,
+        to: 'fala-engine', type: 'speak', id, text, lang, voice: voiceName.slice(NEURAL_PREFIX.length), speed: rate, volume, next, paragraphEnd,
       };
       post(msg, (e) => onEvent(id, { type: 'error', errorMessage: e.message }));
     },

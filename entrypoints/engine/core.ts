@@ -5,6 +5,7 @@ import type { EngineMessage, EngineRequest } from '../../lib/messages';
 import { modelOf, MODELS, type ModelId } from '../../lib/neural/catalog';
 import type { ModelCache } from './model-cache';
 import type { NaturalModel, SynthChunk } from './models/model';
+import { PAUSES, trimPause } from './pause';
 import { createPlayback } from './playback';
 import { stretch } from '../../lib/neural/stretch';
 
@@ -53,13 +54,17 @@ export function createMotor({ models, cache, files: filesOf, step }: MotorDeps) 
 
   /**
    * Sintetiza uma frase com o modelo da voz, um trecho por promessa (a reprodução toca cada um quando fica pronto).
-   * O modelo fala no máximo a MAX_MODEL_SPEED; o que passa disso é compressão de tempo do áudio.
+   * O modelo fala no máximo a MAX_MODEL_SPEED; o que passa disso é compressão de tempo do áudio. O silêncio nas pontas
+   * da frase é encurtado (pause.ts).
    */
   async function parts(text: string, lang: string, voiceName: string, speed: number): Promise<Promise<SynthChunk>[]> {
     const modelSpeed = modelSpeedOf(voiceName, speed);
     const made = await modelFor(voiceName).parts(text, lang, voiceName, modelSpeed);
     const factor = speed / modelSpeed;
-    return factor === 1 ? made : made.map((p) => p.then((c) => faster(c, factor)));
+    const timed = factor === 1 ? made : made.map((p) => p.then((c) => faster(c, factor)));
+    const pause = PAUSES[modelOf(voiceName)];
+    if (!pause) return timed;
+    return timed.map((p, i) => p.then((c) => trimPause(c, pause, speed, i === 0, i === timed.length - 1)));
   }
 
   /**
