@@ -79,8 +79,8 @@ test('lê o artigo até o fim: palavra destacada, tempo restante e cartão de fi
   expect((await state()).n).toBe(5);
 
   await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0);
-  // Pílula mostra o tempo que falta (texto curto: menos de 1 min).
-  await expect(host.locator('.status')).toHaveText('menos de 1 min');
+  // Pílula mostra o tempo que falta (texto curto: < 1 min).
+  await expect(host.locator('.status')).toHaveText('< 1 min');
 
   await expect.poll(async () => (await state()).playing, { timeout: 90_000 }).toBe(false);
   const final = await state();

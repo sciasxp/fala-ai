@@ -254,7 +254,7 @@ function fmtDuration(ms: number): string {
   return `${unit(Math.floor(min / 60), 'hour')} ${unit(min % 60, 'minute')}`;
 }
 
-/** "≈ 14 min" ou "menos de 1 min". */
+/** "≈ 14 min" ou "< 1 min". */
 function fmtRemaining(ms: number): string {
   if (ms < 60_000) return t('timeLeftUnderMinute');
   return t('timeLeft', fmtDuration(ms));

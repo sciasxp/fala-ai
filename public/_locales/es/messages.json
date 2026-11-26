@@ -155,7 +155,7 @@
     }
   },
   "timeLeftUnderMinute": {
-    "message": "menos de 1 min"
+    "message": "< 1 min"
   },
   "retry": {
     "message": "Intentar de nuevo"

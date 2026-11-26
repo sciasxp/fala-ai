@@ -185,7 +185,7 @@ As formas são arredondadas e macias: o painel tem cantos de 16px, os controles 
 ## Components
 
 ### Cápsula
-Calma e acolhedora. Uma pílula em Tinta de Caneta com o play de 44px dentro de um anel de progresso de 56px: o trilho em Grafite Escuro e o preenchimento em Marca-texto Amarelo, que anima só o `stroke-dashoffset`, em 0,2s com saída suave (`cubic-bezier(.16, 1, .3, 1)`), desligado para quem pede menos movimento. No meio vai o tempo restante ("≈ 14 min", "menos de 1 min"), estimado pela fala real das frases já ouvidas, em até duas linhas. "Anterior" e "próxima" são botões de ícone; na última frase, "próxima" fica apagada (`aria-disabled`, para o foco não se perder). Abaixo de 360px de janela, os botões encostam e passam a 28px.
+Calma e acolhedora. Uma pílula em Tinta de Caneta com o play de 44px dentro de um anel de progresso de 56px: o trilho em Grafite Escuro e o preenchimento em Marca-texto Amarelo, que anima só o `stroke-dashoffset`, em 0,2s com saída suave (`cubic-bezier(.16, 1, .3, 1)`), desligado para quem pede menos movimento. No meio vai o tempo restante ("≈ 14 min", "< 1 min"), estimado pela fala real das frases já ouvidas, em até duas linhas. "Anterior" e "próxima" são botões de ícone; na última frase, "próxima" fica apagada (`aria-disabled`, para o foco não se perder). Abaixo de 360px de janela, os botões encostam e passam a 28px.
 
 **Preparando a voz.** Se a frase foi pedida e o som não começa em 0,4s, a cápsula diz "Preparando a voz…" em Grafite, é anunciada e não recolhe.
 
