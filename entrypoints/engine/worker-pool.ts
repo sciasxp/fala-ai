@@ -1,6 +1,6 @@
 // Pool de workers WASM do motor neural: cada um com uma sessão do modelo, e cada trecho vai para o primeiro livre.
 import type { Session } from './models/model';
-import type { WorkerRequest, WorkerResponse } from './worker';
+import type { WorkerRequest, WorkerResponse } from './worker-serve';
 
 /** O que o pool usa de um `Worker` (o real, ou um falso nos testes). */
 export interface WorkerLike {
@@ -101,5 +101,42 @@ export function reopening(open: (onBroken: () => void) => Promise<Session>): () 
       throw e;
     });
     return (current = mine);
+  };
+}
+
+/**
+ * A sessão de `primary` (a GPU), com a de `fallback` (o WASM) no lugar quando ela não abre ou quando um trecho falha
+ * nela: daí em diante, só o `fallback`, e o trecho que falhou é refeito nele. `onFail` é chamado uma vez.
+ */
+export async function withFallback(
+  primary: () => Promise<Session>,
+  fallback: () => Promise<Session>,
+  onFail: (why: unknown) => void,
+): Promise<Session> {
+  let first: Session | null = null;
+  try {
+    first = await primary();
+  } catch (e) {
+    onFail(e);
+  }
+  if (!first) return fallback();
+  const second = reopening(() => fallback());
+  const fail = (why: unknown) => {
+    if (!first) return; // outro trecho já avisou
+    first = null;
+    onFail(why);
+  };
+  return {
+    async run(ids, style, speed) {
+      if (!first) return (await second()).run(ids, style, speed);
+      // O worker leva os buffers junto: a cópia é para refazer o trecho.
+      const again = [ids.slice(), style.slice()] as const;
+      try {
+        return await first.run(ids, style, speed);
+      } catch (e) {
+        fail(e);
+        return (await second()).run(again[0], again[1], speed);
+      }
+    },
   };
 }
