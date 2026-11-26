@@ -59,6 +59,14 @@ describe('narração: ler e avançar', () => {
     expect(narration.state).toMatchObject({ playing: true, paused: false, i: 0, total: 5 });
   });
 
+  it('diz ao motor se a frase fecha um parágrafo', () => {
+    const { narration, tts } = setup();
+    narration.load(SENTENCES, 'pt-BR', 0, [false, true]);
+    expect(tts.spoken.at(-1)!.paragraphEnd).toBe(false);
+    narration.speechEvent(lastId(tts), { type: 'end' });
+    expect(tts.spoken.at(-1)!.paragraphEnd).toBe(true);
+  });
+
   it('load começa da frase pedida', () => {
     const { narration, tts } = setup();
     narration.load(SENTENCES, 'pt-BR', 3);

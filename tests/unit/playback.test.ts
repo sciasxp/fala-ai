@@ -111,6 +111,16 @@ describe('reprodução do motor neural', () => {
     expect(new Set(events.map(([id]) => id))).toEqual(new Set([1]));
   });
 
+  it('no fim de parágrafo, acrescenta depois da frase o silêncio que o trecho pede', async () => {
+    synth.mockImplementation(async () => ready({ ...chunk(2), pad: 0.5 } as ReturnType<typeof chunk>));
+    play.speak(args());
+    await settle();
+    expect(ctx().sources[0]!.buffer!.duration).toBeCloseTo(2);
+    play.speak(args({ id: 2, paragraphEnd: true }));
+    await settle();
+    expect(ctx().sources[1]!.buffer!.duration).toBeCloseTo(2.5);
+  });
+
   it('trechos de uma frase longa tocam em sequência, com as palavras deslocadas', async () => {
     synth.mockResolvedValueOnce(ready(chunk(2), chunk(1)));
     play.speak(args());

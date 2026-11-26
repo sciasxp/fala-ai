@@ -135,7 +135,8 @@ export function createPlayback(synth: Synth, emit: (id: number, event: SpeechEve
     /** Agenda o trecho logo depois do anterior, ou agora, se ele chegou depois que o anterior acabou. */
     const schedule = (chunk: SynthChunk) => {
       const at = Math.max(cursor, c.currentTime + LEAD_S);
-      const buffer = c.createBuffer(1, chunk.audio.length, chunk.sampleRate);
+      const length = chunk.audio.length + (args.paragraphEnd ? Math.round((chunk.pad ?? 0) * chunk.sampleRate) : 0);
+      const buffer = c.createBuffer(1, length, chunk.sampleRate);
       buffer.getChannelData(0).set(chunk.audio);
       const source = c.createBufferSource();
       source.buffer = buffer;
@@ -143,7 +144,7 @@ export function createPlayback(synth: Synth, emit: (id: number, event: SpeechEve
       source.start(at);
       mine.sources.push(source);
       for (const e of chunk.events) timeline.push({ at: at + e.at, event: e.event });
-      const seconds = chunk.audio.length / chunk.sampleRate;
+      const seconds = length / chunk.sampleRate;
       cursor = at + seconds;
       return source;
     };

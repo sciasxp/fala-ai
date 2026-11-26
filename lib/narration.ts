@@ -57,8 +57,8 @@ export interface NarrationDeps {
 
 export interface Narration {
   readonly state: NarrationState;
-  /** Troca o texto em leitura e começa da frase `index`. */
-  load(sentences: string[], lang: string, index?: number): void;
+  /** Troca o texto em leitura e começa da frase `index`. `ends`: quais frases fecham um parágrafo. */
+  load(sentences: string[], lang: string, index?: number, ends?: boolean[]): void;
   play(): void;
   pause(): void;
   toggle(): void;
@@ -78,6 +78,7 @@ export interface Narration {
 export function createNarration(deps: NarrationDeps): Narration {
   const { tts, neural } = deps;
   let sentences: string[] = [];
+  let paragraphEnds: boolean[] = [];
   let lang = 'pt-BR';
   let watchdog: ReturnType<typeof setTimeout> | undefined;
   /** Motor que falou por último: pausa, retomada e parada vão para ele. */
@@ -163,6 +164,7 @@ export function createNarration(deps: NarrationDeps): Narration {
     const req: SpeakRequest = {
       id, text: text(), rate: st.rate, volume: st.volume, voiceName: st.voiceName, lang,
       next: sentences.slice(st.i + 1, st.i + 1 + LOOKAHEAD),
+      paragraphEnd: paragraphEnds[st.i] ?? false,
     };
     engine.speak(req);
     armWatchdog();
@@ -231,7 +233,8 @@ export function createNarration(deps: NarrationDeps): Narration {
     get state() {
       return st;
     },
-    load(next, nextLang, index = 0) {
+    load(next, nextLang, index = 0, ends = []) {
+      paragraphEnds = ends;
       sentences = next;
       st.total = next.length;
       lang = nextLang;
