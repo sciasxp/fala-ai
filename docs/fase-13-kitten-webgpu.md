@@ -60,8 +60,10 @@ das durações, tipo que o WebGPU do ONNX Runtime não tem. Esta fase leva o Kit
    - `motor.ts`: o Kokoro também vai à GPU, com a mesma prova e o mesmo fallback.
    - **E2E:** 33 passaram, 1 pulado (screenshot); numa execução com a checagem a mais, o offscreen registrou
      `pool kokoro: webgpu`.
-6. **Pendências antes de virar versão:**
-   - validar no Zigzag e no Chrome de uso diário, pela extensão (primeira fala, pausa e retomada, memória, atualização
-     de quem já tinha o Kokoro);
+6. **No Zigzag, pela extensão** (2026-11-26, build 0.2.24.2): **funcionou**, no relato do usuário. Sem medida de tempo,
+   de memória ou da atualização por cima.
+7. **Versão** (2026-11-26): sai na **v0.2.25**, com o merge da branch na `main`.
+8. **Pendências:**
+   - validar no Chrome de uso diário;
    - GPU fraca: não há medida de velocidade; uma GPU integrada antiga pode ficar mais lenta que o WASM;
    - GPU que trava no meio de uma frase (sem erro) só é pega pelo vigia de 60 s da Narração e não volta ao WASM.
