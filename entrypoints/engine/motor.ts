@@ -55,11 +55,10 @@ const size = threads > 1 ? 1 : Math.max(1, Math.min(3, cores - 1));
 const GPU_OPEN_MS = 20_000;
 
 /**
- * O modelo vai à GPU? Só o Kitten (~4× mais rápido que o WASM com 4 threads: fase 13), no Chromium (no WebKit, o do
- * Zigzag, não foi medido) e com uma GPU de verdade (o adaptador de reserva é em software).
+ * Há uma GPU de verdade para o Kitten e o Kokoro (o adaptador de reserva é em software)? Nela a síntese é ~4× mais
+ * rápida que no WASM, no Chrome e no Zigzag (fase 13).
  */
-async function onGpu(id: ModelId): Promise<boolean> {
-  if (id !== 'kitten' || !/Chrome\//.test(navigator.userAgent)) return false;
+async function hasGpu(): Promise<boolean> {
   // Sem os tipos do WebGPU no projeto: só o que a checagem usa.
   type Adapter = { isFallbackAdapter?: boolean; info?: { isFallbackAdapter?: boolean } };
   const gpu = (navigator as { gpu?: { requestAdapter(): Promise<Adapter | null> } }).gpu;
@@ -95,7 +94,7 @@ async function openPool(id: ModelId, onBroken: () => void): Promise<Session> {
       onBroken,
     });
   };
-  if (!(await onGpu(id))) return wasm();
+  if (!(await hasGpu())) return wasm();
   let worker: Worker | undefined;
   const spawn = () => (worker = new Worker(new URL('./webgpu-worker.ts', import.meta.url), { type: 'module' }));
   return withFallback(

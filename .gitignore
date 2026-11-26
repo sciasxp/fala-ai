@@ -44,3 +44,5 @@ bench/browser/omnivoice-webgpu.html
 CLAUDE.md
 bench/escuta-r11/clips
 bench/escuta-r11/clips.js
+bench/escuta-r12/clips
+bench/escuta-r12/clips.js

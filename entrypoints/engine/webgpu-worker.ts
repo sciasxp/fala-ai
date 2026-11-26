@@ -1,4 +1,5 @@
-// O worker da GPU: a sessão do Kitten no WebGPU (fase 13). O que o WebGPU não faz roda no WASM deste mesmo pacote.
+// O worker da GPU: a sessão do Kitten ou do Kokoro no WebGPU (fase 13). O que o WebGPU não faz roda no WASM deste mesmo
+// pacote.
 import * as ort from 'onnxruntime-web/webgpu';
 import { serve } from './worker-serve';
 

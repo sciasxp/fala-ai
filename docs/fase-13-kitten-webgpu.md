@@ -1,4 +1,4 @@
-# Fase 13 — Kitten no WebGPU
+# Fase 13 — Kitten e Kokoro no WebGPU
 
 A fase 9 descartou o WebGPU porque o Kitten int4 não abria a sessão. O motivo é um `Cast` para DOUBLE antes do `CumSum`
 das durações, tipo que o WebGPU do ONNX Runtime não tem. Esta fase leva o Kitten à GPU, com o WASM de reserva.
@@ -28,9 +28,40 @@ das durações, tipo que o WebGPU do ONNX Runtime não tem. Esta fase leva o Kit
    `bench/escuta-r11/index.html`. A GPU não podia soar pior.
    *Notas (`bench/out/r11/notas.json`):* **empate exato** nas 12 duplas: Beatriz 3 e Rafael 4 em todos os textos, nos
    dois motores. A GPU passa.
-3. **Pendências antes de virar versão:**
-   - validar no Chrome de uso diário (tempo até a primeira fala, pausa e retomada, memória);
+3. **Zigzag, a prioridade** (2026-11-26, Zigzag 0.9.5, WebKit 27.2, 8 núcleos). `node bench/browser/zigzag.mjs` abre no
+   Zigzag uma página com o motor do produto. WebGPU na página e no worker, com adaptador de verdade. Frases cortadas nas
+   vírgulas, como no Zigzag; "1º trecho" é a espera pelo primeiro áudio de cada frase pedida sozinha.
+
+   | Modelo | Motor | RTF | 1º trecho (s) | 1ª frase a frio (s) |
+   |---|---|---|---|---|
+   | Kitten int4 | 3 workers WASM (hoje) | 0,669 | 3,0 a 7,0 | 6,84 |
+   | Kitten int4 | **WebGPU** | **0,141** | **0,34 a 0,74** | **2,63** |
+   | Kokoro q8 | 3 workers WASM (hoje) | 0,671 | 1,7 a 5,6 | 6,63 |
+   | Kokoro dq8 (pesos int8) | 3 workers WASM | 0,696 | 1,8 a 5,6 | 6,77 |
+   | Kokoro dq8 (pesos int8) | **WebGPU** | **0,153** | **0,25 a 0,67** | **1,65** |
+   | Kokoro q8 | WebGPU | 1,202 | 2,9 a 4,2 | 11,12 |
+
+   WebGPU contra WASM no mesmo modelo: correlação 0,997 (Kitten) e 0,996 (Kokoro dq8), nenhuma amostra inválida e
+   durações idênticas. O `model_dq8.onnx` sai de `bench/kokoro_dq8.py`. Consequências:
+   - a GPU foi liberada para o Kitten no Zigzag (saiu a checagem de Chromium); **falta validar no offscreen do Zigzag**,
+     pela extensão;
+   - o Kokoro dq8 pode **substituir** o q8: mesmo tempo no WASM, ~4× mais rápido na GPU e 83 MB contra 92. Falta a banca
+     contra o q8 e hospedar o arquivo.
+4. **Banca de escuta do Kokoro, rodada 12** (feita, 2026-11-26): q8 no WASM (hoje) contra o dq8 no WebGPU, geradas no
+   Zigzag pelo código do motor (`node bench/browser/r12.mjs`), às cegas, em `bench/escuta-r12/index.html`: Dora e Alex
+   (pt1, pt5, pt6), Michael e Heart (en4, en5) e a Dora em espanhol (es1, es3). O dq8 não podia soar pior.
+   *Notas (`bench/out/r12/notas.json`):* **empate exato** nas 12 duplas (todas as amostras com 3), sem erro marcado. O
+   dq8 passa.
+5. **Kokoro dq8 no produto** (feito, 2026-11-26).
+   - Publicado em `huggingface.co/sciasxp/Kokoro-82M-v1.0-ONNX-dq8` (público, Apache-2.0), revisão `038ad60`, com as
+     cinco vozes do catálogo copiadas sem mudança; os arquivos baixados conferem (SHA-256) com os locais.
+   - `catalog.ts` aponta para ele; o Kokoro aparece com 86 MB (eram 95). Quem já tinha o Kokoro baixa o modelo e as
+     vozes de novo na primeira fala, e o motor apaga os antigos (`prune`).
+   - `motor.ts`: o Kokoro também vai à GPU, com a mesma prova e o mesmo fallback.
+   - **E2E:** 33 passaram, 1 pulado (screenshot); numa execução com a checagem a mais, o offscreen registrou
+     `pool kokoro: webgpu`.
+6. **Pendências antes de virar versão:**
+   - validar no Zigzag e no Chrome de uso diário, pela extensão (primeira fala, pausa e retomada, memória, atualização
+     de quem já tinha o Kokoro);
    - GPU fraca: não há medida de velocidade; uma GPU integrada antiga pode ficar mais lenta que o WASM;
-   - GPU que trava no meio de uma frase (sem erro) só é pega pelo vigia de 60 s da Narração e não volta ao WASM;
-   - Zigzag (WebKit): fora da GPU até ser medido; é onde o ganho importaria mais (3 workers de 1 thread);
-   - Kokoro na GPU: precisa hospedar o modelo int8 só nos pesos.
+   - GPU que trava no meio de uma frase (sem erro) só é pega pelo vigia de 60 s da Narração e não volta ao WASM.
