@@ -45,7 +45,8 @@ const cache = createModelCache({
 /**
  * Na página isolada (o offscreen do Chrome, com COOP/COEP no manifesto), o WASM tem threads: 1 worker com até 4 delas
  * faz a primeira frase ~3× mais rápido que 3 workers de 1 thread (fase 9). Fora dela (o Zigzag, que não isola nem o
- * offscreen: fase 12), vários workers de 1 thread.
+ * offscreen: fase 12), vários workers de 1 thread, que dividem cada frase cortada nas vírgulas. Com GPU, nada disto
+ * vale: um worker só, com a frase inteira (fase 13).
  */
 const cores = navigator.hardwareConcurrency || 4;
 const threads = self.crossOriginIsolated ? Math.max(1, Math.min(4, cores - 1)) : 1;
@@ -135,9 +136,8 @@ async function tieEspeak(voice: string): Promise<EspeakTie> {
 /** O pool de workers do modelo; se a abertura falhar ou o pool quebrar, a próxima frase abre outro. */
 const portsOf = (id: ModelId) => ({ session: reopening((onBroken) => openPool(id, onBroken)), file: (path: string) => cache.asset(id, path) });
 const models: Record<ModelId, NaturalModel> = {
-  // Com vários workers (sem threads, como no Zigzag), cada frase é cortada nas vírgulas e eles a dividem (fase 12).
-  kokoro: createKokoro({ ...portsOf('kokoro'), espeak: phonemizerEspeak }, { cut: size > 1 }),
-  kitten: createKitten({ ...portsOf('kitten'), espeak: tieEspeak }, { cut: size > 1 }),
+  kokoro: createKokoro({ ...portsOf('kokoro'), espeak: phonemizerEspeak }),
+  kitten: createKitten({ ...portsOf('kitten'), espeak: tieEspeak }),
   // O gepard não usa o pool: as redes rodam no WebGPU desta página.
   gepard: createGepard({
     net: (cfg) => openGepardNet((path) => cache.blob('gepard', path), cfg),

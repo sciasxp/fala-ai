@@ -231,3 +231,20 @@ describe('withFallback', () => {
     expect(await run(s)).toBe(2);
   });
 });
+
+describe('corte nas vírgulas', () => {
+  it('só um pool com vários workers pede a frase cortada', async () => {
+    expect([(await open(1)).pool.split, (await open(3)).pool.split]).toEqual([false, true]);
+  });
+
+  it('na GPU a frase vai inteira; na reserva sem threads, cortada, inclusive depois de uma falha', async () => {
+    let broken = false;
+    const gpu: Session = { split: false, run: async () => (broken ? Promise.reject(new Error('GPU perdida')) : { audio: new Float32Array(1), durations: new Float32Array(1) }) };
+    const cpu: Session = { split: true, run: async () => ({ audio: new Float32Array(1), durations: new Float32Array(1) }) };
+    const s = await withFallback(async () => gpu, async () => cpu, () => {});
+    expect(s.split).toBe(false);
+    broken = true;
+    await s.run(new BigInt64Array([1n]), new Float32Array([0]), 1);
+    expect(s.split).toBe(true);
+  });
+});

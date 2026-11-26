@@ -73,6 +73,7 @@ export async function createWorkerPool({ spawn, size, threads, model, onBroken }
     };
   }
   return {
+    split: size > 1,
     run(ids, style, speed) {
       return new Promise((resolve, reject) => {
         if (broken) return reject(broken);
@@ -120,13 +121,18 @@ export async function withFallback(
     onFail(e);
   }
   if (!first) return fallback();
-  const second = reopening(() => fallback());
+  let backup: Session | undefined;
+  const second = reopening(async () => (backup = await fallback()));
   const fail = (why: unknown) => {
     if (!first) return; // outro trecho já avisou
     first = null;
     onFail(why);
   };
   return {
+    // Depois da falha, vale o corte da reserva.
+    get split() {
+      return first ? first.split : backup?.split;
+    },
     async run(ids, style, speed) {
       if (!first) return (await second()).run(ids, style, speed);
       // O worker leva os buffers junto: a cópia é para refazer o trecho.

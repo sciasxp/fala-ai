@@ -6,8 +6,7 @@ import { normalizePtBR } from '../../../lib/neural/normalize';
 import { readNpz } from '../../../lib/neural/npz';
 import { retrying, withWhole, type ModelPorts, type NaturalModel } from './model';
 
-/** `cut`: cortar cada frase nas pausas internas (`prepare`), para a sessão ter vários workers na mesma frase. */
-export function createKitten(ports: ModelPorts<EspeakTie>, { cut = false } = {}): NaturalModel {
+export function createKitten(ports: ModelPorts<EspeakTie>): NaturalModel {
   const pack = retrying(async () => readNpz(await ports.file(KITTEN_VOICES_PATH)));
   const espeak = retrying(() => ports.espeak('pt-br'));
   /** `kt_beatriz` é a entrada `beatriz` do .npz. */
@@ -20,7 +19,7 @@ export function createKitten(ports: ModelPorts<EspeakTie>, { cut = false } = {})
   return withWhole({
     async parts(text, lang, id, speed) {
       const [v, session, tie] = await Promise.all([voice(id), ports.session(), espeak()]);
-      const chunks = prepare(text, lang, tie, normalizePtBR, cut);
+      const chunks = prepare(text, lang, tie, normalizePtBR, session.split);
       return chunks.map(async (chunk, i) => {
         const { tokens } = chunk;
         const { audio, durations } = await session.run(BigInt64Array.from(tokens, BigInt), styleFor(v, tokens.length), speed);

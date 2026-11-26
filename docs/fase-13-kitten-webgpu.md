@@ -62,8 +62,12 @@ das durações, tipo que o WebGPU do ONNX Runtime não tem. Esta fase leva o Kit
      `pool kokoro: webgpu`.
 6. **No Zigzag, pela extensão** (2026-11-26, build 0.2.24.2): **funcionou**, no relato do usuário. Sem medida de tempo,
    de memória ou da atualização por cima.
-7. **Versão** (2026-11-26): sai na **v0.2.25**, com o merge da branch na `main`.
-8. **Pendências:**
+7. **Corte nas vírgulas só sem GPU** (2026-11-26, pedido do usuário): com a GPU, a frase é sintetizada inteira, sem as
+   emendas da fase 12. Quem decide é a sessão (`split`, no pool com mais de um worker), então a reserva em WASM sem
+   threads continua cortando, inclusive depois de uma falha da GPU. Estimativa pelas medidas do passo 3: a espera pelo
+   primeiro áudio de uma frase pedida sozinha passa a ser a da frase inteira, de 0,3 a 2,3 s no Zigzag.
+8. **Versão** (2026-11-26): sai na **v0.2.25**.
+9. **Pendências:**
    - validar no Chrome de uso diário;
    - GPU fraca: não há medida de velocidade; uma GPU integrada antiga pode ficar mais lenta que o WASM;
    - GPU que trava no meio de uma frase (sem erro) só é pega pelo vigia de 60 s da Narração e não volta ao WASM.
