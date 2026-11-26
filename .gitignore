@@ -41,3 +41,4 @@ bench/gen10.py
 bench/omnivoice_fp16.py
 bench/browser/omnivoice-rtf.mjs
 bench/browser/omnivoice-webgpu.html
+CLAUDE.md
