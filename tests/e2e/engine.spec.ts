@@ -105,13 +105,16 @@ test.describe('motor neural', () => {
   test('sintetiza no iframe da página, com o normalizador e sem CDN', async () => {
     const page = await h.ctx.newPage();
     const frame = await engineIn(page);
-    const [r, ...rest]: Result[] = await synth(frame, 'Lá fora, a chuva caía às 21h30.');
-    expect(rest).toEqual([]);
-    expect(r!.samples).toBeGreaterThan(24000); // mais de 1 s de fala ("vinte e uma horas e trinta" incluído)
-    expect(r!.samples % 600).toBe(0);
-    expect(r!.charIndex).toEqual([0, 3, 9, 11, 17, 22, 25]);
-    r!.at.slice(1).forEach((t, i) => expect(t).toBeGreaterThan(r!.at[i]!));
-    expect(r!.at.at(-1)!).toBeLessThan(r!.samples / 24000);
+    const chunks: Result[] = await synth(frame, 'Lá fora, a chuva caía às 21h30.');
+    // O iframe não é isolado (sem threads): com vários workers, a frase é cortada na vírgula (fase 12).
+    expect(chunks).toHaveLength(2);
+    expect(chunks.flatMap((c) => c.charIndex)).toEqual([0, 3, 9, 11, 17, 22, 25]); // posições na frase inteira
+    expect(chunks.reduce((n, c) => n + c.samples, 0)).toBeGreaterThan(24000); // mais de 1 s de fala ("vinte e uma horas e trinta" incluído)
+    for (const c of chunks) {
+      expect(c.samples % 600).toBe(0);
+      c.at.slice(1).forEach((t, i) => expect(t).toBeGreaterThan(c.at[i]!)); // os tempos são relativos ao bloco
+      expect(c.at.at(-1)!).toBeLessThan(c.samples / 24000);
+    }
     expect(hf.length).toBeGreaterThan(0);
     expect(remote).toEqual([]);
     await page.close();
