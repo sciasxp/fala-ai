@@ -272,13 +272,16 @@ export function startReader(): void {
   }
 
   async function toggle() {
-    if (!player) {
-      await init();
-      if (!st.noVoices) readDoc(pageDoc());
-      return;
-    }
+    if (!player) return readPage();
     player.host.hidden = false;
     togglePlay();
+  }
+
+  /** Lê a página do começo, haja ou não um player aberto com outro texto (a seleção, a rota anterior de uma SPA). */
+  async function readPage() {
+    if (!player) await init();
+    player!.host.hidden = false;
+    if (!st.noVoices) readDoc(pageDoc());
   }
 
   function render() {
@@ -288,6 +291,7 @@ export function startReader(): void {
     const message = card.message();
     player.update({
       index: n.i, total, playing: n.playing, paused: n.paused, loading: st.loading, card: message,
+      waiting: n.playing && !n.paused && !n.started,
       remainingMs: narration.remainingMs(),
       download: { phase: library.state.download, pct: library.state.downloadPct, offers: library.offers() },
     });
@@ -304,6 +308,7 @@ export function startReader(): void {
 
   browser.runtime.onMessage.addListener((msg: ContentMessage) => {
     if (msg.type === 'toggle') void toggle();
+    else if (msg.type === 'read-page') void readPage();
     else if (msg.type === 'read-selection') void readSelection(msg.mode);
     else if (msg.type === 'focus') void focusPlayer();
   });

@@ -42,6 +42,7 @@ export type SelectionMode = 'only' | 'from';
 
 export type ContentMessage =
   | { type: 'toggle' }
+  | { type: 'read-page' }
   | { type: 'focus' }
   | { type: 'read-selection'; mode: SelectionMode }
   | { type: 'speech-event'; id: number; event: SpeechEvent }

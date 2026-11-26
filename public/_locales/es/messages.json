@@ -147,7 +147,7 @@
     "message": "Ajustes"
   },
   "timeLeft": {
-    "message": "≈ $TIME$ restantes",
+    "message": "≈ $TIME$",
     "placeholders": {
       "time": {
         "content": "$1"
@@ -155,7 +155,7 @@
     }
   },
   "timeLeftUnderMinute": {
-    "message": "menos de 1 min restante"
+    "message": "menos de 1 min"
   },
   "retry": {
     "message": "Intentar de nuevo"
@@ -243,5 +243,26 @@
   "naturalModelKokoro": {
     "message": "Kokoro (portugués, español, inglés)",
     "description": "Nome do modelo de voz natural Kokoro e os idiomas dele"
+  },
+  "prevSentence": {
+    "message": "Frase anterior",
+    "description": "Botão da cápsula: voltar uma frase"
+  },
+  "nextSentence": {
+    "message": "Frase siguiente",
+    "description": "Botão da cápsula: avançar uma frase"
+  },
+  "statusPreparingVoice": {
+    "message": "Preparando la voz…",
+    "description": "Cápsula quando o som demora a começar"
+  },
+  "speedNow": {
+    "message": "Velocidad $RATE$",
+    "description": "Cápsula logo depois do atalho de velocidade",
+    "placeholders": {
+      "rate": {
+        "content": "$1"
+      }
+    }
   }
 }

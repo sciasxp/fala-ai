@@ -80,7 +80,7 @@ test('lê o artigo até o fim: palavra destacada, tempo restante e cartão de fi
 
   await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0);
   // Pílula mostra o tempo que falta (texto curto: menos de 1 min).
-  await expect(host.locator('.status')).toHaveText('menos de 1 min restante');
+  await expect(host.locator('.status')).toHaveText('menos de 1 min');
 
   await expect.poll(async () => (await state()).playing, { timeout: 90_000 }).toBe(false);
   const final = await state();
@@ -232,6 +232,10 @@ test('recolhe durante a fala: só o play no anel, esmaecido; abre ao pausar e co
   await expect(dock).not.toHaveClass(/collapsed/);
   await expect(gear).toBeVisible();
   await page.keyboard.press('Tab');
+  await expect(host.getByRole('button', { name: 'Próxima frase' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(host.getByRole('button', { name: 'Frase anterior' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(gear).toBeFocused();
   await page.getByRole('heading', { name: 'Portal de Teste' }).click();
   await expect(dock).toHaveClass(/collapsed/, { timeout: 5_000 });
@@ -332,6 +336,19 @@ test('usar o ⌥-clique também encerra a dica', async () => {
   await expect.poll(async () => (await state()).i).toBe(4);
   await expect(host.locator('.message')).toBeHidden();
   await expect.poll(hintSaved).toEqual({ hintAltClick: true });
+  await close(page);
+  await page.close();
+});
+
+test('"Ler esta página" lê a página inteira com o player já aberto em outro texto', async () => {
+  const { page, state } = await openAndToggle('artigo.html', { msg: { type: 'read-selection', mode: 'only' } });
+  expect((await state()).n).toBe(0);
+  await runInTab(page.url(), { type: 'read-page' });
+  await expect.poll(async () => (await state()).playing).toBe(true);
+  expect((await state()).n).toBeGreaterThan(1);
+  const host = page.locator('#fala-ai-host');
+  await host.getByRole('button', { name: 'Próxima frase' }).click();
+  await expect.poll(async () => (await state()).i).toBeGreaterThan(0);
   await close(page);
   await page.close();
 });

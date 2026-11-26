@@ -1,5 +1,5 @@
 // Player em Cápsula de canto (brief: .impeccable/mocks/decision/brief-capsula.md; referência: 5-capsula-de-canto.png).
-// Uma pílula com o play dentro do anel de progresso, o tempo restante, Ajustes e fechar. Voz, velocidade, lado e
+// Uma pílula com o play dentro do anel de progresso, frase anterior e próxima, o tempo restante, Ajustes e fechar. Voz, velocidade, lado e
 // atalhos ficam no painel Ajustes, que sobe da pílula; fim, erros e avisos aparecem num cartão na mesma posição.
 // Tudo num Shadow DOM, para não herdar nem vazar CSS da página.
 
@@ -15,6 +15,8 @@ export interface PlayerState {
   playing: boolean;
   paused: boolean;
   loading: boolean;
+  /** A frase foi pedida ao motor de voz e o som ainda não começou. */
+  waiting: boolean;
   /** Mensagem do cartão, decidida pelo Cartão (`lib/card.ts`); `null` deixa o lugar livre para a dica do ⌥-clique. */
   card: CardMessage | null;
   /** Estimativa do tempo de fala que falta, ou null quando não há o que estimar. */
@@ -95,8 +97,9 @@ const STYLE = `
   /* Fim da leitura: uma passada de marca-texto pelo anel, uma única vez. */
   .ring.done .fg { animation: fala-sweep .9s cubic-bezier(.16, 1, .3, 1); }
   @keyframes fala-sweep { 0% { stroke: var(--paper); stroke-width: 5; } 100% { stroke: var(--marca); stroke-width: 3; } }
-  .status { flex: 1; min-width: 0; padding: 0 4px 0 6px; font-variant-numeric: tabular-nums;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Até duas linhas: "Preparando a leitura…" cabe ao lado dos quatro botões sem a pílula crescer. */
+  .status { flex: 1; min-width: 0; padding: 0 4px 0 6px; font-variant-numeric: tabular-nums; text-wrap: balance;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .status.quiet { color: var(--muted); }
 
   /* À direita a pílula espelha: o play fica na ponta do canto, no mesmo lugar recolhida ou aberta, e um segundo clique
@@ -120,6 +123,7 @@ const STYLE = `
   }
   .dock.collapsed .pill { width: 64px; padding: 4px; gap: 0; opacity: .7; }
   .dock.collapsed .status, .dock.collapsed .pill > .icon { flex: 0 0 0; width: 0; padding: 0; overflow: hidden; opacity: 0; }
+  .dock.collapsed .status { white-space: nowrap; }
 
   button { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; cursor: pointer; }
   button:focus-visible, select:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
@@ -131,8 +135,12 @@ const STYLE = `
   .icon { flex: none; width: 32px; height: 32px; border-radius: 8px; color: var(--paper); }
   .icon:hover, .icon[aria-expanded="true"] { background: var(--ink-2); }
   .icon:active { background: var(--ink-3); }
+  .icon:disabled, .icon[aria-disabled="true"] { color: var(--borda); background: none; cursor: default; }
   svg { width: 18px; height: 18px; fill: currentColor; }
   .play svg { width: 20px; height: 20px; }
+
+  /* Em tela estreita os botões encostam e encolhem (28px), para o status continuar inteiro. */
+  @media (max-width: 359px) { .pill { gap: 0; } .icon { width: 28px; } }
 
   /* Cartões que sobem da pílula: Ajustes, fim da leitura e erros. */
   .card {
@@ -140,6 +148,12 @@ const STYLE = `
     border-radius: 16px; background: var(--ink); box-shadow: var(--float);
   }
   /* Setinha apontando para o botão que abriu o cartão (Ajustes) ou para o play (avisos). */
+  /* Em janela baixa ou com zoom, os Ajustes rolam por dentro; a rolagem fica no miolo para não cortar a seta.
+     108px = 16 do canto + 64 da pílula + 12 de vão + 16 de respiro no topo. */
+  .card.settings { padding: 0; }
+  .scroll { box-sizing: border-box; padding: 14px 16px 12px; border-radius: inherit; overflow-y: auto;
+    overscroll-behavior: contain; max-height: calc(100vh - 108px); max-height: calc(100dvh - 108px);
+    scrollbar-width: thin; scrollbar-color: var(--borda) transparent; }
   .card::after {
     content: ''; position: absolute; bottom: -6px; width: 12px; height: 12px; background: var(--ink);
     transform: rotate(45deg); box-shadow: 1px 1px 0 rgba(255, 255, 255, .12);
@@ -184,6 +198,8 @@ const ICONS = {
   play: 'M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z',
   pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z',
   replay: 'M12 5V2L7.5 6 12 10V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z',
+  prev: 'M6 5h2.5v14H6zM19 6v12a1 1 0 0 1-1.55.83l-8.8-6a1 1 0 0 1 0-1.66l8.8-6A1 1 0 0 1 19 6z',
+  next: 'M15.5 5H18v14h-2.5zM5 6v12a1 1 0 0 0 1.55.83l8.8-6a1 1 0 0 0 0-1.66l-8.8-6A1 1 0 0 0 5 6z',
   settings: 'M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.2 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z',
   close: 'M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z',
 } as const;
@@ -238,7 +254,7 @@ function fmtDuration(ms: number): string {
   return `${unit(Math.floor(min / 60), 'hour')} ${unit(min % 60, 'minute')}`;
 }
 
-/** "≈ 14 min restantes" ou "menos de 1 min". */
+/** "≈ 14 min" ou "menos de 1 min". */
 function fmtRemaining(ms: number): string {
   if (ms < 60_000) return t('timeLeftUnderMinute');
   return t('timeLeft', fmtDuration(ms));
@@ -261,6 +277,8 @@ function cardText(m: CardMessage): string {
 const RING = 2 * Math.PI * 26; // circunferência do anel de progresso (raio 26 numa caixa de 56)
 const COLLAPSE_AFTER_MS = 2500; // fala começou: dá tempo de ver o tempo restante antes de recolher
 const RECOLLAPSE_MS = 1500; // o foco ou o ponteiro saiu da pílula
+const SLOW_START_MS = 400; // sem som depois disso, a pílula diz que está preparando a voz
+const FLASH_MS = 1500; // retorno do atalho de velocidade no lugar do tempo restante
 
 export function createPlayer(initial: { rate: number; layout: PlayerLayout; hintSeen: boolean }, actions: PlayerActions): PlayerView {
   const host = h('div', { id: 'fala-ai-host' });
@@ -299,10 +317,14 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
   const announcer = h('div', { className: 'sr' });
   announcer.setAttribute('role', 'status');
 
+  const prev = button('icon prev', t('prevSentence'), 'prev', actions.prev, { hint: '←', aria: 'ArrowLeft' });
+  const next = button('icon next', t('nextSentence'), 'next', () => {
+    if (next.getAttribute('aria-disabled') !== 'true') actions.next();
+  }, { hint: '→', aria: 'ArrowRight' });
   const gear = button('icon', t('settings'), 'settings', () => toggleSettings());
   gear.setAttribute('aria-expanded', 'false');
   const closeBtn = button('icon', t('close'), 'close', () => close());
-  const pill = h('div', { className: 'pill' }, ring, status, gear, closeBtn);
+  const pill = h('div', { className: 'pill' }, ring, prev, next, status, gear, closeBtn);
 
   // ---------- painel Ajustes ----------
   const voice = h('select', { disabled: true, id: 'fala-voz' });
@@ -330,8 +352,9 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
   const side = h('button', { className: 'text-btn', type: 'button' });
   const keys = h('p', { className: 'keys', textContent: t(IS_MAC ? 'shortcutsMac' : 'shortcutsOther') });
   const settings = h('div', { className: 'card settings', hidden: true },
-    h('h2', { textContent: t('settings'), id: 'fala-ajustes' }),
-    voiceLabelEl, voice, voiceTip, natural, speedsLabel, speeds, side, keys);
+    h('div', { className: 'scroll' },
+      h('h2', { textContent: t('settings'), id: 'fala-ajustes' }),
+      voiceLabelEl, voice, voiceTip, natural, speedsLabel, speeds, side, keys));
   settings.setAttribute('role', 'dialog');
   settings.setAttribute('aria-labelledby', 'fala-ajustes');
 
@@ -416,6 +439,8 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
   function applySide() {
     dock.classList.toggle('left', layout.side === 'left');
     side.textContent = t(layout.side === 'right' ? 'moveLeft' : 'moveRight');
+    // À direita a pílula é espelhada: a ordem no DOM se inverte para "anterior" continuar à esquerda de "próxima".
+    ring.after(...(layout.side === 'right' ? [next, prev] : [prev, next]));
   }
   side.onclick = () => {
     layout = { side: layout.side === 'right' ? 'left' : 'right' };
@@ -498,7 +523,8 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
     }, delay);
   }
   root.addEventListener('focusin', (e) => {
-    kbFocus = e.target !== play || play.matches(':focus-visible');
+    const target = e.target as HTMLElement;
+    kbFocus = ![play, prev, next].includes(target as HTMLButtonElement) || target.matches(':focus-visible');
     syncCollapse();
   });
   root.addEventListener('focusout', (e) => {
@@ -530,8 +556,8 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
     } else if (e.key === ' ' && !inSelect && !onButton) actions.togglePlay(); // num botão, o Espaço já o aciona
     else if (e.key === 'ArrowLeft' && !inSelect) actions.prev();
     else if (e.key === 'ArrowRight' && !inSelect) actions.next();
-    else if ((e.key === '-' || e.key === '_') && !inSelect) stepRate(-1);
-    else if ((e.key === '+' || e.key === '=') && !inSelect) stepRate(1);
+    else if ((e.key === '-' || e.key === '_') && !inSelect) flashRate(-1);
+    else if ((e.key === '+' || e.key === '=') && !inSelect) flashRate(1);
     else handled = false;
     if (handled) {
       e.preventDefault();
@@ -543,6 +569,129 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
   let wasFinished = false;
   let lastDownload: DownloadState['phase'] | null = null;
 
+  // ---------- estados que o próprio player cronometra ----------
+  let last: PlayerState | null = null;
+  const repaint = () => last && update(last);
+  let slow = false; // a voz está demorando a começar
+  let slowTimer = 0;
+  function watchStart(waiting: boolean) {
+    if (!waiting) {
+      clearTimeout(slowTimer);
+      slowTimer = 0;
+      slow = false;
+    } else if (!slow) {
+      slowTimer ||= window.setTimeout(() => {
+        slowTimer = 0;
+        slow = true;
+        repaint();
+      }, SLOW_START_MS);
+    }
+  }
+  let flash: string | null = null;
+  let flashTimer = 0;
+  /** Atalho de velocidade: o valor aparece na pílula e é anunciado, mesmo no limite. */
+  function flashRate(dir: 1 | -1) {
+    stepRate(dir);
+    flash = t('speedNow', `${fmt(rate)}×`);
+    announcer.textContent = flash;
+    clearTimeout(flashTimer);
+    flashTimer = window.setTimeout(() => {
+      flash = null;
+      repaint();
+    }, FLASH_MS);
+    repaint();
+  }
+
+  function update(s: PlayerState) {
+    last = s;
+    watchStart(s.waiting);
+    const speaking = s.playing && !s.paused;
+    // Fim: a leitura chegou à última frase sozinha. O play vira "Ouvir de novo".
+    const finished = !s.playing && s.total > 0 && s.index >= s.total;
+    const [iconName, label] = speaking ? (['pause', t('pause')] as const)
+      : finished ? (['replay', t('replay')] as const) : (['play', t('play')] as const);
+    play.replaceChildren(icon(iconName));
+    play.title = `${label} (${PLAY_KEYS.hint})`;
+    play.setAttribute('aria-label', label);
+    play.disabled = s.loading || s.total === 0; // sem texto carregado, o play não tem o que tocar
+    prev.disabled = next.disabled = play.disabled;
+    // Na última frase não há próxima. aria-disabled em vez de disabled: o foco não se perde no botão.
+    next.setAttribute('aria-disabled', String(s.index >= s.total - 1));
+
+    const current = Math.min(s.index + 1, s.total);
+    const pct = s.total ? (finished ? 100 : (Math.min(s.index, s.total) / s.total) * 100) : 0;
+    ringFill.setAttribute('stroke-dashoffset', String(RING * (1 - pct / 100)));
+    bar.setAttribute('aria-valuenow', String(Math.round(pct)));
+    bar.setAttribute('aria-valuetext', s.total ? t('statusPosition', fmt(current), fmt(s.total)) : t('noText'));
+    if (finished && !wasFinished) {
+      ring.classList.remove('done');
+      void ring.getBoundingClientRect(); // reinicia a animação se a pessoa ouvir de novo até o fim
+      ring.classList.add('done');
+    }
+    if (!finished) ring.classList.remove('done');
+    wasFinished = finished;
+
+    // Pílula: só o essencial, curto em qualquer idioma. Tempo restante enquanto lê; o motivo por extenso vai para o cartão.
+    const noVoices = s.card?.kind === 'noVoices';
+    const downloading = s.download.phase === 'downloading';
+    status.textContent = flash ?? (slow ? t('statusPreparingVoice') : s.loading ? t('statusLoading') : noVoices ? t('statusNoVoices')
+      : downloading ? t('statusNatural', fmtPct(s.download.pct)) : s.total === 0 ? t('noText')
+      : finished ? t('statusEnded') : s.remainingMs !== null ? fmtRemaining(s.remainingMs) : '');
+    status.classList.toggle('quiet', flash === null && (slow || s.loading || s.total === 0));
+
+    // Cartão: a mensagem vem decidida; sem ela, a dica de primeiro uso pode ocupar o lugar durante a leitura.
+    const m = s.card;
+    const text = m ? cardText(m) : null;
+    const alert = m && m.tone !== 'info' ? text : null; // erros e avisos são anunciados como estão
+    noticeShowing = m?.action === 'dismiss';
+    const showHint = !hintDone && m === null && s.playing;
+    if (hintShowing && !showHint) endHint(); // outro cartão ou o ✕ tomou o lugar da dica
+    hintShowing = showHint;
+    const shown = showHint ? t(IS_MAC ? 'hintAltClickMac' : 'hintAltClickOther') : text;
+    gotIt.hidden = !showHint && !noticeShowing;
+    messageWanted = shown !== null;
+    messageText.textContent = shown ?? '';
+    message.classList.toggle('error', m?.tone === 'error');
+    retry.hidden = m?.action !== 'retry';
+    readPage.hidden = m?.action !== 'readPage';
+    message.hidden = !messageWanted || !settings.hidden;
+    talking = speaking && !slow && flash === null; // preparando a voz ou mostrando a velocidade, a pílula fica aberta
+    syncCollapse();
+
+    // Anuncia só mudanças de estado.
+    const heard = m?.kind === 'summary' ? text : null;
+    const announcement = alert
+      ?? (s.loading ? '' : finished ? [t('statusEnded'), heard].filter(Boolean).join('. ')
+        : slow ? t('statusPreparingVoice') : s.waiting ? lastAnnounced // "Lendo" só quando o som começa
+        : speaking ? t('announceReading') : s.playing ? t('announcePaused') : '');
+    if (announcement !== lastAnnounced) {
+      lastAnnounced = announcement;
+      announcer.textContent = announcement;
+    }
+
+    // Voz natural nos Ajustes. Pronta, ela é anunciada uma vez; o anúncio de estado seguinte não a repete.
+    const d = s.download;
+    natural.hidden = !downloading && !d.offers.length;
+    naturalText.textContent = d.phase === 'downloading' ? t('naturalProgress', fmtPct(d.pct))
+      : d.phase === 'failed' ? t('naturalFailedShort') : t('naturalOffer');
+    const offers = d.offers.map((o) => `${o.model}:${o.bytes}`).join(',');
+    if (offers !== naturalOffers) {
+      naturalOffers = offers;
+      naturalBtns.replaceChildren(...d.offers.map((o) => {
+        const name = t(o.model === 'kitten' ? 'naturalModelKitten' : 'naturalModelKokoro');
+        const b = h('button', { type: 'button', textContent: `${name} · ${sizeOf(o.bytes)}` });
+        b.setAttribute('aria-label', t('naturalDownloadLabel', name, sizeOf(o.bytes)));
+        b.onclick = () => actions.downloadNeural(o.model);
+        return b;
+      }));
+    }
+    // Os botões somem durante o download: o foco, se estava num deles, vai para o seletor de voz em vez de se perder.
+    if (downloading && naturalBtns.contains(root.activeElement)) voice.focus();
+    naturalBtns.hidden = downloading;
+    if (lastDownload === 'downloading' && d.phase === 'ready') announcer.textContent = t('naturalReady');
+    lastDownload = d.phase;
+  }
+
   return {
     host,
     // Recolhida, o dock mantém a largura: a área ocupada é só a pílula (os cartões estão fechados).
@@ -553,88 +702,7 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
       kbFocus = true; // atalho de teclado: abre a pílula mesmo que o navegador não marque o foco como visível
       syncCollapse();
     },
-    update(s) {
-      const speaking = s.playing && !s.paused;
-      // Fim: a leitura chegou à última frase sozinha. O play vira "Ouvir de novo".
-      const finished = !s.playing && s.total > 0 && s.index >= s.total;
-      const [iconName, label] = speaking ? (['pause', t('pause')] as const)
-        : finished ? (['replay', t('replay')] as const) : (['play', t('play')] as const);
-      play.replaceChildren(icon(iconName));
-      play.title = `${label} (${PLAY_KEYS.hint})`;
-      play.setAttribute('aria-label', label);
-      play.disabled = s.loading || s.total === 0; // sem texto carregado, o play não tem o que tocar
-
-      const current = Math.min(s.index + 1, s.total);
-      const pct = s.total ? (finished ? 100 : (Math.min(s.index, s.total) / s.total) * 100) : 0;
-      ringFill.setAttribute('stroke-dashoffset', String(RING * (1 - pct / 100)));
-      bar.setAttribute('aria-valuenow', String(Math.round(pct)));
-      bar.setAttribute('aria-valuetext', s.total ? t('statusPosition', fmt(current), fmt(s.total)) : t('noText'));
-      if (finished && !wasFinished) {
-        ring.classList.remove('done');
-        void ring.getBoundingClientRect(); // reinicia a animação se a pessoa ouvir de novo até o fim
-        ring.classList.add('done');
-      }
-      if (!finished) ring.classList.remove('done');
-      wasFinished = finished;
-
-      // Pílula: só o essencial, curto em qualquer idioma. Tempo restante enquanto lê; o motivo por extenso vai para o cartão.
-      const noVoices = s.card?.kind === 'noVoices';
-      const downloading = s.download.phase === 'downloading';
-      status.textContent = s.loading ? t('statusLoading') : noVoices ? t('statusNoVoices')
-        : downloading ? t('statusNatural', fmtPct(s.download.pct)) : s.total === 0 ? t('noText')
-        : finished ? t('statusEnded') : s.remainingMs !== null ? fmtRemaining(s.remainingMs) : '';
-      status.classList.toggle('quiet', s.loading || s.total === 0);
-
-      // Cartão: a mensagem vem decidida; sem ela, a dica de primeiro uso pode ocupar o lugar durante a leitura.
-      const m = s.card;
-      const text = m ? cardText(m) : null;
-      const alert = m && m.tone !== 'info' ? text : null; // erros e avisos são anunciados como estão
-      noticeShowing = m?.action === 'dismiss';
-      const showHint = !hintDone && m === null && s.playing;
-      if (hintShowing && !showHint) endHint(); // outro cartão ou o ✕ tomou o lugar da dica
-      hintShowing = showHint;
-      const shown = showHint ? t(IS_MAC ? 'hintAltClickMac' : 'hintAltClickOther') : text;
-      gotIt.hidden = !showHint && !noticeShowing;
-      messageWanted = shown !== null;
-      messageText.textContent = shown ?? '';
-      message.classList.toggle('error', m?.tone === 'error');
-      retry.hidden = m?.action !== 'retry';
-      readPage.hidden = m?.action !== 'readPage';
-      message.hidden = !messageWanted || !settings.hidden;
-      talking = speaking;
-      syncCollapse();
-
-      // Anuncia só mudanças de estado.
-      const heard = m?.kind === 'summary' ? text : null;
-      const announcement = alert
-        ?? (s.loading ? '' : finished ? [t('statusEnded'), heard].filter(Boolean).join('. ') : speaking ? t('announceReading') : s.playing ? t('announcePaused') : '');
-      if (announcement !== lastAnnounced) {
-        lastAnnounced = announcement;
-        announcer.textContent = announcement;
-      }
-
-      // Voz natural nos Ajustes. Pronta, ela é anunciada uma vez; o anúncio de estado seguinte não a repete.
-      const d = s.download;
-      natural.hidden = !downloading && !d.offers.length;
-      naturalText.textContent = d.phase === 'downloading' ? t('naturalProgress', fmtPct(d.pct))
-        : d.phase === 'failed' ? t('naturalFailedShort') : t('naturalOffer');
-      const offers = d.offers.map((o) => `${o.model}:${o.bytes}`).join(',');
-      if (offers !== naturalOffers) {
-        naturalOffers = offers;
-        naturalBtns.replaceChildren(...d.offers.map((o) => {
-          const name = t(o.model === 'kitten' ? 'naturalModelKitten' : 'naturalModelKokoro');
-          const b = h('button', { type: 'button', textContent: `${name} · ${sizeOf(o.bytes)}` });
-          b.setAttribute('aria-label', t('naturalDownloadLabel', name, sizeOf(o.bytes)));
-          b.onclick = () => actions.downloadNeural(o.model);
-          return b;
-        }));
-      }
-      // Os botões somem durante o download: o foco, se estava num deles, vai para o seletor de voz em vez de se perder.
-      if (downloading && naturalBtns.contains(root.activeElement)) voice.focus();
-      naturalBtns.hidden = downloading;
-      if (lastDownload === 'downloading' && d.phase === 'ready') announcer.textContent = t('naturalReady');
-      lastDownload = d.phase;
-    },
+    update,
     hideHint: endHint,
     setVoices(groups, selected) {
       voiceGroups = groups;

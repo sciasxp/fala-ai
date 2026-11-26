@@ -79,7 +79,7 @@ export default defineBackground(() => {
     if (tab?.id === undefined) return;
     const mode = MENU[String(info.menuItemId)];
     if (mode) void run(tab.id, { type: 'read-selection', mode });
-    else if (info.menuItemId === 'read-page') void run(tab.id, { type: 'toggle' });
+    else if (info.menuItemId === 'read-page') void run(tab.id, { type: 'read-page' });
   });
 
   if (import.meta.env.MODE === 'e2e') {
