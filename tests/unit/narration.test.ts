@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createNarration, NEURAL_START_MS, type Narration } from '../../lib/narration';
+import { createNarration, ERROR_MIN_MS, NEURAL_START_MS, type Narration } from '../../lib/narration';
 import type { SpeakRequest, SpeechEngine } from '../../lib/speech-engine';
 
 function fakeEngine(slowStart: boolean) {
@@ -295,12 +295,24 @@ describe('narração: vigia de travamento', () => {
 });
 
 describe('narração: falhas', () => {
-  it('erro do motor do sistema: marca o erro, segue para a próxima frase e some quando a fala volta', () => {
+  it('erro do motor do sistema: marca o erro, segue para a próxima frase e fica ao menos 6 s à vista', () => {
     const { narration, tts } = setup();
     narration.load(SENTENCES, 'pt-BR');
     narration.speechEvent(lastId(tts), { type: 'error', errorMessage: 'x' });
     expect(narration.state).toMatchObject({ error: 'speech', i: 1 });
     narration.speechEvent(lastId(tts), { type: 'start' });
+    expect(narration.state.error).toBe('speech'); // a fala voltou na hora: o aviso não pisca
+    narration.speechEvent(lastId(tts), { type: 'end' });
+    vi.advanceTimersByTime(ERROR_MIN_MS);
+    narration.speechEvent(lastId(tts), { type: 'start' });
+    expect(narration.state.error).toBeNull();
+  });
+
+  it('erro de fala dispensado sai na hora', () => {
+    const { narration, tts } = setup();
+    narration.load(SENTENCES, 'pt-BR');
+    narration.speechEvent(lastId(tts), { type: 'error', errorMessage: 'x' });
+    narration.dismissError();
     expect(narration.state.error).toBeNull();
   });
 

@@ -4,7 +4,7 @@ import { launch, type Harness } from './harness';
 interface ReaderState {
   i: number; n: number; playing: boolean; paused: boolean; wordEvents: number;
   latencyMs: number | null; stalls: number; error: string | null; voiceName: string; loading: boolean; uttId: number;
-  tone: 'light' | 'dark';
+  tone: 'light' | 'dark'; download: string;
 }
 
 let h: Harness;
@@ -366,6 +366,67 @@ test('"Ler seleção" sem texto selecionado avisa num cartão', async () => {
   await expect.poll(async () => (await state()).playing).toBe(true);
   expect((await state()).error).toBeNull();
   await expect(host.getByRole('button', { name: 'Ler a página toda' })).toBeHidden();
+  await page.close();
+});
+
+test('sem o que tocar, o atalho foca a ação do cartão; Esc não esconde o único caminho de volta', async () => {
+  const { page, state } = await openAndToggle('artigo.html', { msg: { type: 'read-selection', mode: 'only' } });
+  const host = page.locator('#fala-ai-host');
+  const action = host.getByRole('button', { name: 'Ler a página toda' });
+  await runInTab(page.url(), { type: 'focus' });
+  await expect(action).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(host.locator('.message')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await state()).playing).toBe(true);
+  await expect(host.getByRole('button', { name: 'Pausar' })).toBeFocused(); // a ação sumiu: o foco vai para o play
+  await close(page);
+  await page.close();
+});
+
+test('o Tab vai do play ao cartão; Esc fecha cartão e Ajustes com o foco na página', async () => {
+  await sw.evaluate(() => chrome.storage.local.remove('hintAltClick'));
+  const { page } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  await expect(host.locator('.message')).toBeVisible();
+  await runInTab(page.url(), { type: 'focus' });
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab'); // próxima, anterior, Ajustes, fechar, Entendi
+  await expect(host.getByRole('button', { name: 'Entendi' })).toBeFocused();
+  await page.getByRole('heading', { name: 'Portal de Teste' }).click();
+  await page.keyboard.press('Escape');
+  await expect(host.locator('.message')).toBeHidden();
+  await expect.poll(hintSaved).toEqual({ hintAltClick: true });
+
+  await host.getByRole('button', { name: 'Ajustes' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(host.getByRole('dialog', { name: 'Ajustes' })).toBeVisible();
+  const link = page.getByRole('link', { name: 'poesia brasileira' });
+  await link.focus();
+  await page.keyboard.press('Escape');
+  await expect(host.getByRole('dialog', { name: 'Ajustes' })).toBeHidden();
+  await expect(link).toBeFocused(); // o foco da página não é puxado para o player
+  await close(page);
+  await page.close();
+});
+
+test('o download que falha oferece "Tentar de novo", que repete o download', async () => {
+  await sw.evaluate(() => chrome.storage.local.set({ e2eHf: 'http://127.0.0.1:1/', hintAltClick: true }));
+  const { page, state } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  await host.getByRole('button', { name: 'Ajustes' }).focus();
+  await page.keyboard.press('Enter');
+  await host.getByRole('button', { name: /Baixar a voz natural Kitten/ }).click();
+  await expect.poll(async () => (await state()).download).toBe('failed');
+  await page.keyboard.press('Escape');
+  await expect(host.locator('.message p')).toHaveText('Não deu para baixar a voz natural.');
+  await host.getByRole('button', { name: 'Tentar de novo' }).click();
+  await expect(host.locator('.message p')).toHaveText('Não deu para baixar a voz natural.'); // falhou de novo
+  await expect.poll(async () => (await state()).download).toBe('failed');
+  expect((await state()).playing).toBe(true); // a leitura anda e o cartão fica
+  await host.getByRole('button', { name: 'Entendi' }).click();
+  await expect(host.locator('.message')).toBeHidden();
+  await sw.evaluate(() => chrome.storage.local.remove('e2eHf'));
+  await close(page);
   await page.close();
 });
 

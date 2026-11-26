@@ -211,7 +211,7 @@
     "description": "Linha da voz natural nos Ajustes quando o download falha"
   },
   "naturalFailed": {
-    "message": "Não deu para baixar a voz natural. Tente de novo nos Ajustes.",
+    "message": "Não deu para baixar a voz natural.",
     "description": "Cartão de erro quando o download da voz natural falha"
   },
   "naturalReady": {

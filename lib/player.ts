@@ -50,7 +50,7 @@ export interface PlayerActions {
 
 export interface PlayerView {
   host: HTMLElement;
-  /** Põe o foco no play (atalho de teclado global). */
+  /** Põe o foco no play, ou na ação do cartão sem o que tocar (atalho de teclado global). */
   focus(): void;
   /** Área que o player ocupa na janela agora (pílula mais o painel ou cartão aberto). */
   dockRect(): DOMRect;
@@ -75,7 +75,8 @@ const STYLE = `
     --paper: #EEF1F7; --muted: #A9B3C7; --borda: #6E7A94; --marca: #FFD84D; --ambar: #FF9F1C; --erro: #FFB4A8;
     --float: 0 10px 30px rgba(15, 22, 40, .35), 0 0 0 1px rgba(255, 255, 255, .12);
     position: fixed; right: 16px; bottom: 16px; z-index: 2147483647;
-    display: flex; flex-direction: column; align-items: flex-end; gap: 12px;
+    /* A pílula vem primeiro no DOM, para o Tab ir do play às ações do cartão; na tela, os cartões ficam acima. */
+    display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 12px;
     width: min(316px, calc(100vw - 32px));
     color: var(--paper); color-scheme: dark; /* menus nativos no tema escuro */
     font: 13px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
@@ -189,6 +190,7 @@ const STYLE = `
   .message .action { margin-top: 10px; padding: 6px 12px; border-radius: 9999px; background: var(--ink-2);
     border: 1px solid var(--borda); }
   .message .action:hover { background: var(--ink-3); }
+  .message .action:not([hidden]) ~ .action { margin-left: 8px; }
 
   @media (prefers-reduced-motion: reduce) { .ring .fg, .pill, .status, .pill > .icon { transition: none; } .ring.done .fg { animation: none; } }
 `;
@@ -367,7 +369,7 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
   const gotIt = h('button', { className: 'action', type: 'button', textContent: t('hintGotIt'), hidden: true });
   const message = h('div', { className: 'card message', hidden: true }, messageText, retry, readPage, gotIt);
 
-  const dock = h('div', { className: 'dock' }, settings, message, pill);
+  const dock = h('div', { className: 'dock' }, pill, settings, message);
   dock.setAttribute('role', 'region');
   dock.setAttribute('aria-label', 'Fala Aí');
   root.append(dock, announcer);
@@ -476,16 +478,41 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
     hintDone = true;
     actions.hintSeen();
   }
-  // O "Entendi" dispensa a dica de primeiro uso ou um aviso.
-  gotIt.onclick = () => {
-    const hadFocus = root.activeElement === gotIt;
-    if (noticeShowing) actions.dismissNotice();
-    else endHint();
-    messageWanted = false;
-    message.hidden = true;
-    syncCollapse();
-    if (hadFocus) play.focus(); // o foco não se perde com o botão
-  };
+  /** O caminho de volta: o play; sem texto ou sem vozes (play desativado), a ação do cartão; senão, o ⚙. */
+  const primary = () => (!play.disabled ? play
+    : [retry, readPage, gotIt].find((b) => !b.hidden && !message.hidden) ?? gear);
+
+  /** Texto do cartão que a pessoa fechou; não volta até a mensagem mudar. */
+  let closed: string | null = null;
+  /** "Entendi" ou Esc: dispensa o aviso, a dica de primeiro uso ou fecha o cartão. */
+  function closeCard() {
+    const hadFocus = message.contains(root.activeElement);
+    if (noticeShowing) actions.dismissNotice(); // a próxima mensagem, se houver, toma o lugar
+    else {
+      if (hintShowing) endHint();
+      closed = messageText.textContent;
+      repaint();
+    }
+    if (hadFocus) primary().focus(); // o foco não se perde com o botão
+  }
+  gotIt.onclick = closeCard;
+
+  /** Esc: fecha os Ajustes ou o cartão. O cartão que é o único caminho de volta (play desativado, sem "Entendi") fica. */
+  function escape(): boolean {
+    if (!settings.hidden) {
+      const inside = root.activeElement !== null;
+      toggleSettings(false);
+      if (inside) gear.focus(); // com o foco na página, ele não é puxado para o player
+      return true;
+    }
+    if (message.hidden || (play.disabled && gotIt.hidden && (!retry.hidden || !readPage.hidden))) return false;
+    closeCard();
+    return true;
+  }
+  // Com o foco na página. Sem preventDefault: a página também recebe o Esc dela.
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !host.hidden && !e.defaultPrevented && !e.composedPath().includes(host)) escape();
+  });
 
   // ---------- foco: ao fechar, volta para onde estava antes de entrar no player ----------
   let returnFocus: HTMLElement | null = null;
@@ -550,10 +577,8 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
     const inSelect = target.tagName === 'SELECT';
     const onButton = target.tagName === 'BUTTON';
     let handled = true;
-    if (e.key === 'Escape' && !settings.hidden) {
-      toggleSettings(false);
-      gear.focus();
-    } else if (e.key === ' ' && !inSelect && !onButton) actions.togglePlay(); // num botão, o Espaço já o aciona
+    if (e.key === 'Escape') handled = escape();
+    else if (e.key === ' ' && !inSelect && !onButton) actions.togglePlay(); // num botão, o Espaço já o aciona
     else if (e.key === 'ArrowLeft' && !inSelect) actions.prev();
     else if (e.key === 'ArrowRight' && !inSelect) actions.next();
     else if ((e.key === '-' || e.key === '_') && !inSelect) flashRate(-1);
@@ -604,6 +629,7 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
 
   function update(s: PlayerState) {
     last = s;
+    const held = [retry, readPage, gotIt].find((b) => b === root.activeElement);
     watchStart(s.waiting);
     const speaking = s.playing && !s.paused;
     // Fim: a leitura chegou à última frase sozinha. O play vira "Ouvir de novo".
@@ -643,18 +669,20 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
     const m = s.card;
     const text = m ? cardText(m) : null;
     const alert = m && m.tone !== 'info' ? text : null; // erros e avisos são anunciados como estão
-    noticeShowing = m?.action === 'dismiss';
+    noticeShowing = m?.action === 'dismiss' || m?.action === 'retryOrDismiss';
     const showHint = !hintDone && m === null && s.playing;
     if (hintShowing && !showHint) endHint(); // outro cartão ou o ✕ tomou o lugar da dica
     hintShowing = showHint;
     const shown = showHint ? t(IS_MAC ? 'hintAltClickMac' : 'hintAltClickOther') : text;
     gotIt.hidden = !showHint && !noticeShowing;
-    messageWanted = shown !== null;
+    if (shown !== closed) closed = null;
+    messageWanted = shown !== null && closed === null;
     messageText.textContent = shown ?? '';
     message.classList.toggle('error', m?.tone === 'error');
-    retry.hidden = m?.action !== 'retry';
+    retry.hidden = m?.action !== 'retry' && m?.action !== 'retryOrDismiss';
     readPage.hidden = m?.action !== 'readPage';
     message.hidden = !messageWanted || !settings.hidden;
+    if (held && (held.hidden || message.hidden)) primary().focus(); // a ação sumiu: o foco não cai na página
     talking = speaking && !slow && flash === null; // preparando a voz ou mostrando a velocidade, a pílula fica aberta
     syncCollapse();
 
@@ -698,7 +726,7 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
     dockRect: () => (dock.classList.contains('collapsed') ? pill : dock).getBoundingClientRect(),
     focus() {
       host.hidden = false;
-      play.focus();
+      primary().focus();
       kbFocus = true; // atalho de teclado: abre a pílula mesmo que o navegador não marque o foco como visível
       syncCollapse();
     },

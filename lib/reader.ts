@@ -111,12 +111,19 @@ export function startReader(): void {
     return groups;
   }
 
+  let redownload: (() => void) | null = null;
+
   /** Leva ao Cartão o resultado de uma escolha de voz (seletor ou oferta) e redesenha. */
-  async function chosen(pending: Promise<ChooseResult>) {
+  async function chosen(pick: () => Promise<ChooseResult>) {
+    card.downloadStarted();
+    const pending = pick();
     showVoices(); // sem download a voz já trocou; com download, o seletor volta para a atual até ele terminar
     const result = await pending;
     if (result === 'switched') card.voiceChosen(); // a pessoa já escolheu: o aviso de troca de voz perdeu o sentido
-    else if (result === 'failed' || result === 'failed-first') card.downloadFailed(result === 'failed-first');
+    else if (result === 'failed' || result === 'failed-first') {
+      redownload = () => void chosen(pick); // "Tentar de novo" repete a mesma escolha
+      card.downloadFailed(result === 'failed-first');
+    }
     showVoices();
     render();
   }
@@ -222,7 +229,7 @@ export function startReader(): void {
         player!.host.hidden = true;
       },
       setRate: (rate) => setPref({ rate }),
-      setVoice: (voiceName) => void chosen(library.choose(voiceName, true)),
+      setVoice: (voiceName) => void chosen(() => library.choose(voiceName, true)),
       layoutChanged: (layout) => void browser.storage.local.set({ [layoutKey]: layout }),
       hintSeen: () => void browser.storage.local.set({ hintAltClick: true }),
       settingsOpened: () => {
@@ -230,11 +237,13 @@ export function startReader(): void {
         const r = s && doc ? rangeFor(doc, s.start, s.end) : null;
         if (r) scrollToRange(r); // tira a frase lida de baixo do painel
       },
-      retry: () => void retryVoices(),
+      retry: () => (card.message()?.kind === 'downloadFailed' ? redownload?.() : void retryVoices()),
       readPage: () => readDoc(pageDoc()),
-      downloadNeural: (model) => void chosen(library.adoptOffer(model)),
+      downloadNeural: (model) => void chosen(() => library.adoptOffer(model)),
       dismissNotice: () => {
-        card.dismissed();
+        // O erro de fala vem por cima dos avisos: o "Entendi" dispensa só o que está à vista.
+        if (card.message()?.kind === 'speechError') narration.dismissError();
+        else card.dismissed();
         render();
       },
     });

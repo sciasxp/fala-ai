@@ -14,6 +14,8 @@ const LOOKAHEAD = 3;
  * cache, baixar o modelo de novo. Sem nenhum sinal nesse tempo, o motor travou (iframe morto, por exemplo).
  */
 export const NEURAL_START_MS = 60_000;
+/** O erro de fala fica ao menos isto à vista: a frase seguinte começa na hora, e o aviso piscaria. */
+export const ERROR_MIN_MS = 6_000;
 /** Sem medição ainda: cerca de 14 caracteres por segundo a 1× (fala corrida em pt-BR). */
 const DEFAULT_CHARS_PER_MS = 14 / 1000;
 
@@ -25,7 +27,7 @@ export interface NarrationState {
   readonly paused: boolean;
   readonly rate: number;
   readonly voiceName: string;
-  /** Erro de fala (o motor falhou e a leitura seguiu); some quando a fala volta. */
+  /** Erro de fala (o motor falhou e a leitura seguiu); some quando a fala volta, passados `ERROR_MIN_MS`. */
   readonly error: 'speech' | null;
   /** Número da frase em fala; eventos de outro número são descartados. */
   readonly uttId: number;
@@ -61,6 +63,8 @@ export interface Narration {
   pause(): void;
   toggle(): void;
   stop(): void;
+  /** A pessoa dispensou o erro de fala. */
+  dismissError(): void;
   skip(delta: number): void;
   setRate(rate: number): void;
   setVolume(volume: number): void;
@@ -83,6 +87,7 @@ export function createNarration(deps: NarrationDeps): Narration {
     uttId: 0, started: false, heard: 0, heardMs: 0, wordEvents: 0, latencyMs: null as number | null, stalls: 0,
   };
   let startedAt = 0;
+  let errorAt = 0;
   let speakingSince: number | null = null;
   // Calibração do tempo restante: caracteres por ms na velocidade 1×, medidos nas frases ouvidas até o fim.
   let sentenceMs = 0;
@@ -93,6 +98,13 @@ export function createNarration(deps: NarrationDeps): Narration {
   let pendingNext = false;
 
   const text = () => sentences[st.i] ?? '';
+
+  /** A frase não pôde ser falada: avisa e segue para a próxima. */
+  function skipFailed() {
+    st.error = 'speech';
+    errorAt = Date.now();
+    nextSentence();
+  }
 
   function stopClock() {
     if (speakingSince !== null) {
@@ -174,11 +186,7 @@ export function createNarration(deps: NarrationDeps): Narration {
     clearTimeout(watchdog);
     neural.reset();
     const voice = deps.useSystemVoice();
-    if (!voice) {
-      st.error = 'speech';
-      nextSentence();
-      return;
-    }
+    if (!voice) return skipFailed();
     st.voiceName = voice;
     if (!st.paused) return speakCurrent();
     pendingNext = true; // pausada: o play fala a frase atual, já com a voz do sistema
@@ -249,6 +257,10 @@ export function createNarration(deps: NarrationDeps): Narration {
       deps.onWord(null);
       deps.onChange();
     },
+    dismissError() {
+      st.error = null;
+      deps.onChange();
+    },
     skip(delta) {
       if (!sentences.length) return;
       st.i = Math.max(0, Math.min(sentences.length - 1, st.i + delta));
@@ -273,7 +285,8 @@ export function createNarration(deps: NarrationDeps): Narration {
       if (st.i >= sentences.length) return;
       switch (e.type) {
         case 'start':
-          st.error = null; // a fala voltou: um erro de frase anterior não fica preso na tela
+          // A fala voltou: um erro de frase anterior não fica preso na tela, mas dá tempo de ser lido.
+          if (Date.now() - errorAt >= ERROR_MIN_MS) st.error = null;
           st.started = true;
           speakingSince = performance.now();
           armWatchdog();
@@ -307,8 +320,7 @@ export function createNarration(deps: NarrationDeps): Narration {
           if (engine === neural) return fallBack(e.errorMessage ?? '');
           // Mensagem técnica fica no console; a pessoa vê o que aconteceu e que a leitura continua.
           console.warn('Fala Aí: erro na fala', e.errorMessage);
-          st.error = 'speech';
-          nextSentence();
+          skipFailed();
           return;
       }
       deps.onChange();

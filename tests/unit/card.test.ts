@@ -4,7 +4,7 @@ import { createCard, type CardSource } from '../../lib/card';
 type Speech = { -readonly [K in keyof CardSource['narration']['state']]: CardSource['narration']['state'][K] };
 
 function setup() {
-  const speech: Speech = { i: 0, playing: false, started: false, error: null, heard: 0, heardMs: 0 };
+  const speech: Speech = { i: 0, playing: false, error: null, heard: 0, heardMs: 0 };
   const page = { total: 5, loading: false };
   const card = createCard({ narration: { state: speech }, total: () => page.total, loading: () => page.loading });
   return { card, speech, page };
@@ -41,27 +41,27 @@ describe('cartão: mensagens e o que as limpa', () => {
     expect(card.message()).toBeNull();
   });
 
-  it('1º download falhou: erro sem ação, até texto novo, play ou a fala voltar', () => {
+  it('1º download falhou: erro com "tentar de novo" e "entendi", até a pessoa agir', () => {
     const { card, speech } = setup();
+    for (const clear of ['dismissed', 'textLoaded', 'played', 'downloadStarted'] as const) {
+      card.downloadFailed(true);
+      expect(card.message()).toEqual({ kind: 'downloadFailed', tone: 'error', action: 'retryOrDismiss', first: true });
+      card[clear]();
+      expect(card.message(), clear).toBeNull();
+    }
     card.downloadFailed(true);
-    expect(card.message()).toEqual({ kind: 'downloadFailed', tone: 'error', action: null, first: true });
-    card.dismissed();
     card.closed();
     card.voiceChosen();
+    Object.assign(speech, { playing: true }); // a leitura anda: o cartão não some sozinho
     expect(kind(card)).toBe('downloadFailed');
-    card.textLoaded();
-    expect(card.message()).toBeNull();
-    card.downloadFailed(true);
-    card.played();
-    expect(card.message()).toBeNull();
+  });
 
+  it('"entendi" no erro de download dispensa só o que está à vista', () => {
+    const { card } = setup();
+    card.fellBack('Luciana');
     card.downloadFailed(true);
-    speech.playing = true; // tocando, mas a fala ainda não começou
-    expect(kind(card)).toBe('downloadFailed');
-    speech.started = true; // a fala voltou
-    expect(card.message()).toBeNull();
-    speech.playing = false; // pausar não traz o erro de volta
-    expect(card.message()).toBeNull();
+    card.dismissed();
+    expect(kind(card)).toBe('fallback');
   });
 
   it('download falhou com outro modelo baixado: aviso dispensável', () => {
@@ -70,7 +70,7 @@ describe('cartão: mensagens e o que as limpa', () => {
       card.downloadFailed(false);
       expect(card.message()).toEqual({ kind: 'downloadFailed', tone: 'warning', action: 'dismiss', first: false });
       card.played();
-      Object.assign(speech, { playing: true, started: true }); // o aviso não some quando a fala recomeça
+      Object.assign(speech, { playing: true }); // o aviso não some quando a fala recomeça
       expect(kind(card)).toBe('downloadFailed');
       card[clear]();
       expect(card.message(), clear).toBeNull();
@@ -90,10 +90,17 @@ describe('cartão: mensagens e o que as limpa', () => {
     }
   });
 
-  it('erro de fala: vem da Narração e segue a regra dela', () => {
+  it('download que recomeça não apaga os outros erros', () => {
+    const { card } = setup();
+    card.nothingSelected();
+    card.downloadStarted();
+    expect(kind(card)).toBe('nothingSelected');
+  });
+
+  it('erro de fala: vem da Narração, com "Entendi", e segue a regra dela', () => {
     const { card, speech } = setup();
     speech.error = 'speech';
-    expect(card.message()).toEqual({ kind: 'speechError', tone: 'error', action: null });
+    expect(card.message()).toEqual({ kind: 'speechError', tone: 'error', action: 'dismiss' });
     speech.error = null;
     expect(card.message()).toBeNull();
   });
@@ -167,16 +174,19 @@ describe('cartão: a ação sai do tipo da mensagem', () => {
     const { card } = setup();
     card.nothingSelected();
     card.downloadFailed(true);
-    expect(card.message()).toEqual({ kind: 'downloadFailed', tone: 'error', action: null, first: true });
+    expect(card.message()).toEqual({ kind: 'downloadFailed', tone: 'error', action: 'retryOrDismiss', first: true });
   });
 
-  it('"tentar de novo" só em "sem vozes"', () => {
+  it('cada erro leva a sua ação, sem herdar a do anterior', () => {
     const { card, speech } = setup();
     card.noVoices();
     card.downloadFailed(true);
-    expect(card.message()?.action).toBeNull();
+    expect(card.message()?.action).toBe('retryOrDismiss');
+    card.textLoaded();
+    card.nothingSelected();
+    expect(card.message()?.action).toBe('readPage');
     card.textLoaded();
     speech.error = 'speech';
-    expect(card.message()?.action).toBeNull();
+    expect(card.message()?.action).toBe('dismiss');
   });
 });
