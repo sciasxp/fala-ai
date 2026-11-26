@@ -125,11 +125,11 @@ describe('vozes naturais', () => {
 
   it('cada modelo baixa o modelo e as vozes dele; o padrão do idioma decide qual vem primeiro', () => {
     expect(MODELS.kokoro.files.map((f) => f.path)).toEqual([
-      'onnx/model_quantized.onnx', 'voices/pf_dora.bin', 'voices/pm_alex.bin', 'voices/ef_dora.bin', 'voices/am_michael.bin',
+      'model_dq8.onnx', 'voices/pf_dora.bin', 'voices/pm_alex.bin', 'voices/ef_dora.bin', 'voices/am_michael.bin',
       'voices/af_heart.bin',
     ]);
     expect(MODELS.kitten.files.map((f) => f.path)).toEqual(['kitten_tts_2_mini_int4.onnx', 'voices_pt.npz']);
-    expect(Math.round(downloadBytes('kokoro') / 1e6)).toBe(95);
+    expect(Math.round(downloadBytes('kokoro') / 1e6)).toBe(86);
     expect(Math.round(downloadBytes('kitten') / 1e6)).toBe(54);
     expect([modelForLang('pt-BR'), modelForLang('es'), modelForLang('en-US'), modelForLang('de')]).toEqual(['kitten', 'kokoro', 'kokoro', 'kitten']);
     expect(NEURAL_VOICES.map((v) => modelOf(v.voiceName.slice('neural:'.length)))).toEqual([...Array(4).fill('kitten'), ...Array(5).fill('kokoro')]);

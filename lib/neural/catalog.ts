@@ -56,12 +56,13 @@ const GEPARD_VOICE_BYTES = 32_768;
 export const KITTEN_VOICES_PATH = 'voices_pt.npz';
 
 export const MODELS: Record<ModelId, ModelAssets> = {
+  // Kokoro int8 só nos pesos (fase 13), exportado de bench/kokoro_dq8.py: o mesmo tempo do q8 no WASM e roda no WebGPU.
   kokoro: {
     cache: 'kokoro-v1',
-    base: 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped/resolve/dd4401a9add81ac692d20e240d22ec9dda82cc29/',
-    model: 'onnx/model_quantized.onnx',
+    base: 'https://huggingface.co/sciasxp/Kokoro-82M-v1.0-ONNX-dq8/resolve/038ad60cff22af586b6e4ac9dae6bf7d1f1a1926/',
+    model: 'model_dq8.onnx',
     files: [
-      { path: 'onnx/model_quantized.onnx', bytes: 92_361_055 },
+      { path: 'model_dq8.onnx', bytes: 83_072_428 },
       ...NEURAL_VOICES.filter((v) => modelOfVoice(v.voiceName) === 'kokoro').map((v) => ({ path: voicePath(voiceId(v)), bytes: KOKORO_VOICE_BYTES })),
     ],
   },

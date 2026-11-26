@@ -9,7 +9,7 @@ import type { NaturalModel, Session, SynthChunk } from '../../entrypoints/engine
 import { ortSession } from './ort-session';
 
 const DIR = 'bench/models/kokoro-web';
-const present = existsSync(`${DIR}/model_quantized.onnx`) && existsSync(`${DIR}/pf_dora.bin`);
+const present = existsSync(`${DIR}/model_dq8.onnx`) && existsSync(`${DIR}/pf_dora.bin`);
 const SENTENCES = [
   'Depois, ative o modo de desenvolvedor e selecione a pasta do projeto.',
   'Lá fora, a chuva caía devagar sobre os telhados de Ouro Preto.',
@@ -24,7 +24,7 @@ describe.skipIf(!present)('Kokoro q8 com o modelo local', () => {
   beforeAll(async () => {
     await initialize();
     // 4 threads só para o teste andar mais rápido.
-    const ort = await ortSession(`${DIR}/model_quantized.onnx`, 4);
+    const ort = await ortSession(`${DIR}/model_dq8.onnx`, 4);
     const session: Session = {
       async run(ids, style, speed) {
         const out = await ort.run(ids, style, speed);

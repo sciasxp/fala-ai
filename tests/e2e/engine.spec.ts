@@ -14,7 +14,7 @@ const KOKORO_DIR = path.resolve('bench/models/kokoro-web');
 const KITTEN_DIR = path.resolve('bench/models/kitten-mini');
 /** Caminho no Hugging Face → arquivo local. */
 const KOKORO_FILES: Record<string, string> = {
-  'onnx/model_quantized.onnx': path.join(KOKORO_DIR, 'model_quantized.onnx'),
+  'model_dq8.onnx': path.join(KOKORO_DIR, 'model_dq8.onnx'),
   ...Object.fromEntries(['pf_dora', 'pm_alex', 'ef_dora', 'am_michael', 'af_heart'].map((v) => [`voices/${v}.bin`, path.join(KOKORO_DIR, `${v}.bin`)])),
 };
 const KITTEN_FILES: Record<string, string> = {
@@ -175,7 +175,7 @@ test.describe('motor neural', () => {
     const dialog = host.getByRole('dialog', { name: 'Ajustes' });
     // Um botão por modelo, o padrão do idioma da página (pt-BR: Kitten) primeiro.
     await expect(dialog.locator('.natural span')).toHaveText('Voz natural: escolha um modelo');
-    await expect(dialog.locator('.natural button')).toHaveText(['Kitten (português) · 54 MB', 'Kokoro (português, espanhol, inglês) · 95 MB']);
+    await expect(dialog.locator('.natural button')).toHaveText(['Kitten (português) · 54 MB', 'Kokoro (português, espanhol, inglês) · 86 MB']);
     await dialog.getByRole('button', { name: 'Baixar a voz natural Kitten (português), 54 MB' }).click();
     await expect(dialog.locator('.natural span')).toHaveText(/^Baixando a voz natural… \d+%$/);
     await expect(host.locator('.status')).toHaveText(/^Voz natural: \d+%$/);
@@ -184,7 +184,7 @@ test.describe('motor neural', () => {
     await expect.poll(async () => (await state()).download, { timeout: 60_000 }).toBe('ready');
     await expect(host.getByRole('status')).toHaveText('Voz natural pronta');
     // O outro modelo continua oferecido.
-    await expect(dialog.locator('.natural button')).toHaveText(['Kokoro (português, espanhol, inglês) · 95 MB']);
+    await expect(dialog.locator('.natural button')).toHaveText(['Kokoro (português, espanhol, inglês) · 86 MB']);
     expect(await h.sw.evaluate(() => chrome.storage.local.get(['neuralModel', 'neuralModels', 'voice:pt', 'voice:es', 'voice:en']))).toEqual({
       neuralModel: 'ready', neuralModels: ['kitten'], 'voice:pt': 'neural:kt_beatriz',
     });
@@ -203,8 +203,9 @@ test.describe('motor neural', () => {
     await host.getByRole('button', { name: 'Reproduzir' }).click();
     await expect.poll(async () => (await engineTrace()).some((l) => / word$/.test(l)), { timeout: 30_000 }).toBe(true);
     expect(page.frames().some((f) => f.url().endsWith('/engine.html'))).toBe(false); // no Chrome, o motor é o offscreen
-    // O offscreen é cross-origin isolated (COOP/COEP no manifesto): 1 worker com threads no WASM (fase 9).
-    expect(await engineTrace()).toEqual(expect.arrayContaining([expect.stringMatching(/ pool kitten: 1 worker\(s\) × [2-4] thread\(s\)$/)]));
+    // Com GPU, o Kitten vai ao WebGPU (fase 13). Sem ela, o offscreen cross-origin isolated (COOP/COEP no manifesto)
+    // tem 1 worker com threads no WASM (fase 9).
+    expect(await engineTrace()).toEqual(expect.arrayContaining([expect.stringMatching(/ pool kitten: (webgpu|1 worker\(s\) × [2-4] thread\(s\))$/)]));
     expect((await state()).error).toBeNull();
     expect(remote).toEqual([]);
     await page.close();
@@ -249,7 +250,7 @@ test.describe('motor neural', () => {
     expect(await state()).toMatchObject({ download: 'ready', error: null });
     await expect(host.getByRole('dialog', { name: 'Ajustes' }).locator('.natural')).toBeHidden(); // não resta modelo a baixar
     expect(await h.sw.evaluate(() => chrome.storage.local.get(['neuralModels', 'voice:pt']))).toEqual({ neuralModels: ['kitten', 'kokoro'], 'voice:pt': 'neural:pf_dora' });
-    for (const file of ['onnx/model_quantized.onnx', 'voices/pf_dora.bin']) expect(served.slice(before).filter((p) => p === file), file).toHaveLength(1);
+    for (const file of ['model_dq8.onnx', 'voices/pf_dora.bin']) expect(served.slice(before).filter((p) => p === file), file).toHaveLength(1);
     await page.close();
   });
 

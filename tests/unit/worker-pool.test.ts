@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { WorkerRequest, WorkerResponse } from '../../entrypoints/engine/worker';
-import { createWorkerPool, reopening, type WorkerLike } from '../../entrypoints/engine/worker-pool';
+import type { WorkerRequest, WorkerResponse } from '../../entrypoints/engine/worker-serve';
+import type { Session } from '../../entrypoints/engine/models/model';
+import { createWorkerPool, reopening, withFallback, type WorkerLike } from '../../entrypoints/engine/worker-pool';
 
 class FakeWorker implements WorkerLike {
   onmessage: WorkerLike['onmessage'] = null;
@@ -173,5 +174,60 @@ describe('pool de workers: reabertura', () => {
     t.state.fail = false;
     await t.session();
     expect(t.workers).toHaveLength(2);
+  });
+});
+
+describe('withFallback', () => {
+  /** Uma sessão que devolve `value` no áudio, ou falha. */
+  function fake(value: number, failing = false) {
+    const calls: bigint[][] = [];
+    return {
+      calls,
+      async run(ids: BigInt64Array, _style: Float32Array, _speed: number) {
+        calls.push([...ids]);
+        // Como o pool de verdade, que transfere o buffer ao worker.
+        structuredClone(ids.buffer, { transfer: [ids.buffer as ArrayBuffer] });
+        if (failing) throw new Error('GPU perdida');
+        return { audio: new Float32Array([value]), durations: new Float32Array([1]) };
+      },
+    };
+  }
+  const run = async (s: Session) => (await s.run(new BigInt64Array([7n]), new Float32Array([0]), 1)).audio[0];
+
+  it('usa a GPU enquanto ela responde, sem abrir o WASM', async () => {
+    let opened = 0;
+    const s = await withFallback(async () => fake(1), async () => (opened++, fake(2)), () => {});
+    expect(await run(s)).toBe(1);
+    expect(opened).toBe(0);
+  });
+
+  it('se a GPU não abre, entrega o WASM e avisa', async () => {
+    const why: string[] = [];
+    const s = await withFallback(() => Promise.reject(new Error('sem GPU')), async () => fake(2), (e) => why.push((e as Error).message));
+    expect(await run(s)).toBe(2);
+    expect(why).toEqual(['sem GPU']);
+  });
+
+  it('um trecho que falha na GPU é refeito no WASM, e os seguintes também, com um aviso só', async () => {
+    const gpu = fake(1, true);
+    const cpu = fake(2);
+    let opened = 0;
+    let warned = 0;
+    const s = await withFallback(async () => gpu, async () => (opened++, cpu), () => warned++);
+    expect(await Promise.all([run(s), run(s)])).toEqual([2, 2]);
+    expect(await run(s)).toBe(2);
+    expect(cpu.calls).toEqual([[7n], [7n], [7n]]);
+    expect(gpu.calls).toHaveLength(2);
+    expect([opened, warned]).toEqual([1, 1]);
+  });
+
+  it('se o WASM não abre depois da falha, o trecho seguinte tenta abrir de novo', async () => {
+    let opened = 0;
+    const s = await withFallback(async () => fake(1, true), async () => {
+      if (!opened++) throw new Error('sem memória');
+      return fake(2);
+    }, () => {});
+    await expect(run(s)).rejects.toThrow('sem memória');
+    expect(await run(s)).toBe(2);
   });
 });
