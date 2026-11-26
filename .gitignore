@@ -32,3 +32,12 @@ bench/escuta-r9/clips
 bench/escuta-r9/clips.js
 bench/escuta-r10/clips
 bench/escuta-r10/clips.js
+bench/escuta-r3/
+bench/escuta-r9/
+bench/escuta-r10/
+bench/gen3.py
+bench/gen9.py
+bench/gen10.py
+bench/omnivoice_fp16.py
+bench/browser/omnivoice-rtf.mjs
+bench/browser/omnivoice-webgpu.html
