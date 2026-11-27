@@ -83,6 +83,7 @@ Banca 15, um ouvinte, em pares, com o Kitten pelo caminho do produto: o espeak e
 | Kitten pelo espeak × Michael (Kokoro) | 11 × 1 (p = 0,006) |
 
 O espeak basta: o porte do léxico do misaki não é preciso. Entraram `kt_grace` e `kt_vincent` (en-US), com o
-`voices_en.npz` no download do Kitten (60 MB) e a voz `lang/gmw/en-US` no pacote do espeak. A voz padrão do inglês
-continua a Michael, mas, pela regra da biblioteca de vozes (baixar um modelo faz da primeira voz dele em cada idioma a
-preferida), quem baixa o Kitten passa a ouvir inglês com a Grace. Gerador: `bench/gen15.py` e `bench/browser/r15.bench.ts`.
+`voices_en.npz` no download do Kitten (60 MB) e a voz `lang/gmw/en-US` no pacote do espeak. Em seguida, a Grace passou a
+ser a voz padrão do inglês (era a Michael), e o Kitten, o primeiro modelo oferecido em páginas em inglês. A regra da
+biblioteca de vozes não mudou: baixar um modelo faz da primeira voz dele em cada idioma a preferida, então quem baixa o
+Kokoro depois passa a ouvir inglês com a Michael. Gerador: `bench/gen15.py` e `bench/browser/r15.bench.ts`.

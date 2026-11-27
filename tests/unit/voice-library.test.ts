@@ -292,8 +292,11 @@ describe('biblioteca: ofertas', () => {
     expect(pt.library.offers().map((o) => o.model)).toEqual(['kitten', 'kokoro']);
     const en = setup({ lang: 'en-US' });
     await en.library.loadPrefs();
-    expect(en.library.offers().map((o) => o.model)).toEqual(['kokoro', 'kitten']);
+    expect(en.library.offers().map((o) => o.model)).toEqual(['kitten', 'kokoro']);
     expect(en.library.offers()[0]!.bytes).toBeGreaterThan(0);
+    const es = setup({ lang: 'es-ES' });
+    await es.library.loadPrefs();
+    expect(es.library.offers().map((o) => o.model)).toEqual(['kokoro', 'kitten']);
   });
 
   it('modelo baixado sai das ofertas', async () => {
