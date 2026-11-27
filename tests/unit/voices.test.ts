@@ -96,8 +96,8 @@ describe('vozes naturais', () => {
   it('rótulo: nome, "Natural" e região', () => {
     expect(NEURAL_VOICES.map((x) => voiceLabel(x))).toEqual([
       'Beatriz (Natural, Brasil)', 'Camila (Natural, Brasil)', 'Rafael (Natural, Brasil)', 'Thiago (Natural, Brasil)',
-      'Dora (Natural, Brasil)', 'Alex (Natural, Brasil)', 'Dora (Natural, Espanha)', 'Michael (Natural, Estados Unidos)',
-      'Heart (Natural, Estados Unidos)', 'Grace (Natural, Estados Unidos)', 'Vincent (Natural, Estados Unidos)',
+      'Dora (Natural, Brasil)', 'Alex (Natural, Brasil)', 'Dora (Natural, Espanha)', 'Grace (Natural, Estados Unidos)',
+      'Michael (Natural, Estados Unidos)', 'Heart (Natural, Estados Unidos)', 'Vincent (Natural, Estados Unidos)',
     ]);
     expect(isQuality(NEURAL_VOICES[0]!)).toBe(true);
   });
@@ -109,7 +109,7 @@ describe('vozes naturais', () => {
     ]);
     expect(names(more)).toEqual([
       ['neural:ef_dora'],
-      ['neural:am_michael', 'neural:af_heart', 'neural:kt_grace', 'neural:kt_vincent', 'Samantha (Enhanced)'],
+      ['neural:kt_grace', 'neural:am_michael', 'neural:af_heart', 'neural:kt_vincent', 'Samantha (Enhanced)'],
     ]);
   });
 
@@ -131,8 +131,8 @@ describe('vozes naturais', () => {
     expect(MODELS.kitten.files.map((f) => f.path)).toEqual(['kitten_tts_2_mini_int4.onnx', 'voices_pt.npz', 'voices_en.npz']);
     expect(Math.round(downloadBytes('kokoro') / 1e6)).toBe(86);
     expect(Math.round(downloadBytes('kitten') / 1e6)).toBe(60);
-    expect([modelForLang('pt-BR'), modelForLang('es'), modelForLang('en-US'), modelForLang('de')]).toEqual(['kitten', 'kokoro', 'kokoro', 'kitten']);
-    expect(NEURAL_VOICES.map((v) => modelOf(v.voiceName.slice('neural:'.length)))).toEqual([...Array(4).fill('kitten'), ...Array(5).fill('kokoro'), 'kitten', 'kitten']);
+    expect([modelForLang('pt-BR'), modelForLang('es'), modelForLang('en-US'), modelForLang('de')]).toEqual(['kitten', 'kokoro', 'kitten', 'kitten']);
+    expect(NEURAL_VOICES.map((v) => modelOf(v.voiceName.slice('neural:'.length)))).toEqual([...Array(4).fill('kitten'), ...Array(3).fill('kokoro'), 'kitten', 'kokoro', 'kokoro', 'kitten']);
   });
 
 });

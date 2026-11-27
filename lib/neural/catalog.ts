@@ -15,15 +15,15 @@ export const GEPARD_DEV = import.meta.env.MODE === 'development' || import.meta.
 /** Vozes naturais (Kitten em pt-BR e en-US, Kokoro). Entram na lista depois do download do modelo; destacam cada palavra. */
 export const NEURAL_VOICES: VoiceInfo[] = [
   ['kt_beatriz', 'pt-BR'], ['kt_camila', 'pt-BR'], ['kt_rafael', 'pt-BR'], ['kt_thiago', 'pt-BR'],
-  ['pf_dora', 'pt-BR'], ['pm_alex', 'pt-BR'], ['ef_dora', 'es-ES'], ['am_michael', 'en-US'],
-  ['af_heart', 'en-US'], ['kt_grace', 'en-US'], ['kt_vincent', 'en-US'],
+  ['pf_dora', 'pt-BR'], ['pm_alex', 'pt-BR'], ['ef_dora', 'es-ES'], ['kt_grace', 'en-US'],
+  ['am_michael', 'en-US'], ['af_heart', 'en-US'], ['kt_vincent', 'en-US'],
   // Gepard: a voz de desenvolvimento (OmniVoice, CC-BY-NC) não vai para a loja nem para o Hugging Face; só aparece nos
   // builds de desenvolvimento e vem do servidor local (bench/serve_cors.py). A voz gravada para distribuir entra aqui.
   ...(GEPARD_DEV ? [['gp_dev', 'pt-BR']] : []),
 ].map(([id, lang]) => ({ voiceName: NEURAL_PREFIX + id, lang: lang!, remote: false, eventTypes: ['start', 'word', 'end', 'error'] }));
 
-/** Voz natural padrão de cada idioma do produto, depois do download. Em inglês, a Michael (banca de 2026-11-24). */
-export const NEURAL_DEFAULT: Record<string, string> = { pt: 'neural:kt_beatriz', es: 'neural:ef_dora', en: 'neural:am_michael' };
+/** Voz natural padrão de cada idioma do produto, depois do download. Em inglês, a Grace (banca 15). */
+export const NEURAL_DEFAULT: Record<string, string> = { pt: 'neural:kt_beatriz', es: 'neural:ef_dora', en: 'neural:kt_grace' };
 
 export type ModelId = 'kokoro' | 'kitten' | 'gepard';
 
