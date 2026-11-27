@@ -97,7 +97,7 @@ describe('vozes naturais', () => {
     expect(NEURAL_VOICES.map((x) => voiceLabel(x))).toEqual([
       'Beatriz (Natural, Brasil)', 'Camila (Natural, Brasil)', 'Rafael (Natural, Brasil)', 'Thiago (Natural, Brasil)',
       'Dora (Natural, Brasil)', 'Alex (Natural, Brasil)', 'Dora (Natural, Espanha)', 'Michael (Natural, Estados Unidos)',
-      'Heart (Natural, Estados Unidos)',
+      'Heart (Natural, Estados Unidos)', 'Grace (Natural, Estados Unidos)', 'Vincent (Natural, Estados Unidos)',
     ]);
     expect(isQuality(NEURAL_VOICES[0]!)).toBe(true);
   });
@@ -109,7 +109,7 @@ describe('vozes naturais', () => {
     ]);
     expect(names(more)).toEqual([
       ['neural:ef_dora'],
-      ['neural:am_michael', 'neural:af_heart', 'Samantha (Enhanced)'],
+      ['neural:am_michael', 'neural:af_heart', 'neural:kt_grace', 'neural:kt_vincent', 'Samantha (Enhanced)'],
     ]);
   });
 
@@ -128,11 +128,11 @@ describe('vozes naturais', () => {
       'model_dq8.onnx', 'voices/pf_dora.bin', 'voices/pm_alex.bin', 'voices/ef_dora.bin', 'voices/am_michael.bin',
       'voices/af_heart.bin',
     ]);
-    expect(MODELS.kitten.files.map((f) => f.path)).toEqual(['kitten_tts_2_mini_int4.onnx', 'voices_pt.npz']);
+    expect(MODELS.kitten.files.map((f) => f.path)).toEqual(['kitten_tts_2_mini_int4.onnx', 'voices_pt.npz', 'voices_en.npz']);
     expect(Math.round(downloadBytes('kokoro') / 1e6)).toBe(86);
-    expect(Math.round(downloadBytes('kitten') / 1e6)).toBe(54);
+    expect(Math.round(downloadBytes('kitten') / 1e6)).toBe(60);
     expect([modelForLang('pt-BR'), modelForLang('es'), modelForLang('en-US'), modelForLang('de')]).toEqual(['kitten', 'kokoro', 'kokoro', 'kitten']);
-    expect(NEURAL_VOICES.map((v) => modelOf(v.voiceName.slice('neural:'.length)))).toEqual([...Array(4).fill('kitten'), ...Array(5).fill('kokoro')]);
+    expect(NEURAL_VOICES.map((v) => modelOf(v.voiceName.slice('neural:'.length)))).toEqual([...Array(4).fill('kitten'), ...Array(5).fill('kokoro'), 'kitten', 'kitten']);
   });
 
 });

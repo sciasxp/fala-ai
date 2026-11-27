@@ -20,6 +20,7 @@ const KOKORO_FILES: Record<string, string> = {
 const KITTEN_FILES: Record<string, string> = {
   'kitten_tts_2_mini_int4.onnx': path.join(KITTEN_DIR, 'kitten_tts_2_mini_int4.onnx'),
   'voices_pt.npz': path.join(KITTEN_DIR, 'voices_pt.npz'),
+  'voices_en.npz': path.join(KITTEN_DIR, 'voices_en.npz'),
 };
 const FILES: Record<string, string> = { ...KOKORO_FILES, ...KITTEN_FILES };
 const present = Object.values(FILES).every((f) => existsSync(f));
@@ -146,7 +147,13 @@ test.describe('motor neural', () => {
       return (await engine.synth('Ele demorou a responder.', 'pt-BR', 'kt_beatriz', 1)).length;
     });
     expect(n).toBe(1);
-    await expect.poll(keys).toEqual(expect.arrayContaining(['kitten_tts_2_mini_int4.onnx', 'voices_pt.npz']));
+    // A voz em inglês: o .npz dela e a voz en-US do espeak, que vão no pacote da extensão.
+    const en = await frame.evaluate(async () => {
+      const engine = (globalThis as unknown as { falaEngine: { synth(...a: unknown[]): Promise<{ events: unknown[] }[]> } }).falaEngine;
+      return (await engine.synth('He took a while to answer.', 'en-US', 'kt_grace', 1))[0]!.events.length;
+    });
+    expect(en).toBe(6);
+    await expect.poll(keys).toEqual(expect.arrayContaining(['kitten_tts_2_mini_int4.onnx', 'voices_pt.npz', 'voices_en.npz']));
     await expect.poll(keys).not.toContain('kitten_tts_2_mini.onnx');
     await page.close();
   });
@@ -178,8 +185,8 @@ test.describe('motor neural', () => {
     const dialog = host.getByRole('dialog', { name: 'Ajustes' });
     // Um botão por modelo, o padrão do idioma da página (pt-BR: Kitten) primeiro.
     await expect(dialog.locator('.natural span')).toHaveText('Voz natural: escolha um modelo');
-    await expect(dialog.locator('.natural button')).toHaveText(['Kitten (português) · 54 MB', 'Kokoro (português, espanhol, inglês) · 86 MB']);
-    await dialog.getByRole('button', { name: 'Baixar a voz natural Kitten (português), 54 MB' }).click();
+    await expect(dialog.locator('.natural button')).toHaveText(['Kitten (português e inglês) · 60 MB', 'Kokoro (português, espanhol, inglês) · 86 MB']);
+    await dialog.getByRole('button', { name: 'Baixar a voz natural Kitten (português e inglês), 60 MB' }).click();
     await expect(dialog.locator('.natural span')).toHaveText(/^Baixando a voz natural… \d+%$/);
     await expect(host.locator('.status')).toHaveText(/^Voz natural: \d+%$/);
     await expect(host.getByRole('combobox', { name: 'Voz' })).toBeFocused(); // o botão sumiu e o foco não se perdeu
@@ -189,7 +196,7 @@ test.describe('motor neural', () => {
     // O outro modelo continua oferecido.
     await expect(dialog.locator('.natural button')).toHaveText(['Kokoro (português, espanhol, inglês) · 86 MB']);
     expect(await h.sw.evaluate(() => chrome.storage.local.get(['neuralModel', 'neuralModels', 'voice:pt', 'voice:es', 'voice:en']))).toEqual({
-      neuralModel: 'ready', neuralModels: ['kitten'], 'voice:pt': 'neural:kt_beatriz',
+      neuralModel: 'ready', neuralModels: ['kitten'], 'voice:pt': 'neural:kt_beatriz', 'voice:en': 'neural:kt_grace',
     });
     expect((await state()).voiceName).toBe('neural:kt_beatriz');
     const select = host.getByRole('combobox', { name: 'Voz' });

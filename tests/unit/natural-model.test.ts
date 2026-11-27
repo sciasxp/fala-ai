@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createKitten } from '../../entrypoints/engine/models/kitten';
 import { createKokoro } from '../../entrypoints/engine/models/kokoro';
 import type { Session } from '../../entrypoints/engine/models/model';
-import { KITTEN_VOICES_PATH, voicePath } from '../../lib/neural/catalog';
+import { KITTEN_VOICES_EN_PATH, KITTEN_VOICES_PATH, voicePath } from '../../lib/neural/catalog';
 import type { Clause } from '../../lib/neural/kokoro';
 import { npz } from './npz';
 
@@ -191,7 +191,19 @@ describe('Kitten', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('só pt-BR: qualquer idioma passa pelo espeak pt-br e pelo normalizador pt', async () => {
+  it('voz em inglês: o .npz, o espeak e o normalizador são os do inglês, com os símbolos do misaki', async () => {
+    const paths: string[] = [];
+    const { model, espeakVoices, phonemized } = kitten(async (path) => {
+      paths.push(path);
+      return npz({ grace: rows(60) });
+    });
+    await model.synth('It cost $5.', 'pt-BR', 'kt_grace', 1);
+    expect(paths).toEqual([KITTEN_VOICES_EN_PATH]);
+    expect(espeakVoices).toEqual(['en-us']);
+    expect(phonemized[0]).not.toContain('$');
+  });
+
+  it('voz em português: qualquer idioma passa pelo espeak pt-br e pelo normalizador pt', async () => {
     const { model, espeakVoices, phonemized } = kitten();
     await model.synth('Custou R$ 5.', 'en-US', 'kt_beatriz', 1);
     expect(espeakVoices).toEqual(['pt-br']);

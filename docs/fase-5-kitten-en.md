@@ -71,3 +71,18 @@ Plano para dar ao inglês as vozes do Kitten 2 mini, ao lado das do Kokoro (hoje
 
 **Passos 3 a 5 suspensos** pelo resultado do passo 1: o Kitten não fica à frente do Kokoro em inglês. A medida do
 passo 2 continua válida se o assunto voltar (por exemplo, com outra versão do Kitten).
+
+## Retomada (2026-11-27): Grace e Vincent na extensão
+
+Banca 15, um ouvinte, em pares, com o Kitten pelo caminho do produto: o espeak en-us do pacote com o mapa do
+`EspeakFallback` do misaki (o candidato (a), com o mapa certo) e o normalizador en.
+
+| Comparação (12 pares cada) | Resultado |
+|---|---|
+| espeak × fonemas de referência | 7 × 0, 5 iguais (p = 0,016); sem en4 e en5, em que o normalizador também difere, 3 × 0 |
+| Kitten pelo espeak × Michael (Kokoro) | 11 × 1 (p = 0,006) |
+
+O espeak basta: o porte do léxico do misaki não é preciso. Entraram `kt_grace` e `kt_vincent` (en-US), com o
+`voices_en.npz` no download do Kitten (60 MB) e a voz `lang/gmw/en-US` no pacote do espeak. A voz padrão do inglês
+continua a Michael, mas, pela regra da biblioteca de vozes (baixar um modelo faz da primeira voz dele em cada idioma a
+preferida), quem baixa o Kitten passa a ouvir inglês com a Grace. Gerador: `bench/gen15.py` e `bench/browser/r15.bench.ts`.

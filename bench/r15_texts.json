@@ -1,0 +1,8 @@
+{
+  "en1": ["On July 20, 1969, Apollo 11 landed on the Moon after a journey of about 384,000 kilometers.", "Neil Armstrong stepped out of the lunar module six hours later."],
+  "en2": ["Before you deploy, run the test suite and check the CI logs.", "If the build fails, don't panic: most errors come from a missing environment variable."],
+  "en3": ["\"Are you coming tomorrow?\" asked Joanna, without looking up from her book.", "Kevin shrugged, closed the door behind him, and walked slowly toward the old train station."],
+  "en4": ["I read the report yesterday, and I will read it again tonight.", "Dr. Patel says the new plan costs $2.5 million and could lead to lower prices for people who live in rural areas."],
+  "en5": ["Dr. Alvarez joined the lab in 1987, during the boom of the 1980s.", "Her team raised $3.75 million vs. a goal of $2 million, e.g. from Mrs. Chen, who still lives on Main St."],
+  "eg2": ["When Maria opened the door, the house was completely dark.", "She called her brother twice, but nobody answered.", "That was when she heard a muffled laugh coming from the kitchen."]
+}
