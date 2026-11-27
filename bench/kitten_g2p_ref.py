@@ -17,8 +17,8 @@ from kittenml import KittenTTS
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / 'models' / 'kitten-mini'
-# A voz pt-br, as tabelas que toda voz usa e o en_dict, que o espeak tenta abrir mesmo em pt.
-ESPEAK_FILES = ['phontab', 'phondata', 'phonindex', 'intonations', 'pt_dict', 'en_dict', 'lang/roa/pt-BR']
+# As vozes pt-br e en-US, as tabelas que toda voz usa e o en_dict, que o espeak tenta abrir mesmo em pt.
+ESPEAK_FILES = ['phontab', 'phondata', 'phonindex', 'intonations', 'pt_dict', 'en_dict', 'lang/roa/pt-BR', 'lang/gmw/en-US']
 
 assert importlib.metadata.version('espeakng_loader') == '0.2.4', importlib.metadata.version('espeakng_loader')
 src = Path(espeakng_loader.get_data_path())

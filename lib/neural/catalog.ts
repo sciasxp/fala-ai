@@ -12,11 +12,11 @@ export const isNeuralVoice = (voiceName: string) => voiceName.startsWith(NEURAL_
 /** Builds em que a voz de desenvolvimento do gepard aparece (`wxt` e `wxt build --mode gepard`). */
 export const GEPARD_DEV = import.meta.env.MODE === 'development' || import.meta.env.MODE === 'gepard';
 
-/** Vozes naturais (Kitten em pt-BR, Kokoro). Entram na lista depois do download do modelo; destacam cada palavra. */
+/** Vozes naturais (Kitten em pt-BR e en-US, Kokoro). Entram na lista depois do download do modelo; destacam cada palavra. */
 export const NEURAL_VOICES: VoiceInfo[] = [
   ['kt_beatriz', 'pt-BR'], ['kt_camila', 'pt-BR'], ['kt_rafael', 'pt-BR'], ['kt_thiago', 'pt-BR'],
   ['pf_dora', 'pt-BR'], ['pm_alex', 'pt-BR'], ['ef_dora', 'es-ES'], ['am_michael', 'en-US'],
-  ['af_heart', 'en-US'],
+  ['af_heart', 'en-US'], ['kt_grace', 'en-US'], ['kt_vincent', 'en-US'],
   // Gepard: a voz de desenvolvimento (OmniVoice, CC-BY-NC) não vai para a loja nem para o Hugging Face; só aparece nos
   // builds de desenvolvimento e vem do servidor local (bench/serve_cors.py). A voz gravada para distribuir entra aqui.
   ...(GEPARD_DEV ? [['gp_dev', 'pt-BR']] : []),
@@ -53,7 +53,9 @@ const KOKORO_VOICE_BYTES = 522_240;
 /** Cada voz do Gepard: 8 × 1024 floats de 4 bytes. */
 const GEPARD_VOICE_BYTES = 32_768;
 
+/** As vozes do Kitten em cada idioma que ele fala aqui. */
 export const KITTEN_VOICES_PATH = 'voices_pt.npz';
+export const KITTEN_VOICES_EN_PATH = 'voices_en.npz';
 
 export const MODELS: Record<ModelId, ModelAssets> = {
   // Kokoro int8 só nos pesos (fase 13), exportado de bench/kokoro_dq8.py: o mesmo tempo do q8 no WASM e roda no WebGPU.
@@ -66,7 +68,7 @@ export const MODELS: Record<ModelId, ModelAssets> = {
       ...NEURAL_VOICES.filter((v) => modelOfVoice(v.voiceName) === 'kokoro').map((v) => ({ path: voicePath(voiceId(v)), bytes: KOKORO_VOICE_BYTES })),
     ],
   },
-  // Kitten 2 mini int4 (fase 8: soa igual ao int8 e baixa 35 MB a menos); o .npz tem as 13 vozes pt (as 4 do catálogo e mais 9 em inglês).
+  // Kitten 2 mini int4 (fase 8: soa igual ao int8 e baixa 35 MB a menos); um .npz de vozes por idioma.
   kitten: {
     cache: 'kitten-mini-v1',
     base: 'https://huggingface.co/KittenML/kitten-tts-2-mini/resolve/8e89ae2a718ee4bb893c67d67657e520e6112faf/',
@@ -74,6 +76,7 @@ export const MODELS: Record<ModelId, ModelAssets> = {
     files: [
       { path: 'kitten_tts_2_mini_int4.onnx', bytes: 47_468_831 },
       { path: KITTEN_VOICES_PATH, bytes: 6_792_306 },
+      { path: KITTEN_VOICES_EN_PATH, bytes: 5_747_328 },
     ],
   },
   // Gepard 1.0 em ONNX (bench/gepard_onnx.py): o passo depende do navegador (gepardFiles); a tabela de embeddings de

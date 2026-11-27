@@ -237,8 +237,8 @@
     }
   },
   "naturalModelKitten": {
-    "message": "Kitten (portugués)",
-    "description": "Nome do modelo de voz natural Kitten, que só fala português"
+    "message": "Kitten (portugués e inglés)",
+    "description": "Nome do modelo de voz natural Kitten, que fala português e inglês"
   },
   "naturalModelKokoro": {
     "message": "Kokoro (portugués, español, inglés)",
