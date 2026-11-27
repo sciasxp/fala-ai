@@ -193,6 +193,7 @@ test.describe('motor neural', () => {
 
     await expect.poll(async () => (await state()).download, { timeout: 60_000 }).toBe('ready');
     await expect(host.getByRole('status')).toHaveText('Voz natural pronta');
+    await expect(host.locator('.status')).toHaveText('Voz natural pronta'); // o fecho também à vista, na pílula
     // O outro modelo continua oferecido.
     await expect(dialog.locator('.natural button')).toHaveText(['Kokoro (português, espanhol, inglês) · 86 MB']);
     expect(await h.sw.evaluate(() => chrome.storage.local.get(['neuralModel', 'neuralModels', 'voice:pt', 'voice:es', 'voice:en']))).toEqual({

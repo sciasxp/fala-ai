@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { needsScroll, type Box } from '../../lib/viewport';
+import { needsScroll, scrollsPage, type Box } from '../../lib/viewport';
 
 const box = (left: number, top: number, right: number, bottom: number): Box => ({ left, top, right, bottom });
 const H = 800;
@@ -31,5 +31,24 @@ describe('needsScroll', () => {
 
   it('frase sem retângulos (texto escondido) não rola', () => {
     expect(needsScroll([], dock, H)).toBe(false);
+  });
+});
+
+describe('scrollsPage', () => {
+  // Sem DOM nos testes: o alvo só precisa responder ao closest.
+  const at = (inField: boolean) => ({ closest: () => (inField ? {} : null) }) as unknown as Element;
+
+  it('as teclas de rolagem rolam a página fora de campos de texto', () => {
+    for (const key of ['PageDown', 'PageUp', 'Home', 'End', 'ArrowDown', 'ArrowUp', ' ']) expect(scrollsPage(key, at(false))).toBe(true);
+    expect(scrollsPage('PageDown', null)).toBe(true);
+  });
+
+  it('num campo de texto a tecla edita em vez de rolar', () => {
+    expect(scrollsPage(' ', at(true))).toBe(false);
+    expect(scrollsPage('End', at(true))).toBe(false);
+  });
+
+  it('as outras teclas não rolam', () => {
+    for (const key of ['ArrowLeft', 'ArrowRight', 'Enter', 'Tab', 'a']) expect(scrollsPage(key, at(false))).toBe(false);
   });
 });

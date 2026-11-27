@@ -12,7 +12,7 @@ import { createTtsEngine } from './speech-engine';
 import { t, uiLang } from './i18n';
 import { createVoiceLibrary, type ChooseResult } from './voice-library';
 import { groupVoices, textLang, voiceLabel } from './voices';
-import { needsScroll } from './viewport';
+import { needsScroll, scrollsPage } from './viewport';
 import { createPlayer, type PlayerLayout, type PlayerView } from './player';
 import { clipSpans, lastAtOrBefore, paragraphEnds } from './text';
 import { toneOfText, type Tone } from './tone';
@@ -128,17 +128,49 @@ export function startReader(): void {
     render();
   }
 
+  // A página segue a frase lida até a pessoa rolar por conta própria. Aí a leitura solta a página e volta a segui-la
+  // quando a frase reaparece na área livre, ou quando a pessoa pede a leitura de novo (play, frase anterior ou
+  // próxima, ⌥-clique, nova leitura).
+  //
+  // Conta como rolagem da pessoa a da janela que vem logo depois de um gesto dela fora do player (roda, toque, tecla,
+  // clique num link ou na barra). A rolagem da leitura não vem de gesto; a de uma barra lateral não rola a janela.
+  let following = true;
+  let gestureAt = -Infinity;
+  const USER_SCROLL_MS = 500;
+  function follow() {
+    following = true;
+    gestureAt = -Infinity; // o gesto que pediu a leitura (⌥-clique) não solta a rolagem que vem dele
+  }
+  function gesture(e: Event) {
+    if (player && !player.host.hidden && !e.composedPath().includes(player.host)) gestureAt = performance.now();
+  }
+  function scrolled() {
+    if (performance.now() - gestureAt < USER_SCROLL_MS) following = false;
+  }
+
   function scrollToRange(r: Range) {
+    const lines = Array.from(r.getClientRects());
+    if (!following && !needsScroll(lines, null, innerHeight)) following = true; // a frase está à vista de novo
+    if (!following) return;
     const rect = r.getBoundingClientRect();
-    if (needsScroll(Array.from(r.getClientRects()), player?.dockRect() ?? null, innerHeight)) {
+    if (needsScroll(lines, player?.dockRect() ?? null, innerHeight)) {
       const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
       window.scrollBy({ top: rect.top - innerHeight / 3, behavior: reduce ? 'auto' : 'smooth' });
     }
   }
 
+  function scrollToSentence() {
+    const s = sentence();
+    const r = s && doc ? rangeFor(doc, s.start, s.end) : null;
+    if (r) scrollToRange(r);
+  }
+
   function togglePlay() {
+    const resuming = narration.state.playing && narration.state.paused;
+    if (!narration.state.playing || resuming) follow();
     if (doc && !narration.state.playing) card.played();
     narration.toggle();
+    if (resuming) scrollToSentence(); // retomar não troca de frase: a rolagem não viria sozinha
   }
   function setPref(pref: { rate: number }) {
     void browser.storage.local.set(pref);
@@ -147,6 +179,7 @@ export function startReader(): void {
 
   /** Troca o texto em leitura e começa da frase `index`. */
   function readDoc(next: ReadableDoc, index = 0) {
+    follow();
     card.textLoaded();
     doc = next;
     if (import.meta.env.MODE === 'e2e') player!.host.dataset.text = next.text;
@@ -222,8 +255,14 @@ export function startReader(): void {
     // O player aparece antes das vozes: no Zigzag a lista pode levar alguns segundos.
     player = createPlayer({ rate: Number(prefs.rate), layout: prefs[layoutKey] as PlayerLayout, hintSeen: Boolean(prefs.hintAltClick) }, {
       togglePlay,
-      prev: () => narration.skip(-1),
-      next: () => narration.skip(1),
+      prev: () => {
+        follow();
+        narration.skip(-1);
+      },
+      next: () => {
+        follow();
+        narration.skip(1);
+      },
       close: () => {
         card.closed();
         narration.stop();
@@ -233,11 +272,7 @@ export function startReader(): void {
       setVoice: (voiceName) => void chosen(() => library.choose(voiceName, true)),
       layoutChanged: (layout) => void browser.storage.local.set({ [layoutKey]: layout }),
       hintSeen: () => void browser.storage.local.set({ hintAltClick: true }),
-      settingsOpened: () => {
-        const s = sentence();
-        const r = s && doc ? rangeFor(doc, s.start, s.end) : null;
-        if (r) scrollToRange(r); // tira a frase lida de baixo do painel
-      },
+      settingsOpened: scrollToSentence, // tira a frase lida de baixo do painel
       retry: () => (card.message()?.kind === 'downloadFailed' ? redownload?.() : void retryVoices()),
       readPage: () => readDoc(pageDoc()),
       downloadNeural: (model) => void chosen(() => library.adoptOffer(model)),
@@ -253,6 +288,11 @@ export function startReader(): void {
     document.addEventListener('keyup', syncAltCursor, true);
     document.addEventListener('mousemove', syncAltCursor, true);
     window.addEventListener('blur', clearAltCursor);
+    for (const type of ['wheel', 'touchmove', 'pointerdown'] as const) {
+      document.addEventListener(type, gesture, { capture: true, passive: true });
+    }
+    document.addEventListener('keydown', (e) => scrollsPage(e.key, e.target as Element | null) && gesture(e), true);
+    window.addEventListener('scroll', scrolled, { passive: true }); // só a da janela: a de outros elementos não sobe
     render();
     await loadVoices();
 

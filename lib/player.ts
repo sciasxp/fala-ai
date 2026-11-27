@@ -73,6 +73,8 @@ const STYLE = `
   .dock {
     --ink: #1F2A44; --ink-2: #2C3858; --ink-3: #3A4769;
     --paper: #EEF1F7; --muted: #A9B3C7; --borda: #6E7A94; --marca: #FFD84D; --ambar: #FF9F1C; --erro: #FFB4A8;
+    --ambar-claro: #FFB04A; --ambar-fundo: #F08A00;
+    --saida: cubic-bezier(.16, 1, .3, 1); /* saída suave: chega rápido e assenta devagar */
     --float: 0 10px 30px rgba(15, 22, 40, .35), 0 0 0 1px rgba(255, 255, 255, .12);
     position: fixed; right: 16px; bottom: 16px; z-index: 2147483647;
     /* A pílula vem primeiro no DOM, para o Tab ir do play às ações do cartão; na tela, os cartões ficam acima. */
@@ -94,9 +96,9 @@ const STYLE = `
   .ring .track { display: block; width: 56px; height: 56px; transform: rotate(-90deg); }
   .ring circle { fill: none; stroke-width: 3; }
   .ring .bg { stroke: var(--borda); }
-  .ring .fg { stroke: var(--marca); stroke-linecap: round; transition: stroke-dashoffset .2s cubic-bezier(.16, 1, .3, 1); }
+  .ring .fg { stroke: var(--marca); stroke-linecap: round; transition: stroke-dashoffset .2s var(--saida); }
   /* Fim da leitura: uma passada de marca-texto pelo anel, uma única vez. */
-  .ring.done .fg { animation: fala-sweep .9s cubic-bezier(.16, 1, .3, 1); }
+  .ring.done .fg { animation: fala-sweep .9s var(--saida); }
   @keyframes fala-sweep { 0% { stroke: var(--paper); stroke-width: 5; } 100% { stroke: var(--marca); stroke-width: 3; } }
   /* Até duas linhas: "Preparando a leitura…" cabe ao lado dos quatro botões sem a pílula crescer. */
   .status { flex: 1; min-width: 0; padding: 0 4px 0 6px; font-variant-numeric: tabular-nums; text-wrap: balance;
@@ -119,19 +121,24 @@ const STYLE = `
   .dock { pointer-events: none; contain: layout style; }
   .dock > * { pointer-events: auto; }
   .pill, .status, .pill > .icon {
-    transition: width .4s cubic-bezier(.16, 1, .3, 1), padding .4s cubic-bezier(.16, 1, .3, 1),
-      gap .4s cubic-bezier(.16, 1, .3, 1), flex .4s cubic-bezier(.16, 1, .3, 1), opacity .3s ease;
+    transition: width .4s var(--saida), padding .4s var(--saida),
+      gap .4s var(--saida), flex .4s var(--saida), opacity .3s ease;
   }
   .dock.collapsed .pill { width: 64px; padding: 4px; gap: 0; opacity: .7; }
   .dock.collapsed .status, .dock.collapsed .pill > .icon { flex: 0 0 0; width: 0; padding: 0; overflow: hidden; opacity: 0; }
-  .dock.collapsed .status { white-space: nowrap; }
+  /* Numa linha só ao recolher e durante toda a abertura: estreito, o tempo restante quebraria ("< 1" / "min") e pularia.
+     Ao abrir, o nowrap só sai quando a largura termina (atraso de .4s); ao recolher, entra na hora (atraso zero). */
+  .status { transition-property: width, padding, gap, flex, opacity, white-space;
+    transition-duration: .4s, .4s, .4s, .4s, .3s, 0s; transition-delay: 0s, 0s, 0s, 0s, 0s, .4s;
+    transition-behavior: allow-discrete; }
+  .dock.collapsed .status { white-space: nowrap; transition-delay: 0s; }
 
   button { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; cursor: pointer; }
   button:focus-visible, select:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
   .play:focus-visible { outline-offset: 6px; } /* fora do anel de progresso, sobre a tinta da pílula */
   .play { width: 44px; height: 44px; border-radius: 50%; background: var(--ambar); color: var(--ink); }
-  .play:hover { background: #FFB04A; }
-  .play:active { background: #F08A00; }
+  .play:hover { background: var(--ambar-claro); }
+  .play:active { background: var(--ambar-fundo); }
   .play:disabled { background: var(--ink-3); color: var(--muted); cursor: default; }
   .icon { flex: none; width: 32px; height: 32px; border-radius: 8px; color: var(--paper); }
   .icon:hover, .icon[aria-expanded="true"] { background: var(--ink-2); }
@@ -152,6 +159,14 @@ const STYLE = `
   /* Em janela baixa ou com zoom, os Ajustes rolam por dentro; a rolagem fica no miolo para não cortar a seta.
      108px = 16 do canto + 64 da pílula + 12 de vão + 16 de respiro no topo. */
   .card.settings { padding: 0; }
+  /* Os Ajustes sobem do ⚙: crescem a partir da ponta da setinha (60px da borda, 6px abaixo do cartão). Fechar é na hora. */
+  .card.settings { transform-origin: calc(100% - 60px) calc(100% + 6px);
+    transition: opacity .2s ease-out, transform .3s var(--saida); }
+  .dock:not(.left) .card.settings { transform-origin: 60px calc(100% + 6px); }
+  @starting-style { .card.settings { opacity: 0; } }
+  @media (prefers-reduced-motion: no-preference) {
+    @starting-style { .card.settings { transform: translateY(6px) scale(.96); } }
+  }
   .scroll { box-sizing: border-box; padding: 14px 16px 12px; border-radius: inherit; overflow-y: auto;
     overscroll-behavior: contain; max-height: calc(100vh - 108px); max-height: calc(100dvh - 108px);
     scrollbar-width: thin; scrollbar-color: var(--borda) transparent; }
@@ -242,7 +257,9 @@ const LANG = uiLang();
 const fmt = (n: number) => n.toLocaleString(LANG); // separador de milhar e decimal do idioma da interface
 const fmtPct = (n: number) => n.toLocaleString(LANG, { style: 'percent' });
 /** Tamanho do download da voz natural, em MB decimais (como o Finder mostra). */
-const sizeOf = (bytes: number) => (bytes / 1e6).toLocaleString(LANG, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 0 });
+const sizeOf = (bytes: number) => (bytes / 1e6)
+  .toLocaleString(LANG, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 0 })
+  .replace(/\s/g, '\u00A0'); // "86 MB" não quebra entre o número e a unidade
 const PLAY_KEYS = { hint: t('keySpace'), aria: 'Space' };
 
 /** "45 s", "12 min" ou "1 h 5 min", no idioma da interface. */
@@ -279,6 +296,7 @@ function cardText(m: CardMessage): string {
 const RING = 2 * Math.PI * 26; // circunferência do anel de progresso (raio 26 numa caixa de 56)
 const COLLAPSE_AFTER_MS = 2500; // fala começou: dá tempo de ver o tempo restante antes de recolher
 const RECOLLAPSE_MS = 1500; // o foco ou o ponteiro saiu da pílula
+const HOVER_INTENT_MS = 120; // o ponteiro parado sobre a pílula recolhida, não só passando pelo canto
 const SLOW_START_MS = 400; // sem som depois disso, a pílula diz que está preparando a voz
 const FLASH_MS = 1500; // retorno do atalho de velocidade no lugar do tempo restante
 
@@ -559,14 +577,17 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
     kbFocus = false;
     syncCollapse(RECOLLAPSE_MS);
   });
+  let hoverTimer = 0;
   pill.addEventListener('pointerenter', () => {
     hovered = true;
     clearTimeout(collapseTimer);
     collapseTimer = 0;
-    dock.classList.remove('collapsed'); // o play fica na ponta do canto: abrir não o tira de baixo do cursor
+    // O play fica na ponta do canto: abrir não o tira de baixo do cursor. O cursor que só cruza o canto não abre.
+    hoverTimer = window.setTimeout(() => dock.classList.remove('collapsed'), HOVER_INTENT_MS);
   });
   pill.addEventListener('pointerleave', () => {
     hovered = false;
+    clearTimeout(hoverTimer);
     syncCollapse(RECOLLAPSE_MS);
   });
 
@@ -617,7 +638,11 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
   /** Atalho de velocidade: o valor aparece na pílula e é anunciado, mesmo no limite. */
   function flashRate(dir: 1 | -1) {
     stepRate(dir);
-    flash = t('speedNow', `${fmt(rate)}×`);
+    showFlash(t('speedNow', `${fmt(rate)}×`));
+  }
+  /** Um retorno curto no lugar do tempo restante, com a pílula aberta, e anunciado. */
+  function showFlash(text: string) {
+    flash = text;
     announcer.textContent = flash;
     clearTimeout(flashTimer);
     flashTimer = window.setTimeout(() => {
@@ -716,8 +741,10 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
     // Os botões somem durante o download: o foco, se estava num deles, vai para o seletor de voz em vez de se perder.
     if (downloading && naturalBtns.contains(root.activeElement)) voice.focus();
     naturalBtns.hidden = downloading;
-    if (lastDownload === 'downloading' && d.phase === 'ready') announcer.textContent = t('naturalReady');
+    // A maior espera do produto merece um fecho à vista, não só para o leitor de tela: a pílula confirma a voz nova.
+    const justReady = lastDownload === 'downloading' && d.phase === 'ready';
     lastDownload = d.phase;
+    if (justReady) showFlash(t('naturalReady'));
   }
 
   return {

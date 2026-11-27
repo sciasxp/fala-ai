@@ -215,8 +215,14 @@ test('recolhe durante a fala: só o play no anel, esmaecido; abre ao pausar e co
   await expect.poll(async () => Number(await bar.getAttribute('aria-valuenow')), { timeout: 30_000 }).toBeGreaterThan(before);
   await expect(dock).toHaveClass(/collapsed/);
 
-  // Hover abre a pílula, e o play continua sob o cursor; ao sair, recolhe de novo.
+  // O cursor que só cruza o canto não abre a pílula.
   const playBefore = await host.locator('.play').boundingBox();
+  await page.mouse.move(playBefore!.x + 22, playBefore!.y + 22);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(300);
+  await expect(dock).toHaveClass(/collapsed/);
+
+  // Hover abre a pílula, e o play continua sob o cursor; ao sair, recolhe de novo.
   await host.getByRole('button', { name: 'Pausar' }).hover();
   await expect(dock).not.toHaveClass(/collapsed/);
   await expect(gear).toBeVisible();
@@ -283,6 +289,45 @@ test('⌥-clique num trecho pula a leitura para a frase clicada', async () => {
   // Frases: título, "O sol…", "As crianças…", "Ana…", "Quando…" → índice 4.
   await expect.poll(async () => (await state()).i).toBe(4);
   expect((await state()).playing).toBe(true);
+  await close(page);
+  await page.close();
+});
+
+test('rolar a página solta a leitura; próxima frase e play voltam a segui-la', async () => {
+  // Um vão depois do texto deixa rolar para longe de todas as frases.
+  const spacer = (page: Page) => page.evaluate(() => {
+    const div = document.createElement('div');
+    div.style.height = '4000px';
+    document.body.append(div);
+  });
+  const { page, state } = await openAndToggle('artigo.html', { beforeRun: spacer });
+  const host = page.locator('#fala-ai-host');
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  const scrollAway = async () => {
+    await page.mouse.move(400, 200);
+    await page.mouse.wheel(0, 3000);
+    await expect.poll(scrollY).toBeGreaterThan(2000);
+    return scrollY();
+  };
+  await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0);
+
+  // A leitura passa de frase sem puxar a página de volta.
+  const away = await scrollAway();
+  const at = (await state()).i;
+  await expect.poll(async () => (await state()).i, { timeout: 20_000 }).toBeGreaterThan(at);
+  await page.waitForTimeout(600); // a rolagem suave da leitura, se viesse, já teria começado
+  expect(await scrollY()).toBe(away);
+
+  // Pedir a próxima frase volta a seguir.
+  await host.getByRole('button', { name: 'Pausar' }).hover(); // recolhida, a pílula abre com o ponteiro
+  await host.getByRole('button', { name: 'Próxima frase' }).click();
+  await expect.poll(scrollY).toBeLessThan(away);
+
+  // Retomar depois de uma pausa também.
+  await host.getByRole('button', { name: 'Pausar' }).click();
+  const away2 = await scrollAway();
+  await host.getByRole('button', { name: 'Reproduzir' }).click();
+  await expect.poll(scrollY).toBeLessThan(away2);
   await close(page);
   await page.close();
 });

@@ -19,3 +19,10 @@ export function needsScroll(lines: Box[], dock: Box | null, viewportH: number): 
   // Ajustes e cartões sobem da pílula e podem cobrir a frase: confere linha por linha, não a caixa inteira.
   return !!dock && lines.some((l) => l.right > dock.left && l.left < dock.right && l.bottom > dock.top && l.top < dock.bottom);
 }
+
+const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' ']);
+
+/** A tecla rola a página? Num campo de texto ela edita em vez de rolar. */
+export function scrollsPage(key: string, target: Element | null): boolean {
+  return SCROLL_KEYS.has(key) && !target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+}
