@@ -2,6 +2,7 @@
   "name": "fala-ai",
   "description": "Extensão de leitura em voz alta para navegadores Chromium e Zigzag",
   "private": true,
+  "license": "GPL-3.0-only",
   "version": "0.2.30",
   "type": "module",
   "scripts": {
