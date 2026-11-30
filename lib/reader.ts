@@ -120,6 +120,12 @@ export function startReader(): void {
     const pending = pick();
     showVoices(); // sem download a voz já trocou; com download, o seletor volta para a atual até ele terminar
     const result = await pending;
+    // Sem voz do sistema (Safari), a primeira voz natural baixada é a que destrava a leitura.
+    if (st.noVoices && library.state.voices.length) {
+      st.noVoices = false;
+      card.voicesFound();
+      if (!doc) readDoc(pageDoc());
+    }
     if (result === 'switched') card.voiceChosen(); // a pessoa já escolheu: o aviso de troca de voz perdeu o sentido
     else if (result === 'failed' || result === 'failed-first') {
       redownload = () => void chosen(pick); // "Tentar de novo" repete a mesma escolha

@@ -100,7 +100,12 @@ export default defineBackground(() => {
     const tabId = sender.tab?.id;
     switch (msg.type) {
       case 'voices':
-        void voice.voices().then(sendResponse);
+        // O Safari não tem chrome.tts: só as vozes naturais. Sem resposta, o leitor ficaria esperando para sempre.
+        if (!browser.tts) {
+          sendResponse([]);
+          return;
+        }
+        void voice.voices().then(sendResponse, () => sendResponse([]));
         return true; // resposta assíncrona
       case 'speak':
         if (tabId !== undefined) voice.speak(tabId, msg);
