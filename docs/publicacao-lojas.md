@@ -44,6 +44,13 @@ Estado de partida: v0.2.30. Chrome está perto de pronto; Safari é um projeto �
    - Ainda falta saber se o atalho ⌥⇧P funciona no Safari (no teste o espaço não chegou ao player).
    - Pacote de 51 MB: o build leva os dois `.wasm` do ORT (threaded 15 MB e asyncify 29 MB). Ver se o asyncify é usado.
 2. App contêiner no Xcode com tela útil que ensina a ativar a extensão nos Ajustes do Safari (guideline 4.2).
+   **Feito (2026-11-30):** projeto em `safari/FalaAi/`.
+   - Targets `FalaAi` e `FalaAi Extension` (sem acento); nome de exibição "Fala Aí"; bundle ids `com.sciasxp.falaai` e `com.sciasxp.falaai.Extension`; versão 0.3.0 (acompanhar o `package.json` à mão); macOS 14 no mínimo (não testado abaixo do 27.2); categoria Produtividade.
+   - A extensão é referenciada de `.output/safari-mv3`, sem cópia no git: rode `npm run build:safari` antes de abrir o projeto.
+   - Tela do app em pt-BR, es e en (pelo idioma do sistema): estado da extensão, três passos e o botão que abre os Ajustes do Safari. Ícones gerados por `npm run icons` a partir de `assets/icon.svg`.
+   - Sandbox com rede de saída: sem ela o WKWebView do app fica em branco, mesmo carregando arquivos locais.
+   - Build local sem conta: `xcodebuild -project safari/FalaAi/FalaAi.xcodeproj -scheme FalaAi -derivedDataPath safari/build CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual build`.
+   - Falta: o Team ID (definir `DEVELOPMENT_TEAM` com a conta), os menus do app seguem em inglês, e o manifest do Safari ainda declara `tts`, `offscreen` e COOP/COEP (inofensivo; o Safari ignora).
 3. Apple Developer Program (US$ 99/ano), App Sandbox, assinatura, TestFlight, Mac App Store, questionário de privacidade ("dados não coletados").
 4. iOS fica fora da v1 (memória e áudio em segundo plano pedem outro spike).
 

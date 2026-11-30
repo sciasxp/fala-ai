@@ -1,0 +1,88 @@
+* {
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+    cursor: default;
+}
+
+/* Cores do DESIGN.md: tinta-caneta, papel, grafite e âmbar da palavra. */
+:root {
+    color-scheme: light dark;
+
+    --spacing: 20px;
+    --ink: #1F2A44;
+    --muted: #6E7A94;
+    --surface: #EEF1F7;
+    --amber: #FF9F1C;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --ink: #EEF1F7;
+        --muted: #A9B3C7;
+        --surface: #2C3858;
+    }
+}
+
+html {
+    height: 100%;
+}
+
+body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+
+    gap: calc(var(--spacing) * .7);
+    margin: 0 calc(var(--spacing) * 2);
+    height: 100%;
+
+    font: -apple-system-short-body;
+    color: var(--ink);
+    text-align: center;
+}
+
+h1 {
+    margin: 0;
+    font: -apple-system-title1;
+    font-weight: 700;
+}
+
+p {
+    margin: 0;
+    color: var(--muted);
+}
+
+ol {
+    margin: 0;
+    padding: 14px 18px 14px 36px;
+    border-radius: 12px;
+    background: var(--surface);
+    text-align: left;
+    line-height: 1.45;
+}
+
+li + li {
+    margin-top: 6px;
+}
+
+li::marker {
+    color: var(--amber);
+    font-weight: 700;
+}
+
+body:not(.state-on, .state-off) :is(.state-on, .state-off) {
+    display: none;
+}
+
+body.state-on :is(.state-off, .state-unknown) {
+    display: none;
+}
+
+body.state-off :is(.state-on, .state-unknown) {
+    display: none;
+}
+
+button {
+    font-size: 1em;
+}

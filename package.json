@@ -15,7 +15,8 @@
     "test:e2e": "wxt build --mode e2e && playwright test",
     "screenshot": "wxt build --mode e2e && SCREENSHOT=1 playwright test screenshot",
     "icons": "node scripts/icons.mjs",
-    "loja": "wxt build --mode e2e && LOJA=1 playwright test store"
+    "loja": "wxt build --mode e2e && LOJA=1 playwright test store",
+    "build:safari": "wxt build -b safari --mv3"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
