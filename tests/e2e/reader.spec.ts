@@ -80,7 +80,7 @@ test('lê o artigo até o fim: palavra destacada, tempo restante e cartão de fi
 
   await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0);
   // Pílula mostra o tempo que falta (texto curto: < 1 min).
-  await expect(host.locator('.status')).toHaveText('< 1 min');
+  await expect(host.locator('.status')).toHaveText('Falta < 1 min');
 
   await expect.poll(async () => (await state()).playing, { timeout: 90_000 }).toBe(false);
   const final = await state();
@@ -429,6 +429,28 @@ test('sem o que tocar, o atalho foca a ação do cartão; Esc não esconde o ún
   await page.close();
 });
 
+test('teclado não fica preso: Esc sem nada aberto devolve o foco à página; Espaço no ✕ pausa em vez de fechar', async () => {
+  await sw.evaluate(() => chrome.storage.local.set({ hintAltClick: true })); // sem o cartão da dica
+  const { page, state } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0);
+  const link = page.getByRole('link', { name: 'poesia brasileira' });
+  await link.focus();
+  await page.keyboard.press('Tab');
+  await expect(host.getByRole('button', { name: 'Pausar' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(link).toBeFocused();
+  expect((await state()).playing).toBe(true); // sair do player não para a leitura
+
+  await host.getByRole('button', { name: 'Fechar e parar a leitura' }).focus();
+  await page.keyboard.press(' ');
+  await expect.poll(async () => (await state()).paused).toBe(true);
+  await expect(host.locator('.pill')).toBeVisible();
+  await page.keyboard.press('Enter'); // o Enter, sim, fecha
+  await expect(host.locator('.pill')).toBeHidden();
+  await page.close();
+});
+
 test('o Tab vai do play ao cartão; Esc fecha cartão e Ajustes com o foco na página', async () => {
   await sw.evaluate(() => chrome.storage.local.remove('hintAltClick'));
   const { page } = await openAndToggle('artigo.html');
@@ -460,7 +482,7 @@ test('o download que falha oferece "Tentar de novo", que repete o download', asy
   const host = page.locator('#fala-ai-host');
   await host.getByRole('button', { name: 'Ajustes' }).focus();
   await page.keyboard.press('Enter');
-  await host.getByRole('button', { name: /Baixar a voz natural Kitten/ }).click();
+  await host.getByRole('button', { name: /Baixar a voz natural recomendada \(Português e inglês\)/ }).click();
   await expect.poll(async () => (await state()).download).toBe('failed');
   await page.keyboard.press('Escape');
   await expect(host.locator('.message p')).toHaveText('Não deu para baixar a voz natural.');
@@ -536,7 +558,7 @@ test('teclado e leitor de tela: região, teclas, velocidade e anúncios só de e
   await host.getByRole('button', { name: 'Ajustes' }).focus();
   await page.keyboard.press('-');
   await expect(host.getByRole('radio', { name: '1×' })).toHaveAttribute('aria-checked', 'true');
-  await expect(host.getByRole('radio')).toHaveCount(5); // 0,75× a 2×
+  await expect(host.getByRole('radiogroup', { name: 'Velocidade' }).getByRole('radio')).toHaveCount(5); // 0,75× a 2×
   // Como num grupo de rádio: Home e End vão às pontas, ↑ e ↓ andam uma opção. Termina de volta em 1×.
   await host.getByRole('radio', { name: '1×' }).focus();
   await page.keyboard.press('End');
@@ -553,6 +575,51 @@ test('teclado e leitor de tela: região, teclas, velocidade e anúncios só de e
   // Atalho global: foca o play.
   await runInTab(page.url(), { type: 'focus' });
   await expect(host.getByRole('button', { name: 'Reproduzir' })).toBeFocused();
+  await close(page);
+  await page.close();
+});
+
+test('Ajustes da leitura: pausas, volume, rolagem e realce ficam guardados; setas no volume não pulam frase', async () => {
+  const keys = ['pauseSentence', 'pauseParagraph', 'volume', 'autoScroll', 'wordHighlight'];
+  const { page, state } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  await expect.poll(async () => (await state()).playing).toBe(true);
+  await host.getByRole('button', { name: 'Ajustes' }).click();
+  const dialog = host.getByRole('dialog', { name: 'Ajustes' });
+
+  const sentence = dialog.getByRole('radiogroup', { name: 'Pausa entre frases' });
+  await expect(sentence.getByRole('radio', { name: 'Normal' })).toHaveAttribute('aria-checked', 'true');
+  await sentence.getByRole('radio', { name: '+0,6 s' }).click();
+  await expect(sentence.getByRole('radio', { name: '+0,6 s' })).toHaveAttribute('aria-checked', 'true');
+  const paragraph = dialog.getByRole('radiogroup', { name: 'Pausa entre parágrafos' });
+  await paragraph.getByRole('radio', { name: 'Normal' }).focus();
+  await page.keyboard.press('End');
+  await expect(paragraph.getByRole('radio', { name: '+2 s' })).toHaveAttribute('aria-checked', 'true');
+
+  await dialog.getByRole('checkbox', { name: 'Rolar a página com a leitura' }).uncheck();
+  await dialog.getByRole('checkbox', { name: 'Realçar a palavra lida' }).uncheck();
+
+  // As setas no volume mexem no volume, não na frase.
+  await expect(dialog.getByRole('slider', { name: 'Volume' })).toHaveValue('0'); // o harness silencia os testes
+  const before = (await state()).i;
+  await dialog.getByRole('slider', { name: 'Volume' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(dialog.getByRole('slider', { name: 'Volume' })).toHaveValue('0.1');
+  expect((await state()).i).toBe(before);
+  await page.keyboard.press('ArrowLeft');
+
+  await expect.poll(() => sw.evaluate((k) => chrome.storage.local.get(k), keys)).toEqual({
+    pauseSentence: 600, pauseParagraph: 2000, volume: 0, autoScroll: false, wordHighlight: false,
+  });
+
+  // Lembrados na próxima abertura.
+  await page.reload();
+  await runInTab(page.url(), { type: 'toggle' });
+  await host.getByRole('button', { name: 'Ajustes' }).click();
+  await expect(sentence.getByRole('radio', { name: '+0,6 s' })).toHaveAttribute('aria-checked', 'true');
+  await expect(dialog.getByRole('checkbox', { name: 'Realçar a palavra lida' })).not.toBeChecked();
+
+  await sw.evaluate((k) => chrome.storage.local.remove(k), keys.filter((k) => k !== 'volume'));
   await close(page);
   await page.close();
 });
@@ -610,7 +677,7 @@ test('idioma sem voz de qualidade: só a melhor voz e a dica de como baixar outr
   }
   expect(labels).toHaveLength(1); // a voz padrão, sem remotas nem de personagem
   // A dica de download só existe no macOS.
-  if (process.platform === 'darwin') await expect(host.getByText('Quer uma voz mais natural?')).toBeVisible();
+  if (process.platform === 'darwin') await expect(host.getByText('As vozes Premium e Aprimoradas do macOS soam melhor.')).toBeVisible();
   await close(page);
   await page.close();
 });

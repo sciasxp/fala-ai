@@ -22,7 +22,7 @@ No Zigzag, remova a versão anterior antes de instalar uma nova: ele guarda uma 
 | Pular para outro trecho | ⌥-clique no trecho, com o player aberto |
 | Levar o foco ao player | ⌥⇧P |
 
-Nos **Ajustes** do player ficam a voz, a velocidade e o lado da tela. A lista mostra só as vozes de melhor qualidade de cada idioma. Para uma voz mais natural no macOS, baixe uma voz Premium ou Aprimorada em Ajustes do Sistema › Acessibilidade › Conteúdo Falado › Voz do sistema, ou baixe a voz natural oferecida nos Ajustes do player.
+Nos **Ajustes** do player ficam a voz, a velocidade, o lado da tela e a seção **Leitura**: pausa extra entre frases e entre parágrafos, volume, rolagem automática e realce da palavra lida. A lista mostra só as vozes de melhor qualidade de cada idioma. Para uma voz mais natural no macOS, baixe uma voz Premium ou Aprimorada em Ajustes do Sistema › Acessibilidade › Conteúdo Falado › Voz do sistema, ou baixe a voz natural oferecida nos Ajustes do player.
 
 ## Desenvolver
 

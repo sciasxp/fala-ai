@@ -24,7 +24,7 @@ O Fala Aí é uma extensão de navegador que lê em voz alta o texto da página 
 
 - Navegador principal do autor: Zigzag 0.9.2 (WebKit/WKWebExtension) no macOS. Também deve funcionar no Chrome e nos navegadores baseados em Chromium.
 - A leitura começa pelo ícone da extensão ou pelo atalho ⌥⇧R. Também pode começar pelo menu do botão direito ("Ler esta página", "Ler seleção", "Ler a partir daqui") ou por ⌥-clique num trecho da página com o player aberto. ⌥⇧P leva o foco ao player.
-- O player é uma cápsula num canto da página, em qualquer site, claro ou escuro: play, frase anterior e próxima, tempo restante, Ajustes (voz, velocidade, lado) e fechar. Durante a fala ela recolhe ao play no anel de progresso, esmaecido, e se abre de novo com o ponteiro sobre ela.
+- O player é uma cápsula num canto da página, em qualquer site, claro ou escuro: play, frase anterior e próxima, tempo restante, Ajustes (voz, velocidade, leitura, lado) e fechar. Durante a fala ela recolhe ao play no anel de progresso, esmaecido, e se abre de novo com o ponteiro sobre ela.
 
 ## Capabilities and Constraints
 

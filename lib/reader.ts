@@ -13,7 +13,7 @@ import { t, uiLang } from './i18n';
 import { createVoiceLibrary, type ChooseResult } from './voice-library';
 import { groupVoices, textLang, voiceLabel } from './voices';
 import { needsScroll, scrollsPage } from './viewport';
-import { createPlayer, type PlayerLayout, type PlayerView } from './player';
+import { createPlayer, READING_DEFAULTS, type PlayerLayout, type PlayerView, type ReadingPrefs } from './player';
 import { clipSpans, lastAtOrBefore, paragraphEnds } from './text';
 import { toneOfText, type Tone } from './tone';
 
@@ -55,6 +55,7 @@ export function startReader(): void {
 
   let doc: ReadableDoc | null = null;
   let player: PlayerView | null = null;
+  let reading: ReadingPrefs = { ...READING_DEFAULTS };
   const neural = createNeuralEngine((id, e) => narration.speechEvent(id, e), browserLink());
   const narration = createNarration({
     tts: createTtsEngine((id, e) => narration.speechEvent(id, e)),
@@ -72,7 +73,7 @@ export function startReader(): void {
       hlWord.clear();
       const s = doc?.sentences[narration.state.i];
       const r = word && s && doc ? rangeFor(doc, s.start + word.at, s.start + word.at + word.length) : null;
-      if (r) hlWord.add(r);
+      if (r && reading.wordHighlight) hlWord.add(r);
     },
     onChange: () => render(),
     // A voz natural falhou: a Narração aplica a melhor do sistema e o cartão avisa.
@@ -149,6 +150,7 @@ export function startReader(): void {
   }
 
   function scrollToRange(r: Range) {
+    if (!reading.autoScroll) return;
     const lines = Array.from(r.getClientRects());
     if (!following && !needsScroll(lines, null, innerHeight)) following = true; // a frase está à vista de novo
     if (!following) return;
@@ -175,6 +177,18 @@ export function startReader(): void {
   function setPref(pref: { rate: number }) {
     void browser.storage.local.set(pref);
     narration.setRate(pref.rate);
+  }
+  /** Aplica e guarda ajustes da leitura (pausas, volume, rolagem, realce da palavra). */
+  function setReading(change: Partial<ReadingPrefs>) {
+    void browser.storage.local.set(change);
+    applyReading({ ...reading, ...change }, change.volume !== undefined);
+  }
+  function applyReading(next: ReadingPrefs, restart = false) {
+    reading = next;
+    narration.setPauses({ sentence: next.pauseSentence, paragraph: next.pauseParagraph });
+    narration.setVolume(next.volume, restart); // o volume novo se ouve na hora: a frase recomeça
+    if (!next.wordHighlight) hlWord.clear();
+    if (next.autoScroll) follow();
   }
 
   /** Troca o texto em leitura e começa da frase `index`. */
@@ -247,13 +261,18 @@ export function startReader(): void {
     // O lado é lembrado por site: cada site tem widgets em cantos diferentes.
     const layoutKey = `layout:${location.hostname}`;
     const [prefs] = await Promise.all([
-      browser.storage.local.get({ rate: 1, volume: 1, [layoutKey]: { side: 'right' }, hintAltClick: false }),
+      browser.storage.local.get({ rate: 1, ...READING_DEFAULTS, [layoutKey]: { side: 'right' }, hintAltClick: false }),
       library.loadPrefs(),
     ]);
     narration.setRate(Number(prefs.rate));
-    narration.setVolume(Number(prefs.volume));
+    applyReading({
+      pauseSentence: Number(prefs.pauseSentence), pauseParagraph: Number(prefs.pauseParagraph), volume: Number(prefs.volume),
+      autoScroll: Boolean(prefs.autoScroll), wordHighlight: Boolean(prefs.wordHighlight),
+    });
     // O player aparece antes das vozes: no Zigzag a lista pode levar alguns segundos.
-    player = createPlayer({ rate: Number(prefs.rate), layout: prefs[layoutKey] as PlayerLayout, hintSeen: Boolean(prefs.hintAltClick) }, {
+    player = createPlayer({
+      rate: Number(prefs.rate), layout: prefs[layoutKey] as PlayerLayout, hintSeen: Boolean(prefs.hintAltClick), reading,
+    }, {
       togglePlay,
       prev: () => {
         follow();
@@ -270,6 +289,7 @@ export function startReader(): void {
       },
       setRate: (rate) => setPref({ rate }),
       setVoice: (voiceName) => void chosen(() => library.choose(voiceName, true)),
+      setReading,
       layoutChanged: (layout) => void browser.storage.local.set({ [layoutKey]: layout }),
       hintSeen: () => void browser.storage.local.set({ hintAltClick: true }),
       settingsOpened: scrollToSentence, // tira a frase lida de baixo do painel

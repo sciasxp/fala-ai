@@ -184,9 +184,9 @@ test.describe('motor neural', () => {
     await gear.click();
     const dialog = host.getByRole('dialog', { name: 'Ajustes' });
     // Um botão por modelo, o padrão do idioma da página (pt-BR: Kitten) primeiro.
-    await expect(dialog.locator('.natural span')).toHaveText('Voz natural: escolha um modelo');
-    await expect(dialog.locator('.natural button')).toHaveText(['Kitten (português e inglês) · 60 MB', 'Kokoro (português, espanhol, inglês) · 86 MB']);
-    await dialog.getByRole('button', { name: 'Baixar a voz natural Kitten (português e inglês), 60 MB' }).click();
+    await expect(dialog.locator('.natural span')).toHaveText('Baixe uma voz natural, uma vez só:');
+    await expect(dialog.locator('.natural button')).toHaveText(['Recomendada · 60 MB', 'Português, espanhol e inglês · 86 MB']);
+    await dialog.getByRole('button', { name: 'Baixar a voz natural recomendada (Português e inglês), 60 MB' }).click();
     await expect(dialog.locator('.natural span')).toHaveText(/^Baixando a voz natural… \d+%$/);
     await expect(host.locator('.status')).toHaveText(/^Voz natural: \d+%$/);
     await expect(host.getByRole('combobox', { name: 'Voz' })).toBeFocused(); // o botão sumiu e o foco não se perdeu
@@ -195,7 +195,7 @@ test.describe('motor neural', () => {
     await expect(host.getByRole('status')).toHaveText('Voz natural pronta');
     await expect(host.locator('.status')).toHaveText('Voz natural pronta'); // o fecho também à vista, na pílula
     // O outro modelo continua oferecido.
-    await expect(dialog.locator('.natural button')).toHaveText(['Kokoro (português, espanhol, inglês) · 86 MB']);
+    await expect(dialog.locator('.natural button')).toHaveText(['Português, espanhol e inglês · 86 MB']);
     expect(await h.sw.evaluate(() => chrome.storage.local.get(['neuralModel', 'neuralModels', 'voice:pt', 'voice:es', 'voice:en']))).toEqual({
       neuralModel: 'ready', neuralModels: ['kitten'], 'voice:pt': 'neural:kt_beatriz', 'voice:en': 'neural:kt_grace',
     });

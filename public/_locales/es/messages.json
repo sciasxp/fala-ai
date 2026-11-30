@@ -85,7 +85,11 @@
     "message": "Espacio"
   },
   "noVoices": {
-    "message": "No hay voces disponibles. En macOS, instala voces en Ajustes del Sistema › Accesibilidad › Contenido leído."
+    "message": "No hay voces disponibles. Instala una voz de lectura en los ajustes de voz del sistema."
+  },
+  "noVoicesMac": {
+    "message": "No hay voces disponibles. En macOS, instala voces en Ajustes del Sistema › Accesibilidad › Contenido leído.",
+    "description": "Cartão de erro sem vozes, no macOS"
   },
   "selectText": {
     "message": "Selecciona un fragmento de texto de la página."
@@ -141,13 +145,13 @@
     "description": "Marca en el nombre de una voz que necesita internet"
   },
   "voiceUpgradeMac": {
-    "message": "¿Quieres una voz más natural? Descarga una voz Premium o Mejorada en Ajustes del Sistema › Accesibilidad › Contenido leído › Voz del sistema."
+    "message": "Las voces Premium y Mejoradas de macOS suenan mejor. Descarga una en Ajustes del Sistema › Accesibilidad › Contenido leído › Voz del sistema."
   },
   "settings": {
     "message": "Ajustes"
   },
   "timeLeft": {
-    "message": "≈ $TIME$",
+    "message": "Quedan ≈ $TIME$",
     "placeholders": {
       "time": {
         "content": "$1"
@@ -155,7 +159,7 @@
     }
   },
   "timeLeftUnderMinute": {
-    "message": "< 1 min"
+    "message": "Queda < 1 min"
   },
   "retry": {
     "message": "Intentar de nuevo"
@@ -182,12 +186,24 @@
     "message": "Entendido"
   },
   "naturalOffer": {
-    "message": "Voz natural: elige un modelo",
+    "message": "Descarga una voz natural, una sola vez:",
     "description": "Linha da voz natural nos Ajustes, antes do download: há um botão por modelo"
   },
   "naturalDownloadLabel": {
-    "message": "Descargar la voz natural $MODEL$, $SIZE$",
+    "message": "Descargar la voz natural ($MODEL$), $SIZE$",
     "description": "Nome acessível do botão que baixa um modelo da voz natural",
+    "placeholders": {
+      "model": {
+        "content": "$1"
+      },
+      "size": {
+        "content": "$2"
+      }
+    }
+  },
+  "naturalDownloadRecommended": {
+    "message": "Descargar la voz natural recomendada ($MODEL$), $SIZE$",
+    "description": "Nome acessível do botão que baixa o modelo recomendado da voz natural",
     "placeholders": {
       "model": {
         "content": "$1"
@@ -207,7 +223,7 @@
     }
   },
   "naturalFailedShort": {
-    "message": "No se pudo descargar.",
+    "message": "No se pudo descargar. Inténtalo de nuevo:",
     "description": "Linha da voz natural nos Ajustes quando o download falha"
   },
   "naturalFailed": {
@@ -237,12 +253,16 @@
     }
   },
   "naturalModelKitten": {
-    "message": "Kitten (portugués e inglés)",
-    "description": "Nome do modelo de voz natural Kitten, que fala português e inglês"
+    "message": "Portugués e inglés",
+    "description": "Idiomas do modelo de voz natural Kitten (rótulo do botão de download)"
   },
   "naturalModelKokoro": {
-    "message": "Kokoro (portugués, español, inglés)",
-    "description": "Nome do modelo de voz natural Kokoro e os idiomas dele"
+    "message": "Portugués, español e inglés",
+    "description": "Idiomas do modelo de voz natural Kokoro (rótulo do botão de download)"
+  },
+  "naturalRecommended": {
+    "message": "Recomendada",
+    "description": "Botão de download do modelo padrão do idioma, quando há dois para escolher"
   },
   "prevSentence": {
     "message": "Frase anterior",
@@ -264,5 +284,26 @@
         "content": "$1"
       }
     }
+  },
+  "reading": {
+    "message": "Lectura"
+  },
+  "pauseSentence": {
+    "message": "Pausa entre frases"
+  },
+  "pauseParagraph": {
+    "message": "Pausa entre párrafos"
+  },
+  "pauseNormal": {
+    "message": "Normal"
+  },
+  "volume": {
+    "message": "Volumen"
+  },
+  "autoScroll": {
+    "message": "Desplazar la página con la lectura"
+  },
+  "wordHighlight": {
+    "message": "Resaltar la palabra leída"
   }
 }

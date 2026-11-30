@@ -28,6 +28,22 @@ export interface PlayerLayout {
   side: 'left' | 'right';
 }
 
+/** Ajustes da leitura, no painel Ajustes. Pausas em ms, somadas à pausa que a voz já faz. */
+export interface ReadingPrefs {
+  pauseSentence: number;
+  pauseParagraph: number;
+  /** De 0 a 1. */
+  volume: number;
+  /** A página rola para seguir a frase lida. */
+  autoScroll: boolean;
+  /** Realce da palavra em fala, além do da frase. */
+  wordHighlight: boolean;
+}
+
+export const READING_DEFAULTS: ReadingPrefs = {
+  pauseSentence: 0, pauseParagraph: 0, volume: 1, autoScroll: true, wordHighlight: true,
+};
+
 export interface PlayerActions {
   togglePlay(): void;
   prev(): void;
@@ -37,6 +53,8 @@ export interface PlayerActions {
   readPage(): void;
   setRate(rate: number): void;
   setVoice(voiceName: string): void;
+  /** A pessoa mudou um ajuste da leitura. */
+  setReading(change: Partial<ReadingPrefs>): void;
   layoutChanged(layout: PlayerLayout): void;
   /** A dica de primeiro uso saiu de cena (dispensada, usada ou substituída): não volta mais. */
   hintSeen(): void;
@@ -61,6 +79,9 @@ export interface PlayerView {
 }
 
 export const RATES = [0.75, 1, 1.25, 1.5, 2];
+/** Pausa extra, em ms: depois de cada frase e depois de cada parágrafo (ou título). */
+export const SENTENCE_PAUSES = [0, 300, 600, 1000];
+export const PARAGRAPH_PAUSES = [0, 500, 1000, 2000];
 
 const STYLE = `
   :host { all: initial; }
@@ -109,7 +130,7 @@ const STYLE = `
      depois de pausar cai de novo nele (não no ✕). O Tab segue a ordem do DOM: do canto para dentro, nos dois lados. */
   .dock:not(.left) .pill { flex-direction: row-reverse; padding: 4px 4px 4px 8px; }
   .dock:not(.left) .status { padding: 0 6px 0 4px; text-align: right; }
-  .dock:not(.left) .card.settings::after { right: auto; left: 54px; }
+  .dock:not(.left) .card.settings::after { right: auto; left: 60px; }
   .dock:not(.left) .card.message::after { left: auto; right: 26px; }
 
   /* Recolhida durante a fala: só o play no anel, esmaecido. Status, ⚙ e ✕ ficam com largura zero, mas focáveis:
@@ -121,11 +142,15 @@ const STYLE = `
   .dock { pointer-events: none; contain: layout style; }
   .dock > * { pointer-events: auto; }
   .pill, .status, .pill > .icon {
-    transition: width .4s var(--saida), padding .4s var(--saida),
+    transition: width .4s var(--saida), padding .4s var(--saida), margin .4s var(--saida),
       gap .4s var(--saida), flex .4s var(--saida), opacity .3s ease;
   }
+  /* O ✕ encerra a leitura: um respiro o separa do ⚙ ao lado, para um clique no ajuste não fechar o player. */
+  .dock:not(.left) .pill > .close { margin-right: 6px; }
+  .dock.left .pill > .close { margin-left: 6px; }
   .dock.collapsed .pill { width: 64px; padding: 4px; gap: 0; opacity: .7; }
   .dock.collapsed .status, .dock.collapsed .pill > .icon { flex: 0 0 0; width: 0; padding: 0; overflow: hidden; opacity: 0; }
+  .dock.collapsed .pill > .close { margin: 0; }
   /* Numa linha só ao recolher e durante toda a abertura: estreito, o tempo restante quebraria ("< 1" / "min") e pularia.
      Ao abrir, o nowrap só sai quando a largura termina (atraso de .4s); ao recolher, entra na hora (atraso zero). */
   .status { transition-property: width, padding, gap, flex, opacity, white-space;
@@ -160,9 +185,9 @@ const STYLE = `
      108px = 16 do canto + 64 da pílula + 12 de vão + 16 de respiro no topo. */
   .card.settings { padding: 0; }
   /* Os Ajustes sobem do ⚙: crescem a partir da ponta da setinha (60px da borda, 6px abaixo do cartão). Fechar é na hora. */
-  .card.settings { transform-origin: calc(100% - 60px) calc(100% + 6px);
+  .card.settings { transform-origin: calc(100% - 66px) calc(100% + 6px);
     transition: opacity .2s ease-out, transform .3s var(--saida); }
-  .dock:not(.left) .card.settings { transform-origin: 60px calc(100% + 6px); }
+  .dock:not(.left) .card.settings { transform-origin: 66px calc(100% + 6px); }
   @starting-style { .card.settings { opacity: 0; } }
   @media (prefers-reduced-motion: no-preference) {
     @starting-style { .card.settings { transform: translateY(6px) scale(.96); } }
@@ -174,7 +199,7 @@ const STYLE = `
     content: ''; position: absolute; bottom: -6px; width: 12px; height: 12px; background: var(--ink);
     transform: rotate(45deg); box-shadow: 1px 1px 0 rgba(255, 255, 255, .12);
   }
-  .card.settings::after { right: 54px; } /* centro a 60px da borda: o centro do ⚙ */
+  .card.settings::after { right: 60px; } /* centro a 66px da borda: o centro do ⚙ */
   .card.message::after { left: 26px; }
   h2 { all: unset; display: block; font-size: 15px; font-weight: 600; margin-bottom: 4px; }
   .label { display: block; font-weight: 600; margin: 10px 0 6px; }
@@ -196,10 +221,16 @@ const STYLE = `
   .speeds button { flex: 1; height: 28px; border-radius: 9999px; font-variant-numeric: tabular-nums; }
   .speeds button:hover { background: var(--ink-2); }
   .speeds button[aria-checked="true"] { background: var(--ambar); color: var(--ink); font-weight: 600; }
+  h3 { all: unset; display: block; margin: 14px -16px 0; padding: 10px 16px 0; border-top: 1px solid var(--ink-3);
+    font-size: 13px; font-weight: 600; color: var(--muted); }
+  .volume { display: block; width: 100%; margin: 0; accent-color: var(--ambar); cursor: pointer; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; cursor: pointer; }
+  .check input { margin: 0; width: 16px; height: 16px; accent-color: var(--ambar); cursor: pointer; }
   .text-btn { display: block; margin: 12px auto 0; padding: 4px 8px; border-radius: 8px; color: var(--muted); }
   .text-btn:hover { color: var(--paper); background: var(--ink-2); }
   .keys { all: unset; display: block; margin: 10px -16px -12px; padding: 8px 16px 10px; border-top: 1px solid var(--ink-3);
     color: var(--muted); font-size: 11.5px; text-wrap: balance; }
+  .keys span { white-space: nowrap; } /* cada atalho inteiro numa linha: a quebra só cai entre um e outro */
   .message p { all: unset; display: block; }
   .message.error p { color: var(--erro); }
   .message .action { margin-top: 10px; padding: 6px 12px; border-radius: 9999px; background: var(--ink-2);
@@ -282,7 +313,7 @@ function fmtRemaining(ms: number): string {
 /** Texto da mensagem do cartão, no idioma da interface. */
 function cardText(m: CardMessage): string {
   switch (m.kind) {
-    case 'noVoices': return t('noVoices');
+    case 'noVoices': return t(IS_MAC ? 'noVoicesMac' : 'noVoices');
     case 'nothingSelected': return t('selectText');
     case 'downloadFailed': return t('naturalFailed');
     case 'fallback': return t('naturalFallback', m.voice);
@@ -293,6 +324,56 @@ function cardText(m: CardMessage): string {
   }
 }
 
+/**
+ * Grupo de rádio em pílula, como o da velocidade: Tab entra no escolhido, setas, Home e End trocam. Devolve o rótulo
+ * e o grupo.
+ */
+function choiceGroup(
+  id: string, label: string, values: readonly number[], text: (v: number) => string, initial: number,
+  pick: (v: number) => void,
+): [HTMLElement, HTMLElement] {
+  const labelEl = h('span', { className: 'label', id, textContent: label });
+  const group = h('div', { className: 'speeds' });
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('aria-labelledby', id);
+  let current = values.includes(initial) ? initial : values[0]!;
+  const buttons = values.map((v) => {
+    const b = h('button', { type: 'button', textContent: text(v) });
+    b.setAttribute('role', 'radio');
+    b.onclick = () => choose(v);
+    return b;
+  });
+  function render() {
+    buttons.forEach((b, i) => {
+      const on = values[i] === current;
+      b.setAttribute('aria-checked', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+  }
+  function choose(v: number) {
+    if (v === current) return;
+    current = v;
+    render();
+    pick(v);
+  }
+  const step = (dir: 1 | -1) => values[Math.max(0, Math.min(values.length - 1, values.indexOf(current) + dir))]!;
+  const keys: Record<string, () => number> = {
+    ArrowRight: () => step(1), ArrowUp: () => step(1), ArrowLeft: () => step(-1), ArrowDown: () => step(-1),
+    Home: () => values[0]!, End: () => values[values.length - 1]!,
+  };
+  group.addEventListener('keydown', (e) => {
+    const go = keys[e.key];
+    if (!go) return;
+    e.preventDefault();
+    e.stopPropagation();
+    choose(go());
+    buttons[values.indexOf(current)]!.focus();
+  });
+  group.append(...buttons);
+  render();
+  return [labelEl, group];
+}
+
 const RING = 2 * Math.PI * 26; // circunferência do anel de progresso (raio 26 numa caixa de 56)
 const COLLAPSE_AFTER_MS = 2500; // fala começou: dá tempo de ver o tempo restante antes de recolher
 const RECOLLAPSE_MS = 1500; // o foco ou o ponteiro saiu da pílula
@@ -300,7 +381,9 @@ const HOVER_INTENT_MS = 120; // o ponteiro parado sobre a pílula recolhida, nã
 const SLOW_START_MS = 400; // sem som depois disso, a pílula diz que está preparando a voz
 const FLASH_MS = 1500; // retorno do atalho de velocidade no lugar do tempo restante
 
-export function createPlayer(initial: { rate: number; layout: PlayerLayout; hintSeen: boolean }, actions: PlayerActions): PlayerView {
+export function createPlayer(
+  initial: { rate: number; layout: PlayerLayout; hintSeen: boolean; reading: ReadingPrefs }, actions: PlayerActions,
+): PlayerView {
   const host = h('div', { id: 'fala-ai-host' });
   const root = host.attachShadow({ mode: 'open' });
   const sheet = new CSSStyleSheet();
@@ -343,7 +426,7 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
   }, { hint: '→', aria: 'ArrowRight' });
   const gear = button('icon', t('settings'), 'settings', () => toggleSettings());
   gear.setAttribute('aria-expanded', 'false');
-  const closeBtn = button('icon', t('close'), 'close', () => close());
+  const closeBtn = button('icon close', t('close'), 'close', () => close());
   const pill = h('div', { className: 'pill' }, ring, prev, next, status, gear, closeBtn);
 
   // ---------- painel Ajustes ----------
@@ -369,12 +452,41 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
     return b;
   });
   speeds.append(...speedButtons);
+  // Leitura: pausas extras, volume, rolagem e realce da palavra.
+  const reading = { ...initial.reading };
+  const setReading = (change: Partial<ReadingPrefs>) => {
+    Object.assign(reading, change);
+    actions.setReading(change);
+  };
+  const pauseText = (ms: number) => (ms ? `+${fmt(ms / 1000)} s` : t('pauseNormal'));
+  const [sentenceLabel, sentencePauses] = choiceGroup('fala-pausa-frase', t('pauseSentence'), SENTENCE_PAUSES,
+    pauseText, reading.pauseSentence, (ms) => setReading({ pauseSentence: ms }));
+  const [paragraphLabel, paragraphPauses] = choiceGroup('fala-pausa-par', t('pauseParagraph'), PARAGRAPH_PAUSES,
+    pauseText, reading.pauseParagraph, (ms) => setReading({ pauseParagraph: ms }));
+  const volumeLabel = h('label', { className: 'label', htmlFor: 'fala-volume', textContent: t('volume') });
+  const volume = h('input', { className: 'volume', id: 'fala-volume', type: 'range', min: '0', max: '1', step: '0.1' });
+  volume.value = String(reading.volume);
+  const volumeText = () => volume.setAttribute('aria-valuetext', fmtPct(Number(volume.value)));
+  volumeText();
+  volume.oninput = volumeText;
+  volume.onchange = () => setReading({ volume: Number(volume.value) }); // ao soltar: cada passo recomeçaria a frase
+  const check = (label: string, on: boolean, change: (on: boolean) => void) => {
+    const input = h('input', { type: 'checkbox', checked: on });
+    input.onchange = () => change(input.checked);
+    return h('label', { className: 'check' }, input, label);
+  };
+  const autoScroll = check(t('autoScroll'), reading.autoScroll, (on) => setReading({ autoScroll: on }));
+  const wordHighlight = check(t('wordHighlight'), reading.wordHighlight, (on) => setReading({ wordHighlight: on }));
   const side = h('button', { className: 'text-btn', type: 'button' });
-  const keys = h('p', { className: 'keys', textContent: t(IS_MAC ? 'shortcutsMac' : 'shortcutsOther') });
+  const keys = h('p', { className: 'keys' });
+  t(IS_MAC ? 'shortcutsMac' : 'shortcutsOther').split(' · ')
+    .forEach((s, i) => keys.append(...(i ? [' · '] : []), h('span', { textContent: s })));
   const settings = h('div', { className: 'card settings', hidden: true },
     h('div', { className: 'scroll' },
       h('h2', { textContent: t('settings'), id: 'fala-ajustes' }),
-      voiceLabelEl, voice, voiceTip, natural, speedsLabel, speeds, side, keys));
+      voiceLabelEl, voice, voiceTip, natural, speedsLabel, speeds,
+      h('h3', { textContent: t('reading') }), sentenceLabel, sentencePauses, paragraphLabel, paragraphPauses,
+      volumeLabel, volume, autoScroll, wordHighlight, side, keys));
   settings.setAttribute('role', 'dialog');
   settings.setAttribute('aria-labelledby', 'fala-ajustes');
 
@@ -544,6 +656,13 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
     if (returnFocus?.isConnected) returnFocus.focus();
     returnFocus = null;
   }
+  /** Esc sem nada aberto: o foco sai do player (para onde estava, ou para a página) e a leitura segue. */
+  function leave(): boolean {
+    if (!settings.hidden || !message.hidden) return false; // o cartão que ficou é o único caminho de volta: o foco fica nele
+    if (returnFocus?.isConnected) returnFocus.focus();
+    else (root.activeElement as HTMLElement | null)?.blur();
+    return true;
+  }
 
   // ---------- recolher durante a fala ----------
   // Recolhe quando está falando, sem cartão aberto, sem foco de teclado no player e sem o ponteiro sobre a pílula (o hover a abre).
@@ -595,11 +714,13 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
   dock.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const target = e.target as HTMLElement;
-    const inSelect = target.tagName === 'SELECT';
+    // Seletor, controle de volume e caixas de marcar usam as setas e o Espaço por conta própria.
+    const inSelect = target.tagName === 'SELECT' || target.tagName === 'INPUT';
     const onButton = target.tagName === 'BUTTON';
     let handled = true;
-    if (e.key === 'Escape') handled = escape();
-    else if (e.key === ' ' && !inSelect && !onButton) actions.togglePlay(); // num botão, o Espaço já o aciona
+    if (e.key === 'Escape') handled = escape() || leave();
+    // Num botão, o Espaço já o aciona; no ✕, não: quem aperta Espaço quer pausar, e fechar ali encerraria a leitura.
+    else if (e.key === ' ' && !inSelect && (!onButton || target === closeBtn)) actions.togglePlay();
     else if (e.key === 'ArrowLeft' && !inSelect) actions.prev();
     else if (e.key === 'ArrowRight' && !inSelect) actions.next();
     else if ((e.key === '-' || e.key === '_') && !inSelect) flashRate(-1);
@@ -730,10 +851,12 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
     const offers = d.offers.map((o) => `${o.model}:${o.bytes}`).join(',');
     if (offers !== naturalOffers) {
       naturalOffers = offers;
-      naturalBtns.replaceChildren(...d.offers.map((o) => {
-        const name = t(o.model === 'kitten' ? 'naturalModelKitten' : 'naturalModelKokoro');
-        const b = h('button', { type: 'button', textContent: `${name} · ${sizeOf(o.bytes)}` });
-        b.setAttribute('aria-label', t('naturalDownloadLabel', name, sizeOf(o.bytes)));
+      naturalBtns.replaceChildren(...d.offers.map((o, i) => {
+        const langs = t(o.model === 'kitten' ? 'naturalModelKitten' : 'naturalModelKokoro');
+        // Com dois para escolher, o primeiro é o padrão do idioma: ele fala a língua da página, então "Recomendada" basta.
+        const recommended = i === 0 && d.offers.length > 1;
+        const b = h('button', { type: 'button', textContent: `${recommended ? t('naturalRecommended') : langs} · ${sizeOf(o.bytes)}` });
+        b.setAttribute('aria-label', t(recommended ? 'naturalDownloadRecommended' : 'naturalDownloadLabel', langs, sizeOf(o.bytes)));
         b.onclick = () => actions.downloadNeural(o.model);
         return b;
       }));
