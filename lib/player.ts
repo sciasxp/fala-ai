@@ -109,7 +109,7 @@ const STYLE = `
      depois de pausar cai de novo nele (não no ✕). O Tab segue a ordem do DOM: do canto para dentro, nos dois lados. */
   .dock:not(.left) .pill { flex-direction: row-reverse; padding: 4px 4px 4px 8px; }
   .dock:not(.left) .status { padding: 0 6px 0 4px; text-align: right; }
-  .dock:not(.left) .card.settings::after { right: auto; left: 54px; }
+  .dock:not(.left) .card.settings::after { right: auto; left: 60px; }
   .dock:not(.left) .card.message::after { left: auto; right: 26px; }
 
   /* Recolhida durante a fala: só o play no anel, esmaecido. Status, ⚙ e ✕ ficam com largura zero, mas focáveis:
@@ -121,11 +121,15 @@ const STYLE = `
   .dock { pointer-events: none; contain: layout style; }
   .dock > * { pointer-events: auto; }
   .pill, .status, .pill > .icon {
-    transition: width .4s var(--saida), padding .4s var(--saida),
+    transition: width .4s var(--saida), padding .4s var(--saida), margin .4s var(--saida),
       gap .4s var(--saida), flex .4s var(--saida), opacity .3s ease;
   }
+  /* O ✕ encerra a leitura: um respiro o separa do ⚙ ao lado, para um clique no ajuste não fechar o player. */
+  .dock:not(.left) .pill > .close { margin-right: 6px; }
+  .dock.left .pill > .close { margin-left: 6px; }
   .dock.collapsed .pill { width: 64px; padding: 4px; gap: 0; opacity: .7; }
   .dock.collapsed .status, .dock.collapsed .pill > .icon { flex: 0 0 0; width: 0; padding: 0; overflow: hidden; opacity: 0; }
+  .dock.collapsed .pill > .close { margin: 0; }
   /* Numa linha só ao recolher e durante toda a abertura: estreito, o tempo restante quebraria ("< 1" / "min") e pularia.
      Ao abrir, o nowrap só sai quando a largura termina (atraso de .4s); ao recolher, entra na hora (atraso zero). */
   .status { transition-property: width, padding, gap, flex, opacity, white-space;
@@ -160,9 +164,9 @@ const STYLE = `
      108px = 16 do canto + 64 da pílula + 12 de vão + 16 de respiro no topo. */
   .card.settings { padding: 0; }
   /* Os Ajustes sobem do ⚙: crescem a partir da ponta da setinha (60px da borda, 6px abaixo do cartão). Fechar é na hora. */
-  .card.settings { transform-origin: calc(100% - 60px) calc(100% + 6px);
+  .card.settings { transform-origin: calc(100% - 66px) calc(100% + 6px);
     transition: opacity .2s ease-out, transform .3s var(--saida); }
-  .dock:not(.left) .card.settings { transform-origin: 60px calc(100% + 6px); }
+  .dock:not(.left) .card.settings { transform-origin: 66px calc(100% + 6px); }
   @starting-style { .card.settings { opacity: 0; } }
   @media (prefers-reduced-motion: no-preference) {
     @starting-style { .card.settings { transform: translateY(6px) scale(.96); } }
@@ -174,7 +178,7 @@ const STYLE = `
     content: ''; position: absolute; bottom: -6px; width: 12px; height: 12px; background: var(--ink);
     transform: rotate(45deg); box-shadow: 1px 1px 0 rgba(255, 255, 255, .12);
   }
-  .card.settings::after { right: 54px; } /* centro a 60px da borda: o centro do ⚙ */
+  .card.settings::after { right: 60px; } /* centro a 66px da borda: o centro do ⚙ */
   .card.message::after { left: 26px; }
   h2 { all: unset; display: block; font-size: 15px; font-weight: 600; margin-bottom: 4px; }
   .label { display: block; font-weight: 600; margin: 10px 0 6px; }
@@ -200,6 +204,7 @@ const STYLE = `
   .text-btn:hover { color: var(--paper); background: var(--ink-2); }
   .keys { all: unset; display: block; margin: 10px -16px -12px; padding: 8px 16px 10px; border-top: 1px solid var(--ink-3);
     color: var(--muted); font-size: 11.5px; text-wrap: balance; }
+  .keys span { white-space: nowrap; } /* cada atalho inteiro numa linha: a quebra só cai entre um e outro */
   .message p { all: unset; display: block; }
   .message.error p { color: var(--erro); }
   .message .action { margin-top: 10px; padding: 6px 12px; border-radius: 9999px; background: var(--ink-2);
@@ -282,7 +287,7 @@ function fmtRemaining(ms: number): string {
 /** Texto da mensagem do cartão, no idioma da interface. */
 function cardText(m: CardMessage): string {
   switch (m.kind) {
-    case 'noVoices': return t('noVoices');
+    case 'noVoices': return t(IS_MAC ? 'noVoicesMac' : 'noVoices');
     case 'nothingSelected': return t('selectText');
     case 'downloadFailed': return t('naturalFailed');
     case 'fallback': return t('naturalFallback', m.voice);
@@ -343,7 +348,7 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
   }, { hint: '→', aria: 'ArrowRight' });
   const gear = button('icon', t('settings'), 'settings', () => toggleSettings());
   gear.setAttribute('aria-expanded', 'false');
-  const closeBtn = button('icon', t('close'), 'close', () => close());
+  const closeBtn = button('icon close', t('close'), 'close', () => close());
   const pill = h('div', { className: 'pill' }, ring, prev, next, status, gear, closeBtn);
 
   // ---------- painel Ajustes ----------
@@ -370,7 +375,9 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
   });
   speeds.append(...speedButtons);
   const side = h('button', { className: 'text-btn', type: 'button' });
-  const keys = h('p', { className: 'keys', textContent: t(IS_MAC ? 'shortcutsMac' : 'shortcutsOther') });
+  const keys = h('p', { className: 'keys' });
+  t(IS_MAC ? 'shortcutsMac' : 'shortcutsOther').split(' · ')
+    .forEach((s, i) => keys.append(...(i ? [' · '] : []), h('span', { textContent: s })));
   const settings = h('div', { className: 'card settings', hidden: true },
     h('div', { className: 'scroll' },
       h('h2', { textContent: t('settings'), id: 'fala-ajustes' }),
@@ -544,6 +551,13 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
     if (returnFocus?.isConnected) returnFocus.focus();
     returnFocus = null;
   }
+  /** Esc sem nada aberto: o foco sai do player (para onde estava, ou para a página) e a leitura segue. */
+  function leave(): boolean {
+    if (!settings.hidden || !message.hidden) return false; // o cartão que ficou é o único caminho de volta: o foco fica nele
+    if (returnFocus?.isConnected) returnFocus.focus();
+    else (root.activeElement as HTMLElement | null)?.blur();
+    return true;
+  }
 
   // ---------- recolher durante a fala ----------
   // Recolhe quando está falando, sem cartão aberto, sem foco de teclado no player e sem o ponteiro sobre a pílula (o hover a abre).
@@ -598,8 +612,9 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
     const inSelect = target.tagName === 'SELECT';
     const onButton = target.tagName === 'BUTTON';
     let handled = true;
-    if (e.key === 'Escape') handled = escape();
-    else if (e.key === ' ' && !inSelect && !onButton) actions.togglePlay(); // num botão, o Espaço já o aciona
+    if (e.key === 'Escape') handled = escape() || leave();
+    // Num botão, o Espaço já o aciona; no ✕, não: quem aperta Espaço quer pausar, e fechar ali encerraria a leitura.
+    else if (e.key === ' ' && !inSelect && (!onButton || target === closeBtn)) actions.togglePlay();
     else if (e.key === 'ArrowLeft' && !inSelect) actions.prev();
     else if (e.key === 'ArrowRight' && !inSelect) actions.next();
     else if ((e.key === '-' || e.key === '_') && !inSelect) flashRate(-1);
@@ -730,10 +745,12 @@ export function createPlayer(initial: { rate: number; layout: PlayerLayout; hint
     const offers = d.offers.map((o) => `${o.model}:${o.bytes}`).join(',');
     if (offers !== naturalOffers) {
       naturalOffers = offers;
-      naturalBtns.replaceChildren(...d.offers.map((o) => {
-        const name = t(o.model === 'kitten' ? 'naturalModelKitten' : 'naturalModelKokoro');
-        const b = h('button', { type: 'button', textContent: `${name} · ${sizeOf(o.bytes)}` });
-        b.setAttribute('aria-label', t('naturalDownloadLabel', name, sizeOf(o.bytes)));
+      naturalBtns.replaceChildren(...d.offers.map((o, i) => {
+        const langs = t(o.model === 'kitten' ? 'naturalModelKitten' : 'naturalModelKokoro');
+        // Com dois para escolher, o primeiro é o padrão do idioma: ele fala a língua da página, então "Recomendada" basta.
+        const recommended = i === 0 && d.offers.length > 1;
+        const b = h('button', { type: 'button', textContent: `${recommended ? t('naturalRecommended') : langs} · ${sizeOf(o.bytes)}` });
+        b.setAttribute('aria-label', t(recommended ? 'naturalDownloadRecommended' : 'naturalDownloadLabel', langs, sizeOf(o.bytes)));
         b.onclick = () => actions.downloadNeural(o.model);
         return b;
       }));

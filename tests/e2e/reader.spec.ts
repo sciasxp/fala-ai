@@ -80,7 +80,7 @@ test('lê o artigo até o fim: palavra destacada, tempo restante e cartão de fi
 
   await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0);
   // Pílula mostra o tempo que falta (texto curto: < 1 min).
-  await expect(host.locator('.status')).toHaveText('< 1 min');
+  await expect(host.locator('.status')).toHaveText('Falta < 1 min');
 
   await expect.poll(async () => (await state()).playing, { timeout: 90_000 }).toBe(false);
   const final = await state();
@@ -429,6 +429,28 @@ test('sem o que tocar, o atalho foca a ação do cartão; Esc não esconde o ún
   await page.close();
 });
 
+test('teclado não fica preso: Esc sem nada aberto devolve o foco à página; Espaço no ✕ pausa em vez de fechar', async () => {
+  await sw.evaluate(() => chrome.storage.local.set({ hintAltClick: true })); // sem o cartão da dica
+  const { page, state } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0);
+  const link = page.getByRole('link', { name: 'poesia brasileira' });
+  await link.focus();
+  await page.keyboard.press('Tab');
+  await expect(host.getByRole('button', { name: 'Pausar' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(link).toBeFocused();
+  expect((await state()).playing).toBe(true); // sair do player não para a leitura
+
+  await host.getByRole('button', { name: 'Fechar e parar a leitura' }).focus();
+  await page.keyboard.press(' ');
+  await expect.poll(async () => (await state()).paused).toBe(true);
+  await expect(host.locator('.pill')).toBeVisible();
+  await page.keyboard.press('Enter'); // o Enter, sim, fecha
+  await expect(host.locator('.pill')).toBeHidden();
+  await page.close();
+});
+
 test('o Tab vai do play ao cartão; Esc fecha cartão e Ajustes com o foco na página', async () => {
   await sw.evaluate(() => chrome.storage.local.remove('hintAltClick'));
   const { page } = await openAndToggle('artigo.html');
@@ -460,7 +482,7 @@ test('o download que falha oferece "Tentar de novo", que repete o download', asy
   const host = page.locator('#fala-ai-host');
   await host.getByRole('button', { name: 'Ajustes' }).focus();
   await page.keyboard.press('Enter');
-  await host.getByRole('button', { name: /Baixar a voz natural Kitten/ }).click();
+  await host.getByRole('button', { name: /Baixar a voz natural recomendada \(Português e inglês\)/ }).click();
   await expect.poll(async () => (await state()).download).toBe('failed');
   await page.keyboard.press('Escape');
   await expect(host.locator('.message p')).toHaveText('Não deu para baixar a voz natural.');
@@ -610,7 +632,7 @@ test('idioma sem voz de qualidade: só a melhor voz e a dica de como baixar outr
   }
   expect(labels).toHaveLength(1); // a voz padrão, sem remotas nem de personagem
   // A dica de download só existe no macOS.
-  if (process.platform === 'darwin') await expect(host.getByText('Quer uma voz mais natural?')).toBeVisible();
+  if (process.platform === 'darwin') await expect(host.getByText('As vozes Premium e Aprimoradas do macOS soam melhor.')).toBeVisible();
   await close(page);
   await page.close();
 });
