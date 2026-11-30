@@ -105,6 +105,12 @@ describe('cartão: mensagens e o que as limpa', () => {
     expect(card.message()).toBeNull();
   });
 
+  it('áudio bloqueado: pede o clique no play, sem botão (o play é a ação)', () => {
+    const { card, speech } = setup();
+    speech.error = 'autoplay';
+    expect(card.message()).toEqual({ kind: 'autoplayBlocked', tone: 'info', action: null });
+  });
+
   it('resumo do fim: frases e tempo ouvidos; nenhuma frase ouvida, sem resumo', () => {
     const { card, speech } = setup();
     Object.assign(speech, { i: 5, heard: 4, heardMs: 12_000 });

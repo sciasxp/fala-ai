@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createNarration, ERROR_MIN_MS, NEURAL_START_MS, type Narration } from '../../lib/narration';
+import { AUTOPLAY_BLOCKED } from '../../lib/messages';
 import type { SpeakRequest, SpeechEngine } from '../../lib/speech-engine';
 
 function fakeEngine(slowStart: boolean) {
@@ -361,6 +362,19 @@ describe('narração: falhas', () => {
     narration.load(SENTENCES, 'pt-BR');
     narration.speechEvent(lastId(neural), { type: 'error' });
     expect(narration.state).toMatchObject({ error: 'speech', i: 1, voiceName: NATURAL });
+  });
+
+  it('áudio bloqueado sem voz do sistema (Safari): pausa na frase e o play fala de novo', () => {
+    const { narration, neural } = setup({ fallback: undefined });
+    narration.setVoice(NATURAL, false);
+    narration.load(SENTENCES, 'pt-BR');
+    narration.speechEvent(lastId(neural), { type: 'error', errorMessage: AUTOPLAY_BLOCKED });
+    expect(narration.state).toMatchObject({ error: 'autoplay', i: 0, playing: true, paused: true });
+    expect(neural.spoken).toHaveLength(1);
+    narration.toggle();
+    expect(neural.spoken).toHaveLength(2);
+    expect(neural.spoken.at(-1)!.text).toBe('Primeira frase.');
+    expect(narration.state).toMatchObject({ error: null, paused: false });
   });
 
   it('natural falhou durante a pausa: o play fala a frase atual já na voz do sistema', () => {

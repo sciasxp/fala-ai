@@ -3,7 +3,7 @@
 // recebe o texto das frases e avisa o Leitor por três sinais (frase, palavra, estado mudou).
 
 import { isNeuralVoice } from './neural/catalog';
-import type { SpeechEvent } from './messages';
+import { AUTOPLAY_BLOCKED, type SpeechEvent } from './messages';
 import type { SpeakRequest, SpeechEngine } from './speech-engine';
 import { wordLengthAt } from './text';
 
@@ -27,8 +27,11 @@ export interface NarrationState {
   readonly paused: boolean;
   readonly rate: number;
   readonly voiceName: string;
-  /** Erro de fala (o motor falhou e a leitura seguiu); some quando a fala volta, passados `ERROR_MIN_MS`. */
-  readonly error: 'speech' | null;
+  /**
+   * Erro de fala (o motor falhou e a leitura seguiu); some quando a fala volta, passados `ERROR_MIN_MS`. `autoplay`: o
+   * navegador bloqueou o áudio e a leitura pausou até o play.
+   */
+  readonly error: 'speech' | 'autoplay' | null;
   /** Número da frase em fala; eventos de outro número são descartados. */
   readonly uttId: number;
   /** O motor já começou a falar a frase atual. */
@@ -87,7 +90,7 @@ export function createNarration(deps: NarrationDeps): Narration {
   /** Motor que falou por último: pausa, retomada e parada vão para ele. */
   let engine: SpeechEngine | null = null;
   const st = {
-    i: 0, total: 0, playing: false, paused: false, rate: 1, volume: 1, voiceName: '', error: null as 'speech' | null,
+    i: 0, total: 0, playing: false, paused: false, rate: 1, volume: 1, voiceName: '', error: null as 'speech' | 'autoplay' | null,
     uttId: 0, started: false, heard: 0, heardMs: 0, wordEvents: 0, latencyMs: null as number | null, stalls: 0,
   };
   let startedAt = 0;
@@ -203,6 +206,14 @@ export function createNarration(deps: NarrationDeps): Narration {
     clearTimeout(watchdog);
     neural.reset();
     const voice = deps.useSystemVoice();
+    if (!voice && reason === AUTOPLAY_BLOCKED) {
+      // Sem voz do sistema para cair (Safari), pular frases não adianta: o áudio só toca depois de um clique na página.
+      st.paused = true;
+      pendingNext = true;
+      st.error = 'autoplay';
+      deps.onChange();
+      return;
+    }
     if (!voice) return skipFailed();
     st.voiceName = voice;
     if (!st.paused) return speakCurrent();
@@ -239,6 +250,7 @@ export function createNarration(deps: NarrationDeps): Narration {
   function resume() {
     if (pendingNext) {
       st.paused = false;
+      if (st.error === 'autoplay') st.error = null; // o play é o clique que faltava
       speakCurrent();
       return;
     }

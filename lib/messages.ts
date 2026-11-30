@@ -2,6 +2,9 @@
 
 import type { ModelId } from './neural/catalog';
 
+/** Erro do motor neural quando o navegador não deixa o áudio tocar sem um clique na página (Safari). */
+export const AUTOPLAY_BLOCKED = 'o navegador bloqueou o áudio: falta um clique na página';
+
 export interface VoiceInfo {
   voiceName: string;
   lang: string;

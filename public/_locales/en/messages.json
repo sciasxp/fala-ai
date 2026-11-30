@@ -97,6 +97,9 @@
   "speechError": {
     "message": "Couldn't read one sentence. Reading moved on to the next."
   },
+  "autoplayBlocked": {
+    "message": "Your browser only lets the voice play after a click. Press play to start."
+  },
   "voiceGroupWord": {
     "message": "$LANG$ (highlights each word)",
     "description": "Grupo de vozes com destaque palavra a palavra",

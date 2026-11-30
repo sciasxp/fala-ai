@@ -1,6 +1,6 @@
 // Reprodução do motor neural no iframe: toca o áudio sintetizado num AudioContext e emite os eventos da fala
 // (`start`, `word`, `end`) pelo relógio dele, que para junto com o áudio quando a pessoa pausa.
-import type { EngineRequest, SpeechEvent } from '../../lib/messages';
+import { AUTOPLAY_BLOCKED, type EngineRequest, type SpeechEvent } from '../../lib/messages';
 import type { SynthChunk } from './models/model';
 
 /** Os trechos de uma frase, na ordem, cada um resolvendo quando fica pronto. */
@@ -14,7 +14,6 @@ const LEAD_S = 0.05;
 const TICK_MS = 20;
 /** Quanto esperar o contexto de áudio sair do estado suspenso antes de dar a frase como bloqueada. */
 const UNLOCK_MS = 1000;
-export const AUTOPLAY_BLOCKED = 'o navegador bloqueou o áudio: falta um clique na página';
 
 interface Run {
   id: number;

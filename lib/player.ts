@@ -318,6 +318,7 @@ function cardText(m: CardMessage): string {
     case 'downloadFailed': return t('naturalFailed');
     case 'fallback': return t('naturalFallback', m.voice);
     case 'speechError': return t('speechError');
+    case 'autoplayBlocked': return t('autoplayBlocked');
     case 'summary': return m.sentences === 1 ? t('statusEndedSummaryOne', fmtDuration(m.ms))
       : t('statusEndedSummary', fmt(m.sentences), fmtDuration(m.ms));
     case 'empty': return t('statusEmpty');

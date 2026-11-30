@@ -1,7 +1,7 @@
 // Reprodução do motor neural com um AudioContext de mentira: o relógio é avançado à mão, sem áudio de verdade.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SpeechEvent } from '../../lib/messages';
-import { AUTOPLAY_BLOCKED, createPlayback, type SpeakArgs } from '../../entrypoints/engine/playback';
+import { AUTOPLAY_BLOCKED, type SpeechEvent } from '../../lib/messages';
+import { createPlayback, type SpeakArgs } from '../../entrypoints/engine/playback';
 
 class FakeSource {
   buffer: { duration: number } | null = null;

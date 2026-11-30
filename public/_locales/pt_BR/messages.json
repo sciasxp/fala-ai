@@ -97,6 +97,9 @@
   "speechError": {
     "message": "Não deu para ler uma frase. A leitura seguiu para a próxima."
   },
+  "autoplayBlocked": {
+    "message": "O navegador só deixa a voz tocar depois de um clique. Toque no play para começar."
+  },
   "voiceGroupWord": {
     "message": "$LANG$ (destaca cada palavra)",
     "description": "Grupo de vozes com destaque palavra a palavra",

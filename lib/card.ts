@@ -24,6 +24,7 @@ type Content =
   | { kind: 'downloadFailed'; first: boolean }
   | { kind: 'fallback'; voice: string }
   | { kind: 'speechError' }
+  | { kind: 'autoplayBlocked' }
   | { kind: 'summary'; sentences: number; ms: number }
   | { kind: 'empty' };
 
@@ -104,6 +105,7 @@ export function createCard(src: CardSource): Card {
     message() {
       const n = src.narration.state;
       if (error) return as('error', error);
+      if (n.error === 'autoplay') return as('info', { kind: 'autoplayBlocked' });
       if (n.error) return as('error', { kind: 'speechError' });
       if (notice) return as('warning', notice);
       const total = src.total();
