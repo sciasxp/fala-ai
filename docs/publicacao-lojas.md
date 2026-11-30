@@ -8,9 +8,10 @@ Estado de partida: v0.2.30. Chrome está perto de pronto; Safari é um projeto �
 - [x] `THIRD_PARTY_NOTICES.md`.
 - [x] Rascunho da política de privacidade em `docs/privacidade.md` (pt-BR e en).
 - [ ] Publicar a política numa URL estável (GitHub Pages ou o próprio `docs/` no repositório público).
-- [ ] Conferir as licenças dos modelos nos cartões do Hugging Face: Kokoro, Kitten 2 mini e Gepard. Decidir se o Gepard entra no build da loja.
+- [x] Licenças dos modelos (API do Hugging Face, 2026-11-30): Kokoro e Kitten 2 mini são Apache-2.0. O Gepard (licença "other") não entra: a voz dele só existe nos builds `development` e `gepard`.
 - [ ] Decidir a versão da primeira submissão (0.3.0 ou 1.0.0).
-- [ ] Assets: screenshots 1280×800 (3–5, `npm run screenshot`), promo pequena 440×280, ícone 128 (já existe), descrição curta e longa em pt-BR, en e es.
+- [x] Assets: `npm run loja` gera em `docs/loja/` três screenshots 1280×800 e a promo 440×280; ícone 128 já existe; descrições em `docs/ficha-loja.md`.
+- [ ] Contato da política (`CONTATO_A_DEFINIR` em `docs/privacidade.md`): o repositório é privado, então o link de issues não serve.
 - [ ] Nome "Fala Aí": checar conflito de marca nas duas lojas.
 
 ## Fase B: Chrome Web Store (~1 semana, com revisão)
