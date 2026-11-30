@@ -7,11 +7,11 @@ Estado de partida: v0.2.30. Chrome está perto de pronto; Safari é um projeto �
 - [x] `LICENSE` (GPL-3.0, cópia do texto oficial) e `"license": "GPL-3.0-only"` no `package.json`.
 - [x] `THIRD_PARTY_NOTICES.md`.
 - [x] Rascunho da política de privacidade em `docs/privacidade.md` (pt-BR e en).
-- [ ] Publicar a política numa URL estável (GitHub Pages ou o próprio `docs/` no repositório público).
+- [x] Política no GitHub Pages do repositório público (main, pasta `docs/`): https://sciasxp.github.io/fala-ai/privacidade
 - [x] Licenças dos modelos (API do Hugging Face, 2026-11-30): Kokoro e Kitten 2 mini são Apache-2.0. O Gepard (licença "other") não entra: a voz dele só existe nos builds `development` e `gepard`.
-- [ ] Decidir a versão da primeira submissão (0.3.0 ou 1.0.0).
+- [x] Versão da primeira submissão: 0.3.0.
 - [x] Assets: `npm run loja` gera em `docs/loja/` três screenshots 1280×800 e a promo 440×280; ícone 128 já existe; descrições em `docs/ficha-loja.md`.
-- [ ] Contato da política (`CONTATO_A_DEFINIR` em `docs/privacidade.md`): o repositório é privado, então o link de issues não serve.
+- [x] Contato da política: issues do repositório.
 - [ ] Nome "Fala Aí": checar conflito de marca nas duas lojas.
 
 ## Fase B: Chrome Web Store (~1 semana, com revisão)
@@ -50,6 +50,6 @@ Estado de partida: v0.2.30. Chrome está perto de pronto; Safari é um projeto �
 ## Decisões em aberto
 
 1. Conta pessoa física ou organização (nome do editor, declaração de trader).
-2. Repositório `sciasxp/fala-ai` público?
+2. ~~Repositório público~~: decidido que sim (2026-11-30), por causa da GPL do eSpeak NG que vai no pacote.
 3. ~~Safari só com voz natural~~: decidido que sim, na v1.
 4. Gepard no build da loja?

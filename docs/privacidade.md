@@ -15,7 +15,7 @@ O Fala Aí lê em voz alta o texto da página que você está vendo. **Ele não 
 
 Para apagar tudo, remova a extensão ou limpe os dados dela nos Ajustes do navegador.
 
-Contato: CONTATO_A_DEFINIR
+Contato: https://github.com/sciasxp/fala-ai/issues
 
 ## English
 
@@ -30,4 +30,4 @@ Fala Aí reads the text of the page you are viewing aloud. **It does not collect
 
 To erase everything, remove the extension or clear its data in the browser settings.
 
-Contact: CONTATO_A_DEFINIR
+Contact: https://github.com/sciasxp/fala-ai/issues
