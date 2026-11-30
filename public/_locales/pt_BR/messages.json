@@ -284,5 +284,26 @@
         "content": "$1"
       }
     }
+  },
+  "reading": {
+    "message": "Leitura"
+  },
+  "pauseSentence": {
+    "message": "Pausa entre frases"
+  },
+  "pauseParagraph": {
+    "message": "Pausa entre parágrafos"
+  },
+  "pauseNormal": {
+    "message": "Normal"
+  },
+  "volume": {
+    "message": "Volume"
+  },
+  "autoScroll": {
+    "message": "Rolar a página com a leitura"
+  },
+  "wordHighlight": {
+    "message": "Realçar a palavra lida"
   }
 }

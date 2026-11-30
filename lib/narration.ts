@@ -67,7 +67,10 @@ export interface Narration {
   dismissError(): void;
   skip(delta: number): void;
   setRate(rate: number): void;
-  setVolume(volume: number): void;
+  /** Troca o volume; `restart` recomeça a frase em fala com o volume novo. */
+  setVolume(volume: number, restart?: boolean): void;
+  /** Silêncio extra, em ms, depois de cada frase e depois da que fecha um parágrafo (ou é título). */
+  setPauses(pauses: { sentence: number; paragraph: number }): void;
   /** Troca a voz; `restart` recomeça a frase em fala com a voz nova. */
   setVoice(voiceName: string, restart: boolean): void;
   /** Entrada dos eventos de fala dos dois motores. */
@@ -97,8 +100,19 @@ export function createNarration(deps: NarrationDeps): Narration {
   // Não há fala parada para retomar, e o play fala a frase atual: ela acabou enquanto a pausa chegava ao motor de voz
   // (a atual já é a próxima), ou outra aba tomou a voz do sistema.
   let pendingNext = false;
+  let pauses = { sentence: 0, paragraph: 0 };
+  /** A espera da pausa extra entre o fim de uma frase e o começo da seguinte. */
+  let gap: ReturnType<typeof setTimeout> | undefined;
+  function cancelGap(): boolean {
+    if (gap === undefined) return false;
+    clearTimeout(gap);
+    gap = undefined;
+    return true;
+  }
 
   const text = () => sentences[st.i] ?? '';
+  /** Há uma frase em fala (e não a pausa extra depois dela) para recomeçar com um ajuste novo. */
+  const speaking = () => st.playing && !st.paused && gap === undefined;
 
   /** A frase não pôde ser falada: avisa e segue para a próxima. */
   function skipFailed() {
@@ -142,6 +156,7 @@ export function createNarration(deps: NarrationDeps): Narration {
   }
 
   function speakCurrent() {
+    cancelGap();
     clearTimeout(watchdog);
     pendingNext = false;
     st.started = false;
@@ -209,6 +224,11 @@ export function createNarration(deps: NarrationDeps): Narration {
   }
 
   function pause() {
+    // Na pausa extra a frase já acabou: o play fala a seguinte.
+    if (cancelGap()) {
+      st.i++;
+      pendingNext = true;
+    }
     stopClock();
     st.paused = true;
     clearTimeout(watchdog);
@@ -254,6 +274,7 @@ export function createNarration(deps: NarrationDeps): Narration {
       st.playing = false;
       st.paused = false;
       st.uttId++; // descarta eventos da frase em andamento
+      cancelGap();
       clearTimeout(watchdog);
       engine?.stop();
       deps.onSentence(null);
@@ -274,14 +295,18 @@ export function createNarration(deps: NarrationDeps): Narration {
     },
     setRate(rate) {
       st.rate = rate;
-      if (st.playing && !st.paused) speakCurrent(); // reinicia a frase com o novo ajuste
+      if (speaking()) speakCurrent(); // reinicia a frase com o novo ajuste
     },
-    setVolume(volume) {
+    setVolume(volume, restart = false) {
       st.volume = volume;
+      if (restart && speaking()) speakCurrent();
+    },
+    setPauses(next) {
+      pauses = next;
     },
     setVoice(voiceName, restart) {
       st.voiceName = voiceName;
-      if (restart && st.playing && !st.paused) speakCurrent(); // recomeça a frase com a voz nova
+      if (restart && speaking()) speakCurrent(); // recomeça a frase com a voz nova
     },
     speechEvent(id, e) {
       if (id !== st.uttId) return; // evento de uma frase já interrompida
@@ -309,6 +334,17 @@ export function createNarration(deps: NarrationDeps): Narration {
           calMs += sentenceMs * st.rate;
           sentenceMs = 0;
           st.heard++;
+          {
+            const ms = st.i < sentences.length - 1 ? (paragraphEnds[st.i] ? pauses.paragraph : pauses.sentence) : 0;
+            if (ms > 0 && !st.paused) {
+              clearTimeout(watchdog);
+              gap = setTimeout(() => {
+                gap = undefined;
+                nextSentence();
+              }, ms);
+              break;
+            }
+          }
           nextSentence();
           return;
         case 'interrupted':

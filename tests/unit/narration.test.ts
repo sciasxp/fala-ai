@@ -402,3 +402,90 @@ describe('narração: tempo restante', () => {
     expect(narration.remainingMs()).toBeCloseTo(10_000); // 200 caracteres a 20/s
   });
 });
+
+describe('narração: pausa extra entre frases e parágrafos', () => {
+  it('espera a pausa de frase, ou a de parágrafo quando a frase fecha um, antes de falar a próxima', () => {
+    const { narration, tts } = setup();
+    narration.setPauses({ sentence: 300, paragraph: 1000 });
+    narration.load(SENTENCES, 'pt-BR', 0, [false, true]);
+    narration.speechEvent(lastId(tts), { type: 'end' });
+    expect(tts.spoken).toHaveLength(1);
+    vi.advanceTimersByTime(299);
+    expect(tts.spoken).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(tts.spoken.at(-1)!.text).toBe('Segunda frase.');
+    narration.speechEvent(lastId(tts), { type: 'end' });
+    vi.advanceTimersByTime(999);
+    expect(tts.spoken).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(tts.spoken.at(-1)!.text).toBe('Terceira frase.');
+  });
+
+  it('sem pausa extra, a próxima frase sai na hora', () => {
+    const { narration, tts } = setup();
+    narration.load(SENTENCES, 'pt-BR');
+    narration.speechEvent(lastId(tts), { type: 'end' });
+    expect(tts.spoken.at(-1)!.text).toBe('Segunda frase.');
+  });
+
+  it('a última frase termina a leitura sem esperar', () => {
+    const { narration, tts } = setup();
+    narration.setPauses({ sentence: 300, paragraph: 1000 });
+    narration.load(['Só uma.'], 'pt-BR');
+    narration.speechEvent(lastId(tts), { type: 'end' });
+    expect(narration.state.playing).toBe(false);
+  });
+
+  it('pausar durante a espera: a próxima frase só sai no play', () => {
+    const { narration, tts } = setup();
+    narration.setPauses({ sentence: 300, paragraph: 0 });
+    narration.load(SENTENCES, 'pt-BR');
+    narration.speechEvent(lastId(tts), { type: 'end' });
+    narration.pause();
+    vi.advanceTimersByTime(5_000);
+    expect(tts.spoken).toHaveLength(1);
+    narration.toggle();
+    expect(tts.spoken.at(-1)!.text).toBe('Segunda frase.');
+  });
+
+  it('pular durante a espera cancela a espera', () => {
+    const { narration, tts } = setup();
+    narration.setPauses({ sentence: 300, paragraph: 0 });
+    narration.load(SENTENCES, 'pt-BR');
+    narration.speechEvent(lastId(tts), { type: 'end' });
+    narration.skip(1);
+    expect(tts.spoken.at(-1)!.text).toBe('Segunda frase.');
+    vi.advanceTimersByTime(300);
+    expect(tts.spoken).toHaveLength(2);
+  });
+
+  it('velocidade ou volume trocados durante a espera não repetem a frase que acabou', () => {
+    const { narration, tts } = setup();
+    narration.setPauses({ sentence: 300, paragraph: 0 });
+    narration.load(SENTENCES, 'pt-BR');
+    narration.speechEvent(lastId(tts), { type: 'end' });
+    narration.setRate(1.5);
+    narration.setVolume(0.5, true);
+    expect(tts.spoken).toHaveLength(1);
+    vi.advanceTimersByTime(300);
+    expect(tts.spoken.at(-1)).toMatchObject({ text: 'Segunda frase.', rate: 1.5, volume: 0.5 });
+  });
+
+  it('volume com restart recomeça a frase em fala', () => {
+    const { narration, tts } = setup();
+    narration.load(SENTENCES, 'pt-BR');
+    narration.setVolume(0.5, true);
+    expect(tts.spoken).toHaveLength(2);
+    expect(tts.spoken.at(-1)).toMatchObject({ text: 'Primeira frase.', volume: 0.5 });
+  });
+
+  it('stop durante a espera não fala mais nada', () => {
+    const { narration, tts } = setup();
+    narration.setPauses({ sentence: 300, paragraph: 0 });
+    narration.load(SENTENCES, 'pt-BR');
+    narration.speechEvent(lastId(tts), { type: 'end' });
+    narration.stop();
+    vi.advanceTimersByTime(1_000);
+    expect(tts.spoken).toHaveLength(1);
+  });
+});

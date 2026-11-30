@@ -284,5 +284,26 @@
         "content": "$1"
       }
     }
+  },
+  "reading": {
+    "message": "Reading"
+  },
+  "pauseSentence": {
+    "message": "Pause between sentences"
+  },
+  "pauseParagraph": {
+    "message": "Pause between paragraphs"
+  },
+  "pauseNormal": {
+    "message": "Normal"
+  },
+  "volume": {
+    "message": "Volume"
+  },
+  "autoScroll": {
+    "message": "Scroll the page while reading"
+  },
+  "wordHighlight": {
+    "message": "Highlight the spoken word"
   }
 }

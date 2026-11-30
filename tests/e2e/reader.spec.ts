@@ -558,7 +558,7 @@ test('teclado e leitor de tela: região, teclas, velocidade e anúncios só de e
   await host.getByRole('button', { name: 'Ajustes' }).focus();
   await page.keyboard.press('-');
   await expect(host.getByRole('radio', { name: '1×' })).toHaveAttribute('aria-checked', 'true');
-  await expect(host.getByRole('radio')).toHaveCount(5); // 0,75× a 2×
+  await expect(host.getByRole('radiogroup', { name: 'Velocidade' }).getByRole('radio')).toHaveCount(5); // 0,75× a 2×
   // Como num grupo de rádio: Home e End vão às pontas, ↑ e ↓ andam uma opção. Termina de volta em 1×.
   await host.getByRole('radio', { name: '1×' }).focus();
   await page.keyboard.press('End');
@@ -575,6 +575,51 @@ test('teclado e leitor de tela: região, teclas, velocidade e anúncios só de e
   // Atalho global: foca o play.
   await runInTab(page.url(), { type: 'focus' });
   await expect(host.getByRole('button', { name: 'Reproduzir' })).toBeFocused();
+  await close(page);
+  await page.close();
+});
+
+test('Ajustes da leitura: pausas, volume, rolagem e realce ficam guardados; setas no volume não pulam frase', async () => {
+  const keys = ['pauseSentence', 'pauseParagraph', 'volume', 'autoScroll', 'wordHighlight'];
+  const { page, state } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  await expect.poll(async () => (await state()).playing).toBe(true);
+  await host.getByRole('button', { name: 'Ajustes' }).click();
+  const dialog = host.getByRole('dialog', { name: 'Ajustes' });
+
+  const sentence = dialog.getByRole('radiogroup', { name: 'Pausa entre frases' });
+  await expect(sentence.getByRole('radio', { name: 'Normal' })).toHaveAttribute('aria-checked', 'true');
+  await sentence.getByRole('radio', { name: '+0,6 s' }).click();
+  await expect(sentence.getByRole('radio', { name: '+0,6 s' })).toHaveAttribute('aria-checked', 'true');
+  const paragraph = dialog.getByRole('radiogroup', { name: 'Pausa entre parágrafos' });
+  await paragraph.getByRole('radio', { name: 'Normal' }).focus();
+  await page.keyboard.press('End');
+  await expect(paragraph.getByRole('radio', { name: '+2 s' })).toHaveAttribute('aria-checked', 'true');
+
+  await dialog.getByRole('checkbox', { name: 'Rolar a página com a leitura' }).uncheck();
+  await dialog.getByRole('checkbox', { name: 'Realçar a palavra lida' }).uncheck();
+
+  // As setas no volume mexem no volume, não na frase.
+  await expect(dialog.getByRole('slider', { name: 'Volume' })).toHaveValue('0'); // o harness silencia os testes
+  const before = (await state()).i;
+  await dialog.getByRole('slider', { name: 'Volume' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(dialog.getByRole('slider', { name: 'Volume' })).toHaveValue('0.1');
+  expect((await state()).i).toBe(before);
+  await page.keyboard.press('ArrowLeft');
+
+  await expect.poll(() => sw.evaluate((k) => chrome.storage.local.get(k), keys)).toEqual({
+    pauseSentence: 600, pauseParagraph: 2000, volume: 0, autoScroll: false, wordHighlight: false,
+  });
+
+  // Lembrados na próxima abertura.
+  await page.reload();
+  await runInTab(page.url(), { type: 'toggle' });
+  await host.getByRole('button', { name: 'Ajustes' }).click();
+  await expect(sentence.getByRole('radio', { name: '+0,6 s' })).toHaveAttribute('aria-checked', 'true');
+  await expect(dialog.getByRole('checkbox', { name: 'Realçar a palavra lida' })).not.toBeChecked();
+
+  await sw.evaluate((k) => chrome.storage.local.remove(k), keys.filter((k) => k !== 'volume'));
   await close(page);
   await page.close();
 });
