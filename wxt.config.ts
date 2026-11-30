@@ -27,7 +27,7 @@ function noEspeakCdn(): Plugin {
 }
 
 export default defineConfig({
-  manifest: ({ mode }) => ({
+  manifest: ({ mode, browser }) => ({
     // O build de teste do gepard (voz de desenvolvimento) fica acima de qualquer 0.2.x.y instalado: o Zigzag guarda uma
     // cópia por versão e, com a da loja maior, as páginas novas carregavam o leitor dela (sem a voz "dev").
     ...(mode === 'gepard' ? { version: `${(JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version}.100` } : {}),
@@ -35,7 +35,10 @@ export default defineConfig({
     description: '__MSG_extDescription__',
     default_locale: 'pt_BR',
     // activeTab: o acesso à página vem do clique no ícone ou do atalho, sem pedir "ler todos os sites".
-    permissions: ['activeTab', 'scripting', 'tts', 'storage', 'contextMenus', 'offscreen'],
+    // O Safari não tem chrome.tts nem chrome.offscreen: lá só a voz natural, no iframe.
+    permissions: ['activeTab', 'scripting', 'tts', 'storage', 'contextMenus', 'offscreen'].filter(
+      (p) => browser !== 'safari' || (p !== 'tts' && p !== 'offscreen'),
+    ),
     action: {
       default_title: '__MSG_actionTitle__',
       default_icon: { 16: 'icon/16.png', 32: 'icon/32.png', 48: 'icon/48.png', 128: 'icon/128.png' },
