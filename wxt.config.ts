@@ -54,9 +54,11 @@ export default defineConfig({
     content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
     // COOP/COEP: o offscreen fica cross-origin isolated e o WASM do ORT ganha threads (fase 9: a primeira frase sai ~3×
     // mais rápido). O download do Hugging Face já é CORS, que o require-corp aceita. O iframe numa página comum não
-    // fica isolado (o topo não é) e segue com 1 thread.
-    cross_origin_embedder_policy: { value: 'require-corp' },
-    cross_origin_opener_policy: { value: 'same-origin' },
+    // fica isolado (o topo não é) e segue com 1 thread. O Safari não tem offscreen nem essas chaves.
+    ...(browser !== 'safari' && {
+      cross_origin_embedder_policy: { value: 'require-corp' },
+      cross_origin_opener_policy: { value: 'same-origin' },
+    }),
   }),
   // O worker do ORT precisa ser módulo: o ORT acha o .wasm por import.meta.url. O Vite empacota esse .wasm e os do
   // espeak como assets da extensão: nada vem de CDN, que a Chrome Web Store proíbe para código.
