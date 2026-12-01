@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Como o Fala Aí leva uma frase da página até o som e marca a palavra que está sendo falada.">
+<meta name="color-scheme" content="light dark">
+<title>Fala Aí · Como funciona</title>
+<style>
+/* Identidade visual dos docsites (skill docsite): coluna, serifa e figuras em SVG. Origem: docs/knowledge-base.html. */
+:root{
+ --bg:#f5f7f8;--surface:#fff;--fg:#17212b;--muted:#56636f;--line:#d3dbe1;
+ --w1:#0e6e80;--w2:#1f8a5b;--w3:#7a5ac8;--inv:#b56f12;--danger:#b3392f;--code-bg:#eaeff2;
+ --display:"Avenir Next","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+ --body:"Iowan Old Style","Charter","Georgia",serif;--ui:"Avenir Next","Segoe UI",system-ui,sans-serif;
+ --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;color-scheme:light;
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){
+ --bg:#11171c;--surface:#18212a;--fg:#e4eaee;--muted:#9aa8b3;--line:#2f3c48;
+ --w1:#4fb8cc;--w2:#4cc28a;--w3:#a68cf0;--inv:#e2a34a;--danger:#ef7b70;--code-bg:#1f2a34;color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+ --bg:#11171c;--surface:#18212a;--fg:#e4eaee;--muted:#9aa8b3;--line:#2f3c48;
+ --w1:#4fb8cc;--w2:#4cc28a;--w3:#a68cf0;--inv:#e2a34a;--danger:#ef7b70;--code-bg:#1f2a34;color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 1.08rem/1.65 var(--body);padding:44px max(18px,env(safe-area-inset-right)) 72px max(18px,env(safe-area-inset-left))}
+main{max-width:960px;margin:auto;display:grid;gap:28px}
+.read{max-width:68ch;width:100%;margin-inline:auto;min-width:0}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.15;margin:0}
+h1{font-size:clamp(2.2rem,5vw,3.15rem);font-weight:800;letter-spacing:-.025em}
+h2{font-size:1.65rem;margin:20px 0 12px}
+h3{font-size:1.05rem}
+p{margin:0 0 .9em}a{color:var(--w1);text-underline-offset:3px}
+button,input,select{font:inherit}button,summary,select{cursor:pointer}
+button{color:var(--w1);border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:8px 12px;font:600 .88rem/1.3 var(--ui)}
+button:hover{border-color:var(--w1);background:var(--code-bg)}
+button[aria-pressed="true"]{background:var(--w1);color:var(--surface);border-color:var(--w1)}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid var(--w1);outline-offset:3px}
+.eyebrow{font:600 .8rem/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--w1);margin-bottom:12px}
+.lede{font-size:1.22rem;color:var(--muted);margin-top:14px}
+.meta,.toolbar,.legend,.pills{display:flex;gap:8px 18px;flex-wrap:wrap;align-items:center;font:400 .88rem/1.5 var(--ui);color:var(--muted)}
+.meta b{color:var(--fg)}.toolbar{justify-content:space-between;margin-bottom:26px}.toolbar .tools{display:flex;gap:8px}
+.toolbar .mark{font:700 .88rem var(--mono);color:var(--w1);letter-spacing:.02em}
+nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:22px;font:600 .9rem/1.5 var(--ui)}
+nav a{text-decoration:none;border-bottom:1px solid var(--line);padding-block:4px}
+code,pre{font-family:var(--mono)}code{font-size:.84em;background:var(--code-bg);padding:.12em .35em;border-radius:4px;overflow-wrap:break-word}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.84rem;line-height:1.8}
+figure{margin:0;padding:22px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-width:0}
+.editorial{padding:0;border:0;border-radius:0;background:transparent}
+.editorial .dia .t{font-size:14px}
+.fig-title{font:700 1.04rem/1.35 var(--display);margin-bottom:16px}
+figcaption,.note{font:400 .9rem/1.55 var(--ui);color:var(--muted)}
+figcaption{margin-top:14px}.note{margin-bottom:0}.scroll{overflow-x:auto;overscroll-behavior-inline:contain}
+svg.dia{display:block;width:100%;height:auto;min-width:720px;font-family:var(--ui)}
+.dia .box{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.dia .teal{stroke:var(--w1);stroke-width:2}.dia .green{stroke:var(--w2);stroke-width:2}.dia .purple{stroke:var(--w3);stroke-width:2}.dia .amber{stroke:var(--inv);stroke-width:2}
+.dia .t{fill:var(--fg);font-size:16px;font-weight:700}.dia .s{fill:var(--muted);font-size:13.5px}
+.dia .m{fill:var(--muted);font:12.5px var(--mono)}.dia .n{fill:var(--fg);font:800 28px var(--display)}
+.dia .ln{stroke:var(--w1);stroke-width:1.8;fill:none}.dia .dash{stroke:var(--line);stroke-width:1.5;stroke-dasharray:5 5;fill:none}
+.dia .ret{stroke:var(--w2);stroke-width:1.8;fill:none;stroke-dasharray:6 5}.dia .ah2{fill:var(--w2)}
+pre.tree{white-space:pre;overflow-wrap:normal}
+.plot .bar{fill:var(--w1)}.plot .val{fill:var(--fg);font-weight:700}
+.dia .ah{fill:var(--w1)}.dia .grid{stroke:var(--line);stroke-width:1}.dia .accent{fill:var(--w1)}.dia .good{fill:var(--w2)}
+.legend{gap:7px 18px;margin-bottom:14px}.key{width:12px;height:12px;border-radius:3px;background:var(--c);display:inline-block;margin-right:6px}
+.label{font:600 .78rem/1.4 var(--mono);letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.pill{display:inline-block;font:600 .8rem/1.4 var(--ui);border:1px solid currentColor;border-radius:99px;padding:3px 9px;white-space:nowrap}
+.same{color:var(--w2)}.adapt{color:var(--w1)}.gap{color:var(--inv)}
+.callout{font:400 .96rem/1.6 var(--ui);margin:16px 0 0}
+.callout b{color:var(--w1)}
+.lanes{display:grid;grid-template-columns:100px 1fr 1fr;gap:0;font:400 .95rem/1.55 var(--ui)}
+.lanes>div{padding:17px 16px;border-bottom:1px solid var(--line);min-width:0}
+.lanes .head{border-top:3px solid var(--w1)}.lanes .control{border-top-color:var(--w3)}
+.lanes .step{padding-left:0;font:600 .85rem/1.4 var(--mono);color:var(--muted)}
+.lanes b{display:block;font-family:var(--display);margin-bottom:4px}.lanes small{display:block;color:var(--muted);font-size:.88rem}
+.split{display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:start}.split>*{min-width:0}
+.file{background:var(--code-bg);border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.file-head{padding:10px 14px;border-bottom:1px solid var(--line);font:500 .8rem var(--mono);color:var(--muted)}
+.file pre{padding:16px}.file .field{color:var(--w1)}.file .dim{color:var(--muted)}
+.anatomy{display:grid;gap:18px;font:400 .94rem/1.55 var(--ui)}.anatomy p{margin:4px 0 0;color:var(--muted)}
+.type-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:22px}
+.type-grid button{padding:12px 5px;min-width:0;font-family:var(--mono);font-size:.82rem}
+.type-grid span{display:block;margin-top:6px;font:400 .82rem var(--ui)}
+.detail{border-top:1px solid var(--line);padding-top:14px;margin-top:16px;min-height:4em;font:400 .95rem/1.55 var(--ui)}
+.detail p{margin:4px 0 0}.controls{display:flex;gap:18px;flex-wrap:wrap;align-items:end;margin-bottom:20px;font:400 .9rem/1.4 var(--ui)}
+.controls label{display:grid;gap:8px}.controls select{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px}
+.controls input[type=range]{width:180px;accent-color:var(--w1)}.controls output{font-family:var(--mono);color:var(--w1)}
+.plot-wrap{display:grid;grid-template-columns:minmax(0,1fr) 164px;gap:18px;align-items:center}
+svg.plot{width:100%;height:auto;font-family:var(--ui);overflow:visible}
+.plot text{fill:var(--muted);font-size:13px}.plot .grid{stroke:var(--line);stroke-width:1}
+.plot .base{stroke:var(--muted);stroke-width:2;stroke-dasharray:6 5;fill:none}.plot .reinforced{stroke:var(--w2);stroke-width:3;fill:none}
+.plot .threshold{stroke:var(--danger);stroke-width:1.5;stroke-dasharray:3 4}.plot .cursor{stroke:var(--w1);stroke-width:1.5}
+.plot .dot{fill:var(--w1);stroke:var(--surface);stroke-width:3}
+.stats{display:grid;gap:16px;font:400 .85rem/1.4 var(--ui);color:var(--muted)}
+.stats strong{display:block;color:var(--fg);font:800 1.7rem/1.2 var(--display)}.stats small{font:400 .82rem var(--ui)}
+.equation{display:flex;gap:8px;align-items:stretch;justify-content:center;flex-wrap:wrap;margin-bottom:18px;font:600 1rem var(--mono)}
+.factor{padding:12px 14px;background:var(--code-bg);border-radius:6px}.factor small{display:block;font:400 .82rem var(--ui);color:var(--muted);margin-top:7px}
+.operator{align-self:center;color:var(--muted)}
+.gate-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0;font:400 .9rem/1.5 var(--ui)}
+.gate-grid>div{border-left:2px solid var(--line);padding:0 12px;min-width:0}.gate-grid b{display:block;font-family:var(--display)}.gate-grid span{color:var(--muted)}
+.outcomes{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.command{background:var(--code-bg);padding:16px;border-radius:6px;margin-top:16px}
+.command pre{font-size:.84rem}.command-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+.command-top button{font-size:.82rem;flex-shrink:0}
+.cmd-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.timeline{display:grid;grid-template-columns:repeat(3,1fr);gap:0;font:400 .92rem/1.5 var(--ui)}
+.timeline .phase{border-top:3px solid var(--line);padding:16px 16px 20px 0;min-width:0}
+.timeline .phase:nth-child(3n+2),.timeline .phase:nth-child(3n){padding-left:16px}
+.timeline .phase strong{font-family:var(--display);display:block;margin:8px 0}
+.cadence{color:var(--w1);font:600 .8rem var(--mono)}.timeline p{color:var(--muted);margin:0}
+.sources{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:18px;font:400 .93rem/1.5 var(--ui)}
+.sources article{border-top:3px solid var(--c);padding-top:12px;min-width:0}.sources h3{margin:9px 0}.sources p{color:var(--muted);margin:0}
+.source-id{font:700 .8rem var(--mono);color:var(--c)}
+.comparison{display:grid;font:400 .94rem/1.55 var(--ui)}
+.compare-row{display:grid;grid-template-columns:1fr 1.45fr auto;gap:18px;padding:17px 0;border-bottom:1px solid var(--line);align-items:start}.compare-row>*{min-width:0}
+.compare-row .idea b{display:block;font-family:var(--display)}.compare-row .idea small{color:var(--muted);font-size:.8rem;font-family:var(--mono)}
+.compare-row p{margin:0}.compare-row details{margin-top:7px;font-size:.88rem;color:var(--muted)}summary{color:var(--w1);font-family:var(--ui)}
+.comparison .colhead{color:var(--muted);font:600 .78rem var(--mono);letter-spacing:.03em;text-transform:uppercase}
+.roadmap{display:grid;gap:0;margin-top:12px;font:400 .95rem/1.6 var(--ui)}
+.roadmap article{display:grid;grid-template-columns:80px 1fr;gap:18px;padding:22px 0;border-top:1px solid var(--line)}
+.roadmap .track{font:700 .85rem var(--mono);color:var(--w1);position:relative}
+.roadmap .track::after{content:"";position:absolute;left:10px;top:36px;bottom:-22px;width:2px;background:var(--line)}
+.roadmap article:last-child .track::after{display:none}
+.roadmap h3{font-size:1.15rem;margin-bottom:8px}.roadmap p{margin-bottom:9px}
+.roadmap .gate{font-size:.9rem;color:var(--muted)}
+.roadmap .gate b{color:var(--fg)}
+.roadmap .depends{color:var(--muted);font:400 .82rem var(--mono);margin-top:10px}
+.roadmap ul{padding-left:19px;margin:10px 0 0}.roadmap li{margin-bottom:5px}
+details.reference{font:400 .92rem/1.6 var(--ui);padding:15px 0;border-top:1px solid var(--line)}
+details.reference summary{font-weight:600}.reference .body{padding-top:15px}
+table{border-collapse:collapse;width:100%;font:400 .9rem/1.5 var(--ui);min-width:590px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 .78rem var(--mono);color:var(--muted)}
+.tree{font:400 .84rem/1.8 var(--mono)}.tree .folder{color:var(--w1)}.tree .comment{color:var(--muted)}
+.footer{border-top:1px solid var(--line);padding-top:18px;font:400 .88rem/1.6 var(--ui);color:var(--muted)}
+.footer p{margin:0 0 8px}.footer a{overflow-wrap:anywhere}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+noscript p{border:1px solid var(--line);padding:12px;font-family:var(--ui);font-size:.9rem}
+@media(max-width:720px){
+ body{padding-top:24px}main{gap:22px}figure{padding:16px}.split{grid-template-columns:1fr}
+ .type-grid{grid-template-columns:repeat(3,1fr)}.plot-wrap{grid-template-columns:1fr}
+ .stats{grid-template-columns:repeat(3,1fr);gap:12px}.stats strong{font-size:1.4rem}
+ .lanes{grid-template-columns:104px 1fr 1fr}.lanes>div{padding:12px 9px}
+ .sources{grid-template-columns:1fr}.compare-row{grid-template-columns:1fr auto;gap:8px 16px}
+ .compare-row .idea{grid-column:1}.compare-row p,.compare-row .comparison-body{grid-column:1/-1;grid-row:2}
+ .comparison .colhead{display:none}.timeline{grid-template-columns:repeat(2,1fr)}
+ .timeline .phase{padding-left:0!important;padding-right:14px}
+ .gate-grid{grid-template-columns:repeat(2,1fr);gap:18px 0}.roadmap article{grid-template-columns:54px 1fr;gap:12px}
+}
+@media(max-width:420px){.controls{gap:14px}.controls input[type=range]{width:140px}.lanes{grid-template-columns:1fr 1fr}.lanes .step{grid-column:1/-1;padding-bottom:0;border-bottom:0}.lanes .blank{display:none}.toolbar .mark{font-size:.8rem}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media print{
+ :root{--bg:#fff;--surface:#fff;--fg:#17212b;--muted:#56636f;--line:#d3dbe1;--w1:#0e6e80;--w2:#1f8a5b;--w3:#7a5ac8;--inv:#8a5000;--danger:#b3392f;--code-bg:#f1f3f4;color-scheme:light}
+ body{padding:0;font-size:11pt}main{gap:18px}.tools,nav,.cmd-tabs,.copy,.type-grid{display:none!important}
+ figure{break-inside:avoid;padding:14px}.editorial{break-inside:auto}.scroll{overflow:visible}svg.dia{min-width:0}.read{max-width:none}
+ h2{break-after:avoid}.compare-row,.roadmap article{break-inside:avoid}button{border:0;padding:0}
+ .reference .body{display:block}.controls{display:none}.split{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<main>
+<header class="read">
+ <div class="toolbar"><span class="mark">fala-ai / guia visual</span><div class="tools"><button id="theme" aria-label="Alternar tema claro ou escuro">Alternar tema</button><button id="print">Imprimir</button></div></div>
+ <div class="eyebrow">Extensão de navegador · leitura em voz alta · v0.3.0</div>
+ <h1>Fala Aí:<br>como funciona</h1>
+ <p class="lede">O Fala Aí lê em voz alta a página aberta e marca a frase e a palavra que estão sendo faladas. Este guia segue uma frase da página até o som e mostra o que acontece quando ela trava.</p>
+ <div class="meta" data-fontes="README.md PRODUCT.md GLOSSARY.md wxt.config.ts package.json entrypoints/ lib/ docs/"><span><b>Base:</b> <code>c8fa10f</code></span><span><b>Atualização:</b> 1 dez 2026</span><span><b>Formato:</b> HTML offline</span></div>
+ <nav aria-label="Navegação do documento"><a href="#mapa">Caminho</a><a href="#vozes">Vozes</a><a href="#motor">Motor</a><a href="#desempenho">Desempenho</a><a href="#modelos">Modelos</a><a href="#falhas">Falhas</a><a href="#codigo">Código</a></nav>
+</header>
+<noscript><p>Os diagramas e o texto funcionam sem JavaScript. Os botões de tema, impressão e copiar precisam dele.</p></noscript>
+
+<section class="read" id="mapa">
+ <h2>Por onde passa uma frase?</h2>
+ <p>Tudo começa na página aberta. O Leitor entra na aba só quando a pessoa pede, tira o texto do DOM, divide em frases e passa a lista à Narração, que fala uma frase por vez com a voz escolhida.</p>
+ <p>Para cada frase, a voz devolve eventos de início, de cada palavra e de fim. Com eles o Leitor pinta a frase de amarelo e a palavra de âmbar, e a Narração sabe quando seguir para a próxima.</p>
+</section>
+<figure>
+ <div class="fig-title">Da página ao som e de volta ao destaque</div>
+ <div class="legend"><span><i class="key" style="--c:var(--w1)"></i>Caminho da frase</span><span><i class="key" style="--c:var(--w3)"></i>Voz do sistema</span><span><i class="key" style="--c:var(--w2)"></i>Eventos que movem o destaque</span></div>
+ <div class="scroll">
+ <svg class="dia" viewBox="0 0 916 330" role="img" aria-labelledby="mapa-title mapa-desc">
+  <title id="mapa-title">Caminho de uma frase</title><desc id="mapa-desc">A página vai para o Leitor, que entrega as frases à Narração. A Narração fala pela voz do sistema ou pela voz natural. As duas devolvem ao Leitor os eventos de início, palavra e fim, que movem o destaque.</desc>
+  <defs>
+   <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10Z"/></marker>
+   <marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah2" d="M0,0 L10,5 L0,10Z"/></marker>
+  </defs>
+  <rect class="box teal" x="4" y="95" width="160" height="110" rx="9"/>
+  <text class="t" x="20" y="124">Página</text><text class="s" x="20" y="151">o DOM aberto</text><text class="m" x="20" y="175">artigo, docs</text>
+  <path class="ln" d="M164,150H210" marker-end="url(#arrow)"/>
+  <rect class="box teal" x="212" y="95" width="180" height="110" rx="9"/>
+  <text class="t" x="228" y="124">Leitor</text><text class="s" x="228" y="151">extrai e divide</text><text class="m" x="228" y="175">lib/reader.ts</text>
+  <path class="ln" d="M392,150H438" marker-end="url(#arrow)"/>
+  <rect class="box teal" x="440" y="95" width="180" height="110" rx="9"/>
+  <text class="t" x="456" y="124">Narração</text><text class="s" x="456" y="151">uma frase por vez</text><text class="m" x="456" y="175">lib/narration.ts</text>
+  <path class="ln" d="M620,130L658,80" marker-end="url(#arrow)"/>
+  <path class="ln" d="M620,170L658,220" marker-end="url(#arrow)"/>
+  <rect class="box purple" x="660" y="20" width="252" height="105" rx="9"/>
+  <text class="t" x="676" y="49">Voz do sistema</text><text class="s" x="676" y="76">chrome.tts no background</text><text class="m" x="676" y="100">Chrome e Zigzag</text>
+  <rect class="box teal" x="660" y="175" width="252" height="105" rx="9"/>
+  <text class="t" x="676" y="204">Voz natural</text><text class="s" x="676" y="231">modelo ONNX no Motor</text><text class="m" x="676" y="255">baixada uma vez</text>
+  <path class="ret" d="M786,280V316H302V207" marker-end="url(#arrow2)"/>
+  <text class="m" x="320" y="306">início · palavra · fim → destaque</text>
+ </svg>
+ </div>
+ <figcaption>Com uma voz do sistema que não manda eventos de palavra, o destaque fica só na frase.</figcaption>
+</figure>
+
+<section class="read" id="vozes">
+ <h2>Qual a diferença entre a voz do sistema e a voz natural?</h2>
+ <p>A voz do sistema já está no computador e não precisa de download. A voz natural vem de um Modelo de voz natural que a pessoa baixa uma vez nos Ajustes e roda dentro do navegador, sem servidor.</p>
+</section>
+<figure>
+ <div class="fig-title">As duas vozes, item por item</div>
+ <div class="lanes">
+  <div class="step blank"></div>
+  <div class="head control"><b>Voz do sistema</b><small>já vem no sistema ou no navegador</small></div>
+  <div class="head"><b>Voz natural</b><small>Kitten ou Kokoro, baixada nos Ajustes</small></div>
+  <div class="step">Onde roda</div>
+  <div><b>chrome.tts</b><small>pedido pelo background da extensão</small></div>
+  <div><b>no Motor</b><small>ONNX Runtime em WASM ou na GPU</small></div>
+  <div class="step">Download</div>
+  <div><b>nenhum</b><small>vozes Premium e Aprimoradas vêm dos Ajustes do Sistema</small></div>
+  <div><b>uma vez por modelo</b><small>60 MB o Kitten, 86 MB o Kokoro</small></div>
+  <div class="step">Palavra a palavra</div>
+  <div><b>depende da voz</b><small>no macOS, as Premium e Aprimoradas mandam eventos de palavra</small></div>
+  <div><b>sempre</b><small>o modelo devolve o tempo de cada palavra</small></div>
+  <div class="step">Navegadores</div>
+  <div><b>Chrome, Chromium e Zigzag</b><small>o Safari não tem chrome.tts</small></div>
+  <div><b>todos, até o Safari</b><small>no Safari é a única voz</small></div>
+  <div class="step">Se falhar</div>
+  <div><b>repete a frase</b><small>o vigia da Narração recomeça</small></div>
+  <div><b>passa à voz do sistema</b><small>e o Cartão avisa a troca</small></div>
+ </div>
+ <figcaption>O seletor de voz só lista as vozes naturais e, das vozes do sistema, as Premium, Aprimoradas e neurais. Num idioma sem nenhuma delas, fica a melhor voz disponível.</figcaption>
+</figure>
+
+<section class="read" id="motor">
+ <h2>Onde a voz natural roda em cada navegador?</h2>
+ <p>A voz natural precisa de um lugar fora da página: o Motor. Na primeira fala, o Leitor pergunta ao background qual caminho usar. A resposta depende de o navegador ter <code>chrome.offscreen</code>.</p>
+ <p>No Motor, o Kitten e o Kokoro rodam na GPU quando o adaptador WebGPU é de hardware. Antes de usá-la, o Motor sintetiza um trecho de prova. Se a GPU recusar a sessão ou um trecho falhar, o trecho é refeito no WASM.</p>
+</section>
+<figure>
+ <div class="fig-title">Do Leitor ao Motor</div>
+ <div class="legend"><span><i class="key" style="--c:var(--w1)"></i>Caminho com offscreen</span><span><i class="key" style="--c:var(--w3)"></i>Caminho sem offscreen</span></div>
+ <div class="scroll">
+ <svg class="dia" viewBox="0 0 916 300" role="img" aria-labelledby="motor-title motor-desc">
+  <title id="motor-title">Escolha do Motor</title><desc id="motor-desc">O Leitor pergunta ao background. Se o navegador tem chrome.offscreen, como o Chrome e o Zigzag, o Motor roda num offscreen document. Se não tem, como o Safari, roda num iframe engine.html na página. O Motor usa o cache do modelo, a GPU quando há uma de verdade e o WASM de reserva.</desc>
+  <defs><marker id="arrow-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10Z"/></marker></defs>
+  <rect class="box teal" x="4" y="95" width="160" height="110" rx="9"/>
+  <text class="t" x="20" y="124">Leitor</text><text class="s" x="20" y="151">quer a voz natural</text><text class="m" x="20" y="175">engine-link.ts</text>
+  <path class="ln" d="M164,150H204" marker-end="url(#arrow-m)"/>
+  <rect class="box" x="206" y="95" width="186" height="110" rx="9"/>
+  <text class="t" x="222" y="124">Background</text><text class="s" x="222" y="151">responde engine-kind</text><text class="m" x="222" y="175">chrome.offscreen?</text>
+  <path class="ln" d="M392,130L434,78" marker-end="url(#arrow-m)"/>
+  <text class="m" x="396" y="92">sim</text>
+  <path class="ln" d="M392,170L434,222" marker-end="url(#arrow-m)"/>
+  <text class="m" x="396" y="218">não</text>
+  <rect class="box teal" x="436" y="20" width="206" height="105" rx="9"/>
+  <text class="t" x="452" y="49">Offscreen</text><text class="s" x="452" y="76">relay pelo background</text><text class="m" x="452" y="100">Chrome e Zigzag</text>
+  <rect class="box purple" x="436" y="175" width="206" height="105" rx="9"/>
+  <text class="t" x="452" y="204">Iframe na página</text><text class="s" x="452" y="231">engine.html</text><text class="m" x="452" y="255">Safari</text>
+  <path class="ln" d="M642,72L684,112" marker-end="url(#arrow-m)"/>
+  <path class="ln" d="M642,228L684,188" marker-end="url(#arrow-m)"/>
+  <rect class="box teal" x="686" y="60" width="226" height="180" rx="9"/>
+  <text class="t" x="702" y="89">Motor</text>
+  <text class="s" x="702" y="120">1. modelo do cache</text>
+  <text class="s" x="702" y="148">2. GPU, se for real</text>
+  <text class="s" x="702" y="176">3. WASM de reserva</text>
+  <text class="m" x="702" y="214">entrypoints/engine/</text>
+ </svg>
+ </div>
+ <figcaption>O offscreen toca som sem que a pessoa clique na página. O iframe depende desse clique, e por isso o Safari pode pedir um antes da primeira fala.</figcaption>
+</figure>
+
+<section class="read" id="desempenho">
+ <h2>Quanto a voz natural demora para falar?</h2>
+ <p>O projeto mede a síntese pelo RTF: o tempo para gerar o áudio dividido pela duração dele. Abaixo de 1,0, a frase seguinte fica pronta antes de a atual terminar.</p>
+ <p>Com uma thread, o WASM gerava mais devagar do que falava. As threads no offscreen (fase 9) e depois a GPU (fase 13) levaram o RTF do Kitten de 1,19 para 0,105.</p>
+</section>
+<figure>
+ <div class="fig-title">RTF do Kitten int4 em cada configuração</div>
+ <div class="legend"><span><i class="key" style="--c:var(--w1)"></i>RTF medido</span><span><i class="key" style="--c:var(--danger)"></i>Tempo real (1,0)</span></div>
+ <div class="plot-wrap">
+  <svg class="plot" viewBox="0 0 560 230" role="img" aria-labelledby="rtf-title rtf-desc">
+   <title id="rtf-title">RTF por configuração</title><desc id="rtf-desc">WASM com uma thread: 1,19. WASM com quatro threads: 0,41. GPU: 0,105. Só a primeira passa do tempo real.</desc>
+   <path class="grid" d="M150,24V196M300,24V196"/>
+   <path class="threshold" d="M450,24V196"/>
+   <text x="450" y="16" text-anchor="middle">tempo real</text>
+   <rect class="bar" x="150" y="36" width="357" height="34" rx="3"/>
+   <text x="140" y="58" text-anchor="end">WASM, 1 thread</text><text class="val" x="515" y="58">1,19</text>
+   <rect class="bar" x="150" y="94" width="123" height="34" rx="3"/>
+   <text x="140" y="116" text-anchor="end">WASM, 4 threads</text><text class="val" x="281" y="116">0,41</text>
+   <rect class="bar" x="150" y="152" width="32" height="34" rx="3"/>
+   <text x="140" y="174" text-anchor="end">GPU</text><text class="val" x="190" y="174">0,105</text>
+   <text x="150" y="218" text-anchor="middle">0</text><text x="300" y="218" text-anchor="middle">0,5</text><text x="450" y="218" text-anchor="middle">1,0</text>
+  </svg>
+  <div class="stats">
+   <div><strong>3,1 s</strong><small>até a 1ª fala do texto pt1 com 4 threads; eram 9,7 s</small></div>
+   <div><strong>3,9×</strong><small>GPU contra WASM com 4 threads</small></div>
+   <div><strong>0,15 s</strong><small>silêncio entre frases do Kitten; era 0,70 s</small></div>
+  </div>
+ </div>
+ <figcaption>Medidas num M4 Pro: o WASM no bench da fase 9, a GPU pelo código do Motor na fase 13. O Zigzag não tem <code>SharedArrayBuffer</code>, então lá o WASM roda sem threads.</figcaption>
+</figure>
+
+<section class="read" id="modelos">
+ <h2>Que vozes existem e quanto cada uma baixa?</h2>
+ <p>A versão distribuída tem dois Modelos de voz natural. O Catálogo de modelos diz de qual modelo é cada voz, quais arquivos baixar e qual voz é a padrão em cada idioma.</p>
+</section>
+<figure>
+ <div class="fig-title">Catálogo de modelos</div>
+ <div class="scroll">
+ <table>
+  <thead><tr><th>Modelo</th><th>Vozes por idioma</th><th>Padrão</th><th>Download</th></tr></thead>
+  <tbody>
+   <tr><td>Kitten 2 mini, int4</td><td>pt-BR: Beatriz, Camila, Rafael, Thiago<br>en-US: Grace, Vincent</td><td>Beatriz (pt), Grace (en)</td><td>60 MB</td></tr>
+   <tr><td>Kokoro 82M, int8 nos pesos</td><td>pt-BR: Dora, Alex<br>es-ES: Dora<br>en-US: Michael, Heart</td><td>Dora (es)</td><td>86 MB</td></tr>
+  </tbody>
+ </table>
+ </div>
+ <figcaption>Tamanhos de <code>lib/neural/catalog.ts</code>. Os dados do espeak do Kitten (900 KB) já vêm na extensão. O Gepard só aparece em builds de desenvolvimento: a voz de teste tem licença não comercial e o download passa de 1 GB.</figcaption>
+</figure>
+
+<section class="read" id="falhas">
+ <h2>O que acontece quando a fala trava?</h2>
+ <p>A cada frase a Narração arma um vigia, com prazo que muda conforme a fase. Antes do primeiro som da voz natural, o modelo pode estar carregando, e o vigia espera até 60 s. Depois que a fala começa, o prazo acompanha o tamanho da frase.</p>
+</section>
+<figure>
+ <div class="fig-title">Os três desfechos de uma frase</div>
+ <div class="legend"><span><i class="key" style="--c:var(--w1)"></i>Frase</span><span><i class="key" style="--c:var(--inv)"></i>Prazo estourado</span><span><i class="key" style="--c:var(--w3)"></i>Voz do sistema</span><span><i class="key" style="--c:var(--w2)"></i>Caminho normal</span></div>
+ <div class="scroll">
+ <svg class="dia" viewBox="0 0 916 330" role="img" aria-labelledby="falha-title falha-desc">
+  <title id="falha-title">Desfechos de uma frase</title><desc id="falha-desc">Sem som em 60 s na voz natural, a voz do sistema assume e o Cartão avisa. Sem fim no prazo, a Narração repete a frase e conta um travamento. Com o fim, vem a pausa entre frases e a próxima frase.</desc>
+  <defs><marker id="arrow-f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10Z"/></marker></defs>
+  <rect class="box teal" x="4" y="110" width="170" height="110" rx="9"/>
+  <text class="t" x="20" y="139">Frase pedida</text><text class="s" x="20" y="166">a Narração fala</text><text class="m" x="20" y="190">vigia armado</text>
+  <path class="ln" d="M174,140L248,58" marker-end="url(#arrow-f)"/>
+  <path class="ln" d="M174,165H248" marker-end="url(#arrow-f)"/>
+  <path class="ln" d="M174,190L248,272" marker-end="url(#arrow-f)"/>
+  <rect class="box amber" x="250" y="10" width="300" height="90" rx="9"/>
+  <text class="t" x="266" y="42">Sem som em 60 s</text><text class="s" x="266" y="70">voz natural, antes do início</text>
+  <rect class="box amber" x="250" y="120" width="300" height="90" rx="9"/>
+  <text class="t" x="266" y="152">Sem fim no prazo</text><text class="s" x="266" y="180">2× a duração estimada + 5 s</text>
+  <rect class="box green" x="250" y="230" width="300" height="90" rx="9"/>
+  <text class="t" x="266" y="262">Fim da frase</text><text class="s" x="266" y="290">a voz avisa que terminou</text>
+  <path class="ln" d="M550,55H618" marker-end="url(#arrow-f)"/>
+  <path class="ln" d="M550,165H618" marker-end="url(#arrow-f)"/>
+  <path class="ln" d="M550,275H618" marker-end="url(#arrow-f)"/>
+  <rect class="box purple" x="620" y="10" width="292" height="90" rx="9"/>
+  <text class="t" x="636" y="42">Troca de voz</text><text class="s" x="636" y="70">a voz do sistema assume</text>
+  <rect class="box amber" x="620" y="120" width="292" height="90" rx="9"/>
+  <text class="t" x="636" y="152">Repete a frase</text><text class="s" x="636" y="180">e conta um travamento</text>
+  <rect class="box green" x="620" y="230" width="292" height="90" rx="9"/>
+  <text class="t" x="636" y="262">Próxima frase</text><text class="s" x="636" y="290">depois da pausa entre frases</text>
+ </svg>
+ </div>
+ <figcaption>Na troca de voz, o Cartão avisa a pessoa. No Safari não há voz do sistema: se o navegador bloqueia o som, a leitura pausa e espera um clique na página.</figcaption>
+</figure>
+
+<section class="read" id="codigo">
+ <h2>Onde fica cada parte no código?</h2>
+ <p>Os nomes deste guia vêm do <code>GLOSSARY.md</code>, e cada conceito tem um módulo. A lógica que não toca o DOM, como a Narração e o Cartão, fica em <code>lib/</code> e é testada em Node. Em <code>entrypoints/</code> fica o que roda em cada contexto da extensão.</p>
+</section>
+<figure>
+ <div class="fig-title">Mapa do repositório</div>
+ <div class="scroll">
+<pre class="tree"><span class="folder">entrypoints/</span>
+  reader.ts             <span class="comment">Leitor, injetado na aba</span>
+  <span class="folder">background/</span>           <span class="comment">menus, atalhos, Voz do sistema</span>
+  <span class="folder">offscreen/</span>            <span class="comment">casa do Motor com offscreen</span>
+  <span class="folder">engine/</span>               <span class="comment">Motor: modelos, pool, cache, pausa</span>
+<span class="folder">lib/</span>
+  extract.ts, text.ts   <span class="comment">texto da página e frases</span>
+  narration.ts          <span class="comment">Narração</span>
+  card.ts, player.ts    <span class="comment">Cartão e Pílula</span>
+  voice-library.ts      <span class="comment">vozes, escolha e downloads</span>
+  <span class="folder">neural/</span>               <span class="comment">Catálogo de modelos e fonemas</span>
+<span class="folder">safari/FalaAi/</span>          <span class="comment">app contêiner do Xcode</span>
+<span class="folder">tests/</span>                  <span class="comment">unit (Vitest) e e2e (Playwright)</span>
+<span class="folder">bench/</span>                  <span class="comment">medidas e bancas de escuta</span>
+<span class="folder">docs/</span>                   <span class="comment">uma nota por fase</span></pre>
+ </div>
+ <div class="command">
+  <div class="command-top"><span class="label">Rodar e testar</span><button class="copy" type="button">Copiar</button></div>
+<pre>npm install
+npm run dev
+npm test
+npm run test:e2e
+npm run build:safari</pre>
+ </div>
+ <figcaption>Os comandos vêm do <code>package.json</code>. O <code>test:e2e</code> faz um build de teste antes de abrir o Chromium.</figcaption>
+</figure>
+
+<section class="read">
+ <footer class="footer"><p>Um arquivo só: CSS, SVG e JavaScript incorporados. Sem fontes, bibliotecas, imagens ou serviços externos.</p><a href="#mapa">Voltar ao início</a></footer>
+</section>
+</main>
+<script>
+(function(){
+ 'use strict';
+ var $=function(id){return document.getElementById(id);};
+ $('theme').addEventListener('click',function(){var dark=document.documentElement.dataset.theme?document.documentElement.dataset.theme==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'light':'dark';});
+ var opened=[];window.addEventListener('beforeprint',function(){opened=Array.from(document.querySelectorAll('details')).filter(function(d){return !d.open;});opened.forEach(function(d){d.open=true;});});
+ window.addEventListener('afterprint',function(){opened.forEach(function(d){d.open=false;});});
+ $('print').addEventListener('click',function(){window.print();});
+ Array.prototype.forEach.call(document.querySelectorAll('.copy'),function(b){b.addEventListener('click',function(){var pre=b.closest('.command').querySelector('pre');navigator.clipboard.writeText(pre.textContent).then(function(){b.textContent='Copiado';setTimeout(function(){b.textContent='Copiar';},1500);});});});
+})();
+</script>
+</body>
+</html>
