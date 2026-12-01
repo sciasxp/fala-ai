@@ -10,8 +10,8 @@ const READER_SCRIPT = 'reader.js' as '/reader.js';
 const MENU: Record<string, SelectionMode> = { 'read-selection': 'only', 'read-from-selection': 'from' };
 
 /**
- * O motor neural roda num offscreen document onde a API existe (Chrome): o iframe na página só toca depois de um
- * clique, e o offscreen toca sem gesto. O Zigzag não tem a API e fica com o iframe.
+ * O motor neural roda num offscreen document onde a API existe (Chrome e Zigzag): o iframe na página só toca depois
+ * de um clique, e o offscreen toca sem gesto. O Safari não tem a API e fica com o iframe.
  */
 const hasOffscreen = () => typeof chrome !== 'undefined' && typeof chrome.offscreen?.createDocument === 'function';
 let creatingOffscreen: Promise<void> | null = null;
