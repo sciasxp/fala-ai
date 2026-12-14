@@ -3,7 +3,7 @@
   "description": "Extensão de leitura em voz alta para navegadores Chromium e Zigzag",
   "private": true,
   "license": "GPL-3.0-only",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "scripts": {
     "dev": "wxt",
