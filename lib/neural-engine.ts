@@ -16,8 +16,17 @@ export interface EngineLink {
   close(): void;
 }
 
+/**
+ * Sem mensagem do motor por este tempo, o download falha: o motor sumiu (offscreen fechado ou caído) e nada mais
+ * chegaria. Cobre também a abertura da sessão depois dos 100%, que não manda progresso.
+ */
+export const DOWNLOAD_STALL_MS = 30_000;
+
 export interface NeuralEngine extends SpeechEngine {
-  /** Baixa o modelo e as vozes dele; `onProgress` recebe a fração baixada (0 a 1). Um por vez: o segundo rejeita. */
+  /**
+   * Baixa o modelo e as vozes dele; `onProgress` recebe a fração baixada (0 a 1). Um por vez: o segundo rejeita.
+   * Rejeita se o motor ficar `DOWNLOAD_STALL_MS` sem mandar notícia.
+   */
   download(model: ModelId, lang: string, onProgress: (pct: number) => void): Promise<void>;
   /** Descarta o motor depois de uma falha; o próximo uso abre outro. */
   reset(): void;
@@ -27,18 +36,26 @@ export function createNeuralEngine(onEvent: (id: number, event: SpeechEvent) => 
   let frame: Promise<Send> | null = null;
   /** Download em andamento. */
   let pending: { resolve(): void; reject(e: Error): void; onProgress(pct: number): void } | null = null;
+  let stall: ReturnType<typeof setTimeout> | undefined;
 
-  const failPending = (why: string) => {
-    pending?.reject(new Error(why));
+  const settle = () => {
+    clearTimeout(stall);
+    const p = pending;
     pending = null;
+    return p;
+  };
+  const failPending = (why: string) => settle()?.reject(new Error(why));
+  const awaitNews = () => {
+    clearTimeout(stall);
+    stall = setTimeout(() => failPending('o download da voz natural parou'), DOWNLOAD_STALL_MS);
   };
   const receive = (m: EngineMessage) => {
     if (m.type === 'event') onEvent(m.id, m.event);
-    else if (m.type === 'progress') pending?.onProgress(m.pct);
-    else if (m.type === 'downloaded') {
-      pending?.resolve();
-      pending = null;
-    } else if (m.type === 'download-failed') failPending(m.error);
+    else if (m.type === 'progress') {
+      if (pending) awaitNews();
+      pending?.onProgress(m.pct);
+    } else if (m.type === 'downloaded') settle()?.resolve();
+    else if (m.type === 'download-failed') failPending(m.error);
   };
   const open = () => {
     const opening: Promise<Send> = link.open(receive).catch((e: Error) => {
@@ -76,9 +93,11 @@ export function createNeuralEngine(onEvent: (id: number, event: SpeechEvent) => 
     download(model, lang, onProgress) {
       if (pending) return Promise.reject(new Error('já há um download em andamento'));
       return new Promise<void>((resolve, reject) => {
-        pending = { resolve, reject, onProgress };
+        const mine = { resolve, reject, onProgress };
+        pending = mine;
+        awaitNews();
         post({ to: 'fala-engine', type: 'download', model, lang }, (e) => {
-          pending = null;
+          if (pending === mine) settle();
           reject(e);
         });
       });

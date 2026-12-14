@@ -353,6 +353,40 @@ test.describe('motor neural', () => {
     }
   });
 
+  // Chrome fecha (ou derruba) o offscreen no meio do download: nenhuma mensagem do motor chega mais. Sem o prazo de
+  // DOWNLOAD_STALL_MS, o download ficava em 'downloading' até recarregar a página, sem como tentar de novo.
+  test('offscreen fechado no meio do download: o download falha no prazo e "Tentar de novo" baixa', async () => {
+    test.setTimeout(120_000);
+    await h.sw.evaluate(async () => {
+      await chrome.offscreen.closeDocument().catch(() => {});
+      await caches.delete('kokoro-v1');
+      await caches.delete('kitten-mini-v1');
+      await chrome.storage.local.remove(['neuralModel', 'neuralModels', 'voice:pt', 'voice:es', 'voice:en']);
+    });
+    const page = await h.ctx.newPage();
+    const url = `${h.base}artigo.html`;
+    await page.goto(url);
+    await h.runInTab(url, { type: 'toggle' });
+    const host = page.locator('#fala-ai-host');
+    const state = async () => JSON.parse((await host.getAttribute('data-state')) ?? '{}') as { loading: boolean; download: string };
+    await expect.poll(async () => (await state()).loading, { timeout: 10_000 }).toBe(false);
+    await host.getByRole('button', { name: 'Pausar' }).click();
+    await host.getByRole('button', { name: 'Ajustes' }).click();
+    const dialog = host.getByRole('dialog', { name: 'Ajustes' });
+    await dialog.getByRole('button', { name: 'Baixar a voz natural recomendada (Português e inglês), 60 MB' }).click();
+    await expect(dialog.locator('.natural span')).toHaveText(/^Baixando a voz natural… [1-9]\d*%$/);
+    await h.sw.evaluate(() => chrome.offscreen.closeDocument());
+
+    const t0 = Date.now();
+    await expect.poll(async () => (await state()).download, { timeout: 45_000, intervals: [1_000] }).toBe('failed');
+    expect(Date.now() - t0).toBeGreaterThan(20_000); // falhou pelo prazo, não por outro motivo
+    await page.keyboard.press('Escape');
+    await expect(host.locator('.message p')).toHaveText('Não deu para baixar a voz natural.');
+    await host.getByRole('button', { name: 'Tentar de novo' }).click();
+    await expect.poll(async () => (await state()).download, { timeout: 60_000 }).toBe('ready');
+    await page.close();
+  });
+
   /** Rastro do motor no offscreen (`falaEngine.trace`), pedido pelo background. */
   const engineTrace = () =>
     h.sw.evaluate(() => (globalThis as unknown as { falaTrace(): Promise<string[]> }).falaTrace()).then((t) => t ?? []);
