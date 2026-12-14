@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Mapa da arquitetura do Fala Aí como está hoje, com pontos de atenção, soluções aplicadas e oportunidades.">
+<meta name="color-scheme" content="light dark">
+<title>Fala Aí · mapa da arquitetura</title>
+<style>
+/* Docsite look: one reading column, serif body, figures in inline SVG. */
+:root{
+ --bg:#f5f7f8;--surface:#fff;--fg:#17212b;--muted:#56636f;--line:#d3dbe1;
+ --w1:#0e6e80;--w2:#1f8a5b;--w3:#7a5ac8;--inv:#b56f12;--danger:#b3392f;--code-bg:#eaeff2;
+ --display:"Avenir Next","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+ --body:"Iowan Old Style","Charter","Georgia",serif;--ui:"Avenir Next","Segoe UI",system-ui,sans-serif;
+ --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;color-scheme:light;
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){
+ --bg:#11171c;--surface:#18212a;--fg:#e4eaee;--muted:#9aa8b3;--line:#2f3c48;
+ --w1:#4fb8cc;--w2:#4cc28a;--w3:#a68cf0;--inv:#e2a34a;--danger:#ef7b70;--code-bg:#1f2a34;color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+ --bg:#11171c;--surface:#18212a;--fg:#e4eaee;--muted:#9aa8b3;--line:#2f3c48;
+ --w1:#4fb8cc;--w2:#4cc28a;--w3:#a68cf0;--inv:#e2a34a;--danger:#ef7b70;--code-bg:#1f2a34;color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 1.08rem/1.65 var(--body);padding:44px max(18px,env(safe-area-inset-right)) 72px max(18px,env(safe-area-inset-left))}
+main{max-width:960px;margin:auto;display:grid;gap:28px}
+.read{max-width:68ch;width:100%;margin-inline:auto;min-width:0}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.15;margin:0}
+h1{font-size:clamp(2.2rem,5vw,3.15rem);font-weight:800;letter-spacing:-.025em}
+h2{font-size:1.65rem;margin:20px 0 12px}
+h3{font-size:1.05rem}
+p{margin:0 0 .9em}a{color:var(--w1);text-underline-offset:3px}
+button,input,select{font:inherit}button,summary,select{cursor:pointer}
+button{color:var(--w1);border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:8px 12px;font:600 .88rem/1.3 var(--ui)}
+button:hover{border-color:var(--w1);background:var(--code-bg)}
+button[aria-pressed="true"]{background:var(--w1);color:var(--surface);border-color:var(--w1)}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid var(--w1);outline-offset:3px}
+.eyebrow{font:600 .8rem/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--w1);margin-bottom:12px}
+.lede{font-size:1.22rem;color:var(--muted);margin-top:14px}
+.meta,.toolbar,.legend,.pills{display:flex;gap:8px 18px;flex-wrap:wrap;align-items:center;font:400 .88rem/1.5 var(--ui);color:var(--muted)}
+.meta b{color:var(--fg)}.toolbar{justify-content:space-between;margin-bottom:26px}.toolbar .tools{display:flex;gap:8px}
+.toolbar .mark{font:700 .88rem var(--mono);color:var(--w1);letter-spacing:.02em}
+nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:22px;font:600 .9rem/1.5 var(--ui)}
+nav a{text-decoration:none;border-bottom:1px solid var(--line);padding-block:4px}
+code,pre{font-family:var(--mono)}code{font-size:.84em;background:var(--code-bg);padding:.12em .35em;border-radius:4px;overflow-wrap:break-word}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.84rem;line-height:1.8}
+figure{margin:0;padding:22px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-width:0}
+.editorial{padding:0;border:0;border-radius:0;background:transparent}
+.editorial .dia .t{font-size:14px}
+.fig-title{font:700 1.04rem/1.35 var(--display);margin-bottom:16px}
+figcaption,.note{font:400 .9rem/1.55 var(--ui);color:var(--muted)}
+figcaption{margin-top:14px}.note{margin-bottom:0}.scroll{overflow-x:auto;overscroll-behavior-inline:contain}
+svg.dia{display:block;width:100%;height:auto;min-width:720px;font-family:var(--ui)}
+.dia .box{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.dia .teal{stroke:var(--w1);stroke-width:2}.dia .green{stroke:var(--w2);stroke-width:2}.dia .purple{stroke:var(--w3);stroke-width:2}.dia .amber{stroke:var(--inv);stroke-width:2}
+.dia .t{fill:var(--fg);font-size:16px;font-weight:700}.dia .s{fill:var(--muted);font-size:13.5px}
+.dia .m{fill:var(--muted);font:12.5px var(--mono)}.dia .n{fill:var(--fg);font:800 28px var(--display)}
+.dia .ln{stroke:var(--w1);stroke-width:1.8;fill:none}.dia .dash{stroke:var(--line);stroke-width:1.5;stroke-dasharray:5 5;fill:none}
+.dia .ah{fill:var(--w1)}.dia .grid{stroke:var(--line);stroke-width:1}.dia .accent{fill:var(--w1)}.dia .good{fill:var(--w2)}
+.legend{gap:7px 18px;margin-bottom:14px}.key{width:12px;height:12px;border-radius:3px;background:var(--c);display:inline-block;margin-right:6px}
+.label{font:600 .78rem/1.4 var(--mono);letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.pill{display:inline-block;font:600 .8rem/1.4 var(--ui);border:1px solid currentColor;border-radius:99px;padding:3px 9px;white-space:nowrap}
+.same{color:var(--w2)}.adapt{color:var(--w1)}.gap{color:var(--inv)}
+.callout{font:400 .96rem/1.6 var(--ui);margin:16px 0 0}
+.callout b{color:var(--w1)}
+.lanes{display:grid;grid-template-columns:100px 1fr 1fr;gap:0;font:400 .95rem/1.55 var(--ui)}
+.lanes>div{padding:17px 16px;border-bottom:1px solid var(--line);min-width:0}
+.lanes .head{border-top:3px solid var(--w1)}.lanes .control{border-top-color:var(--w3)}
+.lanes .step{padding-left:0;font:600 .85rem/1.4 var(--mono);color:var(--muted)}
+.lanes b{display:block;font-family:var(--display);margin-bottom:4px}.lanes small{display:block;color:var(--muted);font-size:.88rem}
+.split{display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:start}.split>*{min-width:0}
+.file{background:var(--code-bg);border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.file-head{padding:10px 14px;border-bottom:1px solid var(--line);font:500 .8rem var(--mono);color:var(--muted)}
+.file pre{padding:16px}.file .field{color:var(--w1)}.file .dim{color:var(--muted)}
+.anatomy{display:grid;gap:18px;font:400 .94rem/1.55 var(--ui)}.anatomy p{margin:4px 0 0;color:var(--muted)}
+.type-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:22px}
+.type-grid button{padding:12px 5px;min-width:0;font-family:var(--mono);font-size:.82rem}
+.type-grid span{display:block;margin-top:6px;font:400 .82rem var(--ui)}
+.detail{border-top:1px solid var(--line);padding-top:14px;margin-top:16px;min-height:4em;font:400 .95rem/1.55 var(--ui)}
+.detail p{margin:4px 0 0}.controls{display:flex;gap:18px;flex-wrap:wrap;align-items:end;margin-bottom:20px;font:400 .9rem/1.4 var(--ui)}
+.controls label{display:grid;gap:8px}.controls select{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px}
+.controls input[type=range]{width:180px;accent-color:var(--w1)}.controls output{font-family:var(--mono);color:var(--w1)}
+.plot-wrap{display:grid;grid-template-columns:minmax(0,1fr) 164px;gap:18px;align-items:center}
+svg.plot{width:100%;height:auto;font-family:var(--ui);overflow:visible}
+.plot text{fill:var(--muted);font-size:13px}.plot .grid{stroke:var(--line);stroke-width:1}
+.plot .base{stroke:var(--muted);stroke-width:2;stroke-dasharray:6 5;fill:none}.plot .reinforced{stroke:var(--w2);stroke-width:3;fill:none}
+.plot .threshold{stroke:var(--danger);stroke-width:1.5;stroke-dasharray:3 4}.plot .cursor{stroke:var(--w1);stroke-width:1.5}
+.plot .dot{fill:var(--w1);stroke:var(--surface);stroke-width:3}
+.stats{display:grid;gap:16px;font:400 .85rem/1.4 var(--ui);color:var(--muted)}
+.stats strong{display:block;color:var(--fg);font:800 1.7rem/1.2 var(--display)}.stats small{font:400 .82rem var(--ui)}
+.equation{display:flex;gap:8px;align-items:stretch;justify-content:center;flex-wrap:wrap;margin-bottom:18px;font:600 1rem var(--mono)}
+.factor{padding:12px 14px;background:var(--code-bg);border-radius:6px}.factor small{display:block;font:400 .82rem var(--ui);color:var(--muted);margin-top:7px}
+.operator{align-self:center;color:var(--muted)}
+.gate-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0;font:400 .9rem/1.5 var(--ui)}
+.gate-grid>div{border-left:2px solid var(--line);padding:0 12px;min-width:0}.gate-grid b{display:block;font-family:var(--display)}.gate-grid span{color:var(--muted)}
+.outcomes{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.command{background:var(--code-bg);padding:16px;border-radius:6px;margin-top:16px}
+.command pre{font-size:.84rem}.command-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+.command-top button{font-size:.82rem;flex-shrink:0}
+.cmd-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.timeline{display:grid;grid-template-columns:repeat(3,1fr);gap:0;font:400 .92rem/1.5 var(--ui)}
+.timeline .phase{border-top:3px solid var(--line);padding:16px 16px 20px 0;min-width:0}
+.timeline .phase:nth-child(3n+2),.timeline .phase:nth-child(3n){padding-left:16px}
+.timeline .phase strong{font-family:var(--display);display:block;margin:8px 0}
+.cadence{color:var(--w1);font:600 .8rem var(--mono)}.timeline p{color:var(--muted);margin:0}
+.sources{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:18px;font:400 .93rem/1.5 var(--ui)}
+.sources article{border-top:3px solid var(--c);padding-top:12px;min-width:0}.sources h3{margin:9px 0}.sources p{color:var(--muted);margin:0}
+.source-id{font:700 .8rem var(--mono);color:var(--c)}
+.comparison{display:grid;font:400 .94rem/1.55 var(--ui)}
+.compare-row{display:grid;grid-template-columns:1fr 1.45fr auto;gap:18px;padding:17px 0;border-bottom:1px solid var(--line);align-items:start}.compare-row>*{min-width:0}
+.compare-row .idea b{display:block;font-family:var(--display)}.compare-row .idea small{color:var(--muted);font-size:.8rem;font-family:var(--mono)}
+.compare-row p{margin:0}.compare-row details{margin-top:7px;font-size:.88rem;color:var(--muted)}summary{color:var(--w1);font-family:var(--ui)}
+.comparison .colhead{color:var(--muted);font:600 .78rem var(--mono);letter-spacing:.03em;text-transform:uppercase}
+.roadmap{display:grid;gap:0;margin-top:12px;font:400 .95rem/1.6 var(--ui)}
+.roadmap article{display:grid;grid-template-columns:80px 1fr;gap:18px;padding:22px 0;border-top:1px solid var(--line)}
+.roadmap .track{font:700 .85rem var(--mono);color:var(--w1);position:relative}
+.roadmap .track::after{content:"";position:absolute;left:10px;top:36px;bottom:-22px;width:2px;background:var(--line)}
+.roadmap article:last-child .track::after{display:none}
+.roadmap h3{font-size:1.15rem;margin-bottom:8px}.roadmap p{margin-bottom:9px}
+.roadmap .gate{font-size:.9rem;color:var(--muted)}
+.roadmap .gate b{color:var(--fg)}
+.roadmap .depends{color:var(--muted);font:400 .82rem var(--mono);margin-top:10px}
+.roadmap ul{padding-left:19px;margin:10px 0 0}.roadmap li{margin-bottom:5px}
+details.reference{font:400 .92rem/1.6 var(--ui);padding:15px 0;border-top:1px solid var(--line)}
+details.reference summary{font-weight:600}.reference .body{padding-top:15px}
+table{border-collapse:collapse;width:100%;font:400 .9rem/1.5 var(--ui);min-width:590px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 .78rem var(--mono);color:var(--muted)}
+.tree{font:400 .84rem/1.8 var(--mono)}pre.tree{white-space:pre;overflow-wrap:normal}.tree .folder{color:var(--w1)}.tree .comment{color:var(--muted)}
+.footer{border-top:1px solid var(--line);padding-top:18px;font:400 .88rem/1.6 var(--ui);color:var(--muted)}
+.footer p{margin:0 0 8px}.footer a{overflow-wrap:anywhere}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+noscript p{border:1px solid var(--line);padding:12px;font-family:var(--ui);font-size:.9rem}
+@media(max-width:720px){
+ body{padding-top:24px}main{gap:22px}figure{padding:16px}.split{grid-template-columns:1fr}
+ .type-grid{grid-template-columns:repeat(3,1fr)}.plot-wrap{grid-template-columns:1fr}
+ .stats{grid-template-columns:repeat(3,1fr);gap:12px}.stats strong{font-size:1.4rem}
+ .lanes{grid-template-columns:104px 1fr 1fr}.lanes>div{padding:12px 9px}
+ .sources{grid-template-columns:1fr}.compare-row{grid-template-columns:1fr auto;gap:8px 16px}
+ .compare-row .idea{grid-column:1}.compare-row p,.compare-row .comparison-body{grid-column:1/-1;grid-row:2}
+ .comparison .colhead{display:none}.timeline{grid-template-columns:repeat(2,1fr)}
+ .timeline .phase{padding-left:0!important;padding-right:14px}
+ .gate-grid{grid-template-columns:repeat(2,1fr);gap:18px 0}.roadmap article{grid-template-columns:54px 1fr;gap:12px}
+}
+@media(max-width:420px){.controls{gap:14px}.controls input[type=range]{width:140px}.lanes{grid-template-columns:1fr 1fr}.lanes .step{grid-column:1/-1;padding-bottom:0;border-bottom:0}.lanes .blank{display:none}.toolbar .mark{font-size:.8rem}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media print{
+ :root{--bg:#fff;--surface:#fff;--fg:#17212b;--muted:#56636f;--line:#d3dbe1;--w1:#0e6e80;--w2:#1f8a5b;--w3:#7a5ac8;--inv:#8a5000;--danger:#b3392f;--code-bg:#f1f3f4;color-scheme:light}
+ body{padding:0;font-size:11pt}main{gap:18px}.tools,nav,.cmd-tabs,.copy,.type-grid{display:none!important}
+ figure{break-inside:avoid;padding:14px}.editorial{break-inside:auto}.scroll{overflow:visible}svg.dia{min-width:0}.read{max-width:none}
+ h2{break-after:avoid}.compare-row,.roadmap article{break-inside:avoid}button{border:0;padding:0}
+ .reference .body{display:block}.controls{display:none}.split{grid-template-columns:1fr 1fr}
+}
+
+.pill.spec{color:var(--muted)}
+.read .pills{margin-bottom:12px}header .legend{margin:18px 0 0}
+figcaption+.gate-grid{margin-top:18px}
+.stats.row{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));margin-top:18px}
+@media(min-width:721px){.gate-grid.g3{grid-template-columns:repeat(3,1fr)}}
+.callout.warn b{color:var(--inv)}.callout.risk b{color:var(--danger)}
+.dia .deep{fill:var(--code-bg);stroke:var(--fg);stroke-width:3}
+.dia .leak{stroke:var(--danger)}.dia .ah-leak{fill:var(--danger)}
+.dia .faded{opacity:.35}
+.dia .band{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:2 6}
+.dia .pin text{fill:var(--surface);font:800 10.5px var(--ui);text-anchor:middle}
+.dia .pin-a path{fill:var(--inv)}.dia .pin-a.hi path{fill:var(--danger)}
+.dia .pin-s circle{fill:var(--w2)}.dia .pin-r path{fill:var(--w3)}
+.dia .note{fill:var(--surface);stroke:var(--w3);stroke-width:1.5;stroke-dasharray:4 3}
+.dia .ext{stroke-dasharray:6 4;stroke:var(--muted)}
+.dia .tag{fill:var(--muted);font:11px var(--mono)}
+.dia .hot{stroke:var(--inv);stroke-width:3}
+.dia .bar{fill:var(--w2)}.dia .bar.hot{fill:var(--inv)}
+.dia .track{fill:none;stroke:var(--line);stroke-width:1.5}
+.patterns{display:grid;gap:18px}@media(min-width:900px){.patterns{grid-template-columns:1fr 1fr}}
+.patterns .card{border:1px solid var(--line);border-radius:12px;padding:14px 16px}.patterns h3{margin:0 0 8px;display:flex;gap:10px;align-items:center}
+.wide .patterns svg.dia{min-width:0}
+.act{padding:18px 0;border-top:1px solid var(--line)}.act:first-child{padding-top:0;border-top:0}.act:last-child{padding-bottom:0}
+.act h3{margin:0 0 8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.act p{margin:0 0 8px}
+.act.done h3{color:var(--muted)}.act.done .command{opacity:.55}tr.done td{color:var(--muted)}tr.done td:first-child a{text-decoration:line-through}
+.legend svg.dia{min-width:0;width:20px;height:20px;display:inline-block;vertical-align:-5px;margin-right:6px}
+figure.wide{--wide:min(1320px,calc(100vw - 36px));width:var(--wide);margin-inline:calc((100% - var(--wide))/2)}
+.wide svg.dia{min-width:1040px}
+@media print{figure.wide{width:auto;margin-inline:0}.wide svg.dia{min-width:0}}
+.patterns .card p{font:400 .9rem/1.5 var(--ui);color:var(--muted);margin:8px 0 0}
+.hot-svg svg.dia,.mig-svg svg.dia{min-width:640px}
+</style>
+</head>
+<body>
+<main>
+<header class="read">
+ <div class="toolbar"><span class="mark">fala-ai-mac / architecture map</span><div class="tools"><button id="theme" aria-label="Alternar entre tema claro e escuro">Tema</button><button id="print">Imprimir</button></div></div>
+ <div class="eyebrow">Architecture map · generic + apple (safari/) · app inteiro · medium</div>
+ <h1>Fala Aí</h1>
+ <p class="lede">Uma extensão em TypeScript (WXT) com cinco contextos de execução, quase toda em ports &amp; adapters leve: cada módulo recebe as dependências e os entrypoints só montam. O Leitor na página é a exceção, porque reader.ts mistura a composição com regras de DOM sem teste unitário. O único ponto high (A1) foi reproduzido e resolvido em 7b3b6b9; R3 foi resolvido em dad7298.</p>
+ <div class="meta" data-fontes="entrypoints/ lib/ safari/ wxt.config.ts docs/fase-10-arquitetura.md docs/fase-11-arquitetura.md PRODUCT.md GLOSSARY.md CLAUDE.md"><span><b>Base:</b> <code>47bcdc6</code></span><span><b>Branch:</b> <code>main</code></span><span><b>Resolved:</b> 4 of 6</span><span><b>Updated:</b> 14 dez 2026 · <code>c15bf9a</code></span><span><b>Formato:</b> HTML offline</span></div>
+ <nav aria-label="Navegação do documento"><a href="#today">Hoje</a><a href="#map">Mapa</a><a href="#area-1">Leitor</a><a href="#area-2">Núcleo</a><a href="#area-3">Ligações</a><a href="#area-4">Motor</a><a href="#hotspots">Pontos quentes</a><a href="#migrations">Migrações</a><a href="#rules">Regras</a><a href="#patterns">Padrões</a><a href="#attention">Atenção</a><a href="#solutions">Soluções</a><a href="#opportunities">Oportunidades</a><a href="#actions">Prompts</a><a href="#next">Por onde começar</a></nav>
+ <div class="legend"><span><svg class="dia" viewBox="-18 -18 36 36" aria-hidden="true"><g class="pin pin-a"><path d="M0,-17 L17,13 L-17,13Z"/></g></svg>Ponto de atenção (A)</span><span><svg class="dia" viewBox="-18 -18 36 36" aria-hidden="true"><g class="pin pin-s"><circle r="13"/></g></svg>Solução aplicada (S)</span><span><svg class="dia" viewBox="-18 -18 36 36" aria-hidden="true"><g class="pin pin-r"><path d="M0,-15 L15,0 L0,15 L-15,0Z"/></g></svg>Oportunidade (R)</span><span><svg class="dia" viewBox="0 0 28 28" aria-hidden="true"><rect class="band" x="2" y="2" width="24" height="24" rx="5"/></svg>Faixa de estilo</span><span><svg class="dia" viewBox="0 0 28 28" aria-hidden="true"><rect class="box ext" x="2" y="5" width="24" height="18" rx="4"/></svg>Dependência externa</span><span><svg class="dia" viewBox="0 0 28 28" aria-hidden="true"><rect class="box hot" x="2" y="5" width="24" height="18" rx="4"/></svg>Área quente</span></div>
+</header>
+<noscript><p>Os diagramas e o texto funcionam sem JavaScript. Os botões de tema, impressão e cópia precisam dele.</p></noscript>
+
+<section class="read" id="today">
+ <h2>O que existe hoje?</h2>
+ <p>Perfis: generic para entrypoints/ e lib/ (TypeScript com WXT, sem perfil próprio) e apple para safari/. lib/ é uma pasta só; o mapa a divide em três grupos pelo grafo de imports. Pelo tamanho o projeto é Small (6 mil linhas, uma pessoa). Sobe para Medium pelas integrações voláteis (três modelos, ONNX em WASM e WebGPU, chrome.tts) e pelos três navegadores, que compartilham o mesmo build e diferem em duas seams.</p>
+ <p>Três cenários dão a severidade dos pontos. Nenhuma regra de arquitetura vem do CLAUDE.md; as regras escritas estão nos registros das fases 10 e 11.</p>
+</section>
+<figure>
+ <div class="comparison"><div class="compare-row"><div class="idea"><b>Leitor na página</b><small>lib/reader.ts, player.ts, extract.ts, viewport.ts, tone.ts, i18n.ts, entrypoints/reader.ts</small></div><p><b>framework-native (DOM) · mixed.</b> reader.ts é a raiz de composição e também guarda regras da página (rolagem, destaque, ⌥-clique).</p><span class="pill adapt">Evolve</span></div><div class="compare-row"><div class="idea"><b>Núcleo da leitura</b><small>lib/narration.ts, card.ts, voice-library.ts, voices.ts, text.ts, detect-lang.ts, messages.ts</small></div><p><b>ports &amp; adapters · consistent.</b> Factories que recebem as dependências, sem DOM nem wxt/browser.</p><span class="pill same">Keep</span></div><div class="compare-row"><div class="idea"><b>Ligações com o motor</b><small>lib/speech-engine.ts, neural-engine.ts, engine-link.ts, offscreen-relay.ts, browser-bus.ts, entrypoints/offscreen/</small></div><p><b>ports &amp; adapters · consistent.</b> SpeechEngine, EngineLink e Bus têm dois ou mais adapters cada.</p><span class="pill same">Keep</span></div><div class="compare-row"><div class="idea"><b>Background</b><small>entrypoints/background/</small></div><p><b>ports &amp; adapters · consistent.</b> Composição, injeção do Leitor e a Voz do sistema atrás de Tts.</p><span class="pill same">Keep</span></div><div class="compare-row"><div class="idea"><b>Motor</b><small>entrypoints/engine/ (fora models/)</small></div><p><b>ports &amp; adapters · consistent.</b> motor.ts monta as peças reais; core.ts é a facade testada em Node.</p><span class="pill same">Keep</span></div><div class="compare-row"><div class="idea"><b>Modelos de voz natural</b><small>entrypoints/engine/models/, lib/neural/</small></div><p><b>ports &amp; adapters · consistent.</b> Um NaturalModel por modelo e funções puras de texto e áudio.</p><span class="pill same">Keep</span></div><div class="compare-row"><div class="idea"><b>App do Safari</b><small>safari/ (perfil apple)</small></div><p><b>mvc (AppKit) · consistent.</b> O contêiner gerado pelo Xcode: três arquivos Swift, 155 linhas.</p><span class="pill same">Keep</span></div></div>
+ <div class="stats row"><div><strong>6,0 mil</strong><small>linhas TS em 52 arquivos</small></div><div><strong>155</strong><small>linhas Swift</small></div><div><strong>4,6 mil</strong><small>linhas de teste unitário</small></div><div><strong>1</strong><small>autor</small></div><div><strong>168</strong><small>commits em 9 dias</small></div><div><strong>3</strong><small>navegadores</small></div><div><strong>3</strong><small>modelos de voz</small></div><div><strong>Medium</strong><small>tier</small></div></div>
+ <div class="gate-grid g3" style="margin-top:22px">
+  <div><b>Modificabilidade</b><span>Um quarto modelo de voz entra tocando o adapter dele, o catálogo e motor.ts, sem editar Leitor nem Narração. O gepard tocou oito arquivos, nenhum no Leitor.</span></div>
+  <div><b>Testabilidade</b><span>Uma regra da leitura roda em Node com fakes, em menos de 1 s, sem navegador. Vale para o núcleo; a rolagem e o destaque só têm e2e.</span></div>
+  <div><b>Disponibilidade</b><span>Se o offscreen fecha ou falta uma API (Safari sem tts), a leitura segue ou falha à vista, sem estado preso até recarregar. Desde 7b3b6b9 isso vale também para o download (A1).</span></div>
+ </div>
+ <figcaption>Números e tier medidos em 47bcdc6.</figcaption>
+</figure>
+
+<section class="read" id="map">
+ <h2>Como é o desenho?</h2>
+ <p>O Leitor monta o Núcleo da leitura e o Player. A Narração fala por SpeechEngine; a voz natural passa pelas Ligações até o offscreen (Chrome e Zigzag) ou o iframe (Safari) e chega ao Motor, que escolhe o modelo. Só as dependências principais estão desenhadas.</p>
+</section>
+<figure class="wide">
+ <div class="fig-title">Áreas por estilo, dependências principais e pinos</div>
+ <div class="scroll"><svg class="dia" viewBox="0 0 1240 1010" role="img" aria-labelledby="ov-t ov-d"><title id="ov-t">Mapa da arquitetura do Fala Aí</title><desc id="ov-d">Três faixas de estilo. Em cima à esquerda, framework-native com DOM e mistura: o Leitor (reader.ts, quente) monta tudo e desenha o Player. Em cima à direita, o app do Safari em MVC com AppKit, separado. Embaixo, ports and adapters consistente: o Leitor liga Narração, Cartão e Biblioteca de vozes; a Narração fala por SpeechEngine com os Motores de fala; o motor natural passa pelas Ligações até o Background e o offscreen, ou direto ao iframe no Safari, e chega ao Motor (quente), que escolhe um Modelo de voz natural (quente) por NaturalModel. As dependências apontam do Leitor para dentro e daí para o Motor; não há aresta na direção errada em tempo de execução. Pinos que importam: A3 e A4 no Leitor e no Player. Duas oportunidades abertas, R1 e R2, junto ao Leitor e ao Player. O teste de arquitetura S10, no Cartão, trava o núcleo sem DOM nem WXT desde dad7298.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10Z"/></marker><marker id="arrow-leak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-leak" d="M0,0 L10,5 L0,10Z"/></marker></defs><rect class="band" x="20" y="40" width="600" height="290" rx="14"/><text class="m" x="40" y="66">framework-native (DOM) · mixed</text><rect class="box hot" x="60" y="90" width="250" height="100" rx="9"/><text class="t" x="76" y="120">Leitor</text><text class="s" x="76" y="142">reader.ts + extract, viewport</text><text class="tag" x="76" y="174">framework-native · mixed</text><rect class="box" x="350" y="90" width="250" height="100" rx="9"/><text class="t" x="366" y="120">Player</text><text class="s" x="366" y="142">player.ts · Pílula e Cartão</text><text class="tag" x="366" y="174">framework-native · mixed</text><path class="dash" d="M167,190 V228"/><rect class="note" x="60" y="228" width="215" height="64" rx="7"/><text class="s" x="74" y="254">Regra de rolagem vai</text><text class="s" x="74" y="276">para viewport.ts (Node)</text><g class="pin pin-r" transform="translate(257 228)"><path d="M0,-15 L15,0 L0,15 L-15,0Z"/><text y="4">R1</text></g><path class="dash" d="M475,190 V228"/><rect class="note" x="350" y="228" width="250" height="64" rx="7"/><text class="s" x="364" y="254">Um módulo dono das</text><text class="s" x="364" y="276">preferências da leitura</text><g class="pin pin-r" transform="translate(582 228)"><path d="M0,-15 L15,0 L0,15 L-15,0Z"/><text y="4">R2</text></g><rect class="band" x="660" y="40" width="560" height="290" rx="14"/><text class="m" x="680" y="66">mvc (AppKit) · consistent</text><rect class="box" x="700" y="90" width="320" height="100" rx="9"/><text class="t" x="716" y="120">App do Safari</text><text class="s" x="716" y="142">safari/ · contêiner do Xcode</text><text class="tag" x="716" y="174">mvc (AppKit) · consistent</text><text class="s" x="700" y="236">Empacota o build -b safari; nele o</text><text class="s" x="700" y="258">motor natural roda no iframe.</text><rect class="band" x="20" y="370" width="1200" height="510" rx="14"/><text class="m" x="40" y="866">ports &amp; adapters (hexagonal) · consistent</text><rect class="box" x="60" y="420" width="250" height="100" rx="9"/><text class="t" x="76" y="450">Narração</text><text class="s" x="76" y="472">narration.ts · frases, falhas</text><text class="tag" x="76" y="504">hexagonal · consistent</text><rect class="box" x="350" y="420" width="250" height="100" rx="9"/><text class="t" x="366" y="450">Cartão</text><text class="s" x="366" y="472">card.ts · erro, aviso, resumo</text><text class="tag" x="366" y="504">hexagonal · consistent</text><rect class="box" x="640" y="420" width="250" height="100" rx="9"/><text class="t" x="656" y="450">Biblioteca de vozes</text><text class="s" x="656" y="472">voice-library.ts · download</text><text class="tag" x="656" y="504">hexagonal · consistent</text><rect class="box" x="60" y="580" width="250" height="100" rx="9"/><text class="t" x="76" y="610">Motores de fala</text><text class="s" x="76" y="632">speech-engine, neural-engine</text><text class="tag" x="76" y="664">hexagonal · consistent</text><rect class="box" x="350" y="580" width="250" height="100" rx="9"/><text class="t" x="366" y="610">Ligações</text><text class="s" x="366" y="632">engine-link, offscreen-relay</text><text class="tag" x="366" y="664">hexagonal · consistent</text><rect class="box" x="640" y="580" width="250" height="100" rx="9"/><text class="t" x="656" y="610">Background</text><text class="s" x="656" y="632">background/ · Voz do sistema</text><text class="tag" x="656" y="664">hexagonal · consistent</text><rect class="box hot" x="930" y="580" width="250" height="100" rx="9"/><text class="t" x="946" y="610">Motor</text><text class="s" x="946" y="632">core, motor, workers, cache</text><text class="tag" x="946" y="664">hexagonal · consistent</text><rect class="box hot" x="930" y="740" width="250" height="100" rx="9"/><text class="t" x="946" y="770">Modelos de voz natural</text><text class="s" x="946" y="792">models/ + lib/neural/</text><text class="tag" x="946" y="824">hexagonal · consistent</text><rect class="box ext" x="640" y="920" width="250" height="70" rx="9"/><text class="t" x="656" y="950">chrome.tts</text><text class="s" x="656" y="972">vozes do sistema</text><rect class="box ext" x="930" y="920" width="250" height="70" rx="9"/><text class="t" x="946" y="950">onnxruntime-web</text><text class="s" x="946" y="972">WASM, WebGPU · espeak</text><path class="ln" d="M310,140 H346" marker-end="url(#arrow)"/><path class="ln" d="M295,190 V345 H185 V416" marker-end="url(#arrow)"/><path class="ln" d="M295,345 H475 V416" marker-end="url(#arrow)"/><path class="ln" d="M475,345 H765 V416" marker-end="url(#arrow)"/><path class="ln" d="M350,470 H314" marker-end="url(#arrow)"/><path class="ln" d="M185,520 V576" marker-end="url(#arrow)"/><text class="m" x="195" y="553">SpeechEngine</text><path class="ln" d="M310,630 H346" marker-end="url(#arrow)"/><path class="ln" d="M600,630 H636" marker-end="url(#arrow)"/><path class="ln" d="M890,630 H926" marker-end="url(#arrow)"/><path class="ln" d="M475,580 V550 H1055 V576" marker-end="url(#arrow)"/><text class="m" x="660" y="543">iframe (Safari)</text><path class="ln" d="M140,680 V712 H700 V684" marker-end="url(#arrow)"/><text class="m" x="320" y="732">speak, pause, stop (runtime)</text><path class="ln" d="M820,680 V916" marker-end="url(#arrow)"/><path class="ln" d="M1055,680 V736" marker-end="url(#arrow)"/><text class="m" x="1065" y="713">NaturalModel</text><path class="ln" d="M1055,840 V916" marker-end="url(#arrow)"/><g class="pin pin-a" transform="translate(288 90)"><path d="M0,-17 L17,13 L-17,13Z"/><text y="9">A3</text></g><g class="pin pin-a" transform="translate(578 90)"><path d="M0,-17 L17,13 L-17,13Z"/><text y="9">A4</text></g><g class="pin pin-s" transform="translate(288 420)"><circle r="13"/><text y="4">S8</text></g><g class="pin pin-s" transform="translate(258 420)"><circle r="13"/><text y="4">S9</text></g><g class="pin pin-s" transform="translate(578 420)"><circle r="13"/><text y="4">S10</text></g><g class="pin pin-s" transform="translate(258 580)"><circle r="13"/><text y="4">S2</text></g><g class="pin pin-s" transform="translate(578 580)"><circle r="13"/><text y="4">S3</text></g><g class="pin pin-s" transform="translate(868 580)"><circle r="13"/><text y="4">S5</text></g><g class="pin pin-s" transform="translate(1128 580)"><circle r="13"/><text y="4">S6</text></g><g class="pin pin-s" transform="translate(1158 740)"><circle r="13"/><text y="4">S1</text></g></svg></div>
+ <figcaption>As áreas quentes (borda âmbar) são Leitor, Motor e Modelos; só o Leitor tem pouco teste unitário. Nenhuma dependência aponta na direção errada em tempo de execução.</figcaption>
+</figure>
+
+<section class="read" id="area-1">
+ <h2>Leitor na página</h2>
+ <p>Quatro pinos. reader.ts liga tudo e ainda decide a rolagem, o tom do destaque e o ⌥-clique; as preferências da leitura são gravadas por ele, com padrões que moram no player.</p>
+</section>
+<figure class="wide"><div class="fig-title">reader.ts e o que está à volta dele</div><div class="scroll"><svg class="dia" viewBox="0 0 1240 620" role="img" aria-labelledby="a1-t a1-d"><title id="a1-t">Leitor na página por dentro</title><desc id="a1-d">reader.ts, quente, monta o Núcleo da leitura e guarda quatro regras da página: tom do destaque, seguir a frase na rolagem, ⌥-clique e o estado do e2e. Usa player.ts, viewport.ts e extract.ts com tone.ts. As preferências da leitura são gravadas direto no browser.storage.local pelo reader.ts, com os padrões em player.ts, enquanto as da voz passam pelo storage injetado do Núcleo: dois donos (A4). R1 leva a regra de rolagem para viewport.ts; R2 junta as preferências num módulo.</desc><rect class="band" x="20" y="30" width="780" height="460" rx="14"/><text class="m" x="40" y="56">framework-native (DOM) · mixed</text><rect class="box hot" x="60" y="80" width="360" height="240" rx="9"/><text class="t" x="76" y="110">reader.ts</text><text class="s" x="76" y="132">composição + regras da página</text><text class="m" x="76" y="154">monta Narração, Biblioteca  :59-102</text><text class="m" x="76" y="175">tom e destaque da frase    :30-54</text><text class="m" x="76" y="196">seguir a frase (rolagem) :138-168</text><text class="m" x="76" y="217">⌥-clique e cursor        :243-263</text><text class="m" x="76" y="238">estado do e2e            :374-382</text><text class="tag" x="76" y="304">framework-native · mixed</text><rect class="box" x="460" y="80" width="300" height="110" rx="9"/><text class="t" x="476" y="110">player.ts</text><text class="s" x="476" y="132">Pílula e Cartão na tela</text><text class="m" x="476" y="154">READING_DEFAULTS :43</text><text class="tag" x="476" y="174">framework-native · mixed</text><rect class="box" x="460" y="230" width="300" height="90" rx="9"/><text class="t" x="476" y="260">viewport.ts</text><text class="s" x="476" y="282">needsScroll, scrollsPage</text><text class="tag" x="476" y="304">framework-native · mixed</text><rect class="box" x="460" y="360" width="300" height="90" rx="9"/><text class="t" x="476" y="390">extract.ts · tone.ts</text><text class="s" x="476" y="412">texto e tom da página</text><text class="tag" x="476" y="434">framework-native · mixed</text><path class="dash" d="M240,320 V360"/><rect class="note" x="60" y="360" width="360" height="64" rx="7"/><text class="s" x="74" y="386">Regra de rolagem vai para</text><text class="s" x="74" y="408">viewport.ts, testada em Node</text><g class="pin pin-r" transform="translate(402 360)"><path d="M0,-15 L15,0 L0,15 L-15,0Z"/><text y="4">R1</text></g><path class="dash" d="M760,112 H840"/><rect class="note" x="840" y="80" width="340" height="64" rx="7"/><text class="s" x="854" y="106">Um módulo dono das</text><text class="s" x="854" y="128">preferências da leitura</text><g class="pin pin-r" transform="translate(1162 80)"><path d="M0,-15 L15,0 L0,15 L-15,0Z"/><text y="4">R2</text></g><rect class="band" x="840" y="230" width="380" height="220" rx="14"/><text class="m" x="860" y="256">ports &amp; adapters · consistent</text><rect class="box" x="880" y="290" width="300" height="100" rx="9"/><text class="t" x="896" y="320">Núcleo da leitura</text><text class="s" x="896" y="342">Narração, Cartão, Biblioteca</text><text class="tag" x="896" y="374">hexagonal · consistent</text><rect class="box ext" x="880" y="520" width="300" height="70" rx="9"/><text class="t" x="896" y="550">browser.storage.local</text><text class="s" x="896" y="572">preferências</text><path class="ln" d="M420,135 H456" marker-end="url(#arrow)"/><path class="ln" d="M420,275 H456" marker-end="url(#arrow)"/><path class="ln" d="M420,300 H440 V405 H456" marker-end="url(#arrow)"/><path class="ln" d="M420,210 H850 V340 H876" marker-end="url(#arrow)"/><path class="ln" d="M60,300 H40 V555 H876" marker-end="url(#arrow)"/><text class="m" x="100" y="546">grava direto: reader.ts:184, 189, 270, 299, 300</text><path class="ln" d="M1030,390 V516" marker-end="url(#arrow)"/><text class="m" x="1040" y="470">storage injetado (:90)</text><g class="pin pin-a" transform="translate(398 80)"><path d="M0,-17 L17,13 L-17,13Z"/><text y="9">A3</text></g><g class="pin pin-a" transform="translate(738 80)"><path d="M0,-17 L17,13 L-17,13Z"/><text y="9">A4</text></g></svg></div><figcaption>As duas setas para o storage mostram os dois donos das preferências.</figcaption></figure>
+
+<section class="read" id="area-2">
+ <h2>Núcleo da leitura</h2>
+ <p>Três pinos. Narração, Cartão e Biblioteca de vozes recebem o que usam e rodam em Node; a razão de teste da área é 1,32.</p>
+</section>
+<figure class="wide"><div class="fig-title">Núcleo da leitura: módulos e portas</div><div class="scroll"><svg class="dia" viewBox="0 0 1240 420" role="img" aria-labelledby="a2-t a2-d"><title id="a2-t">Núcleo da leitura por dentro</title><desc id="a2-d">Cartão e Biblioteca de vozes falam com a Narração; a Narração usa messages.ts, a Biblioteca usa as funções puras de voz e texto. Cada módulo recebe as dependências: a Narração recebe os dois motores de fala por SpeechEngine, a Biblioteca recebe storage e download (S8). O teste de concordância das abreviações (S9) fica nas funções de texto. O teste de arquitetura S10 falha se um módulo daqui importar wxt ou usar o DOM.</desc><rect class="band" x="20" y="30" width="1200" height="360" rx="14"/><text class="m" x="40" y="56">ports &amp; adapters (hexagonal) · consistent</text><rect class="box" x="60" y="80" width="260" height="120" rx="9"/><text class="t" x="76" y="110">card.ts</text><text class="s" x="76" y="132">Cartão: eventos → mensagem</text><text class="m" x="76" y="154">lê NarrationState</text><text class="tag" x="76" y="184">hexagonal · consistent</text><rect class="box" x="360" y="80" width="300" height="120" rx="9"/><text class="t" x="376" y="110">narration.ts</text><text class="s" x="376" y="132">Narração · createNarration :84</text><text class="m" x="376" y="154">SpeechEngine: tts, neural</text><text class="tag" x="376" y="184">hexagonal · consistent</text><rect class="box" x="700" y="80" width="300" height="120" rx="9"/><text class="t" x="716" y="110">voice-library.ts</text><text class="s" x="716" y="132">Biblioteca · choose, fallback</text><text class="m" x="716" y="154">storage, download injetados</text><text class="tag" x="716" y="184">hexagonal · consistent</text><rect class="box" x="360" y="250" width="300" height="100" rx="9"/><text class="t" x="376" y="280">messages.ts</text><text class="s" x="376" y="302">protocolo entre contextos</text><text class="tag" x="376" y="334">hexagonal · consistent</text><rect class="box" x="700" y="250" width="300" height="100" rx="9"/><text class="t" x="716" y="280">voices · text · detect</text><text class="s" x="716" y="302">funções puras de voz e texto</text><text class="tag" x="716" y="334">hexagonal · consistent</text><path class="ln" d="M320,140 H356" marker-end="url(#arrow)"/><path class="ln" d="M700,140 H664" marker-end="url(#arrow)"/><path class="ln" d="M510,200 V246" marker-end="url(#arrow)"/><path class="ln" d="M850,200 V246" marker-end="url(#arrow)"/><g class="pin pin-s" transform="translate(638 80)"><circle r="13"/><text y="4">S8</text></g><g class="pin pin-s" transform="translate(978 250)"><circle r="13"/><text y="4">S9</text></g><g class="pin pin-s" transform="translate(298 80)"><circle r="13"/><text y="4">S10</text></g></svg></div><figcaption>Nada aqui importa wxt/browser, e desde dad7298 tests/unit/architecture.test.ts falha se alguém passar a importar (S10).</figcaption></figure>
+
+<section class="read" id="area-3">
+ <h2>Ligações com o motor</h2>
+ <p>Quatro pinos. Três seams com dois ou mais adapters cada, e o ponto high do mapa.</p>
+</section>
+<figure class="wide"><div class="fig-title">Do motor natural até o motor de verdade</div><div class="scroll"><svg class="dia" viewBox="0 0 1240 520" role="img" aria-labelledby="a3-t a3-d"><title id="a3-t">Ligações com o motor por dentro</title><desc id="a3-d">neural-engine.ts fala com o motor por uma EngineLink (S3): browserLink pergunta ao background e usa offscreenLink, que passa pelo Bus (S4) até o offscreen, ou iframeLink, que usa postMessage no Safari. speech-engine.ts define SpeechEngine (S2) e o adapter do sistema, que manda mensagens pelo runtime. O download em neural-engine.ts falha depois de 30 s sem notícia do motor (A1, resolvido em 7b3b6b9).</desc><rect class="band" x="20" y="30" width="1200" height="350" rx="14"/><text class="m" x="40" y="56">ports &amp; adapters (hexagonal) · consistent</text><rect class="box" x="60" y="80" width="300" height="100" rx="9"/><text class="t" x="76" y="110">neural-engine.ts</text><text class="s" x="76" y="132">EngineLink · download sem prazo</text><text class="tag" x="76" y="164">hexagonal · consistent</text><rect class="box" x="420" y="80" width="320" height="100" rx="9"/><text class="t" x="436" y="110">engine-link.ts</text><text class="s" x="436" y="132">browserLink escolhe; iframeLink</text><text class="tag" x="436" y="164">hexagonal · consistent</text><rect class="box" x="800" y="80" width="380" height="100" rx="9"/><text class="t" x="816" y="110">offscreen-relay.ts</text><text class="s" x="816" y="132">offscreenLink, relay, serveInOffscreen</text><text class="tag" x="816" y="164">hexagonal · consistent</text><rect class="box" x="60" y="240" width="300" height="100" rx="9"/><text class="t" x="76" y="270">speech-engine.ts</text><text class="s" x="76" y="292">SpeechEngine; createTtsEngine</text><text class="tag" x="76" y="324">hexagonal · consistent</text><rect class="box" x="800" y="240" width="380" height="100" rx="9"/><text class="t" x="816" y="270">browser-bus.ts</text><text class="s" x="816" y="292">Bus real sobre wxt/browser</text><text class="tag" x="816" y="324">hexagonal · consistent</text><rect class="box ext" x="60" y="420" width="300" height="70" rx="9"/><text class="t" x="76" y="450">chrome.runtime</text><text class="s" x="76" y="472">mensagens entre contextos</text><rect class="box ext" x="420" y="420" width="320" height="70" rx="9"/><text class="t" x="436" y="450">window.postMessage</text><text class="s" x="436" y="472">iframe engine.html (Safari)</text><path class="ln" d="M360,130 H416" marker-end="url(#arrow)"/><path class="ln" d="M740,130 H796" marker-end="url(#arrow)"/><path class="ln" d="M990,180 V236" marker-end="url(#arrow)"/><path class="ln" d="M210,340 V416" marker-end="url(#arrow)"/><path class="ln" d="M990,340 V400 H300 V416" marker-end="url(#arrow)"/><path class="ln" d="M580,180 V416" marker-end="url(#arrow)"/><g class="pin pin-s" transform="translate(718 80)"><circle r="13"/><text y="4">S3</text></g><g class="pin pin-s" transform="translate(1158 80)"><circle r="13"/><text y="4">S4</text></g><g class="pin pin-s" transform="translate(338 240)"><circle r="13"/><text y="4">S2</text></g></svg></div><figcaption>O download pendente em neural-engine.ts é limpo por uma resposta do motor, por uma falha ao abrir, pelo reset ou, desde 7b3b6b9, depois de 30 s sem notícia do motor (A1).</figcaption></figure>
+
+<section class="read" id="area-4">
+ <h2>Motor</h2>
+ <p>Três pinos. motor.ts monta as peças reais e core.ts é a facade que os testes usam com modelos e cache falsos.</p>
+</section>
+<figure class="wide"><div class="fig-title">Motor: montagem e lógica</div><div class="scroll"><svg class="dia" viewBox="0 0 1240 520" role="img" aria-labelledby="a4-t a4-d"><title id="a4-t">Motor por dentro</title><desc id="a4-d">engine/main.ts, o host do iframe, e offscreen/main.ts usam motor.ts, que monta o cache de modelos (S7), o pool de workers (S6) e os modelos, e entrega tudo a core.ts. core.ts roteia para playback.ts e pause.ts. Desde ace802e os comentários dizem só o que cada arquivo faz; onde o motor roda fica no background (A2, resolvido).</desc><rect class="band" x="20" y="30" width="1200" height="350" rx="14"/><text class="m" x="40" y="56">ports &amp; adapters (hexagonal) · consistent</text><rect class="box" x="60" y="80" width="260" height="100" rx="9"/><text class="t" x="76" y="110">engine/main.ts</text><text class="s" x="76" y="132">host do iframe</text><text class="tag" x="76" y="164">hexagonal · consistent</text><rect class="box" x="360" y="80" width="300" height="100" rx="9"/><text class="t" x="376" y="110">motor.ts</text><text class="s" x="376" y="132">monta workers, cache, modelos</text><text class="tag" x="376" y="164">hexagonal · consistent</text><rect class="box" x="700" y="80" width="300" height="100" rx="9"/><text class="t" x="716" y="110">core.ts</text><text class="s" x="716" y="132">createMotor: synth, download</text><text class="tag" x="716" y="164">hexagonal · consistent</text><rect class="box" x="60" y="240" width="260" height="100" rx="9"/><text class="t" x="76" y="270">model-cache.ts</text><text class="s" x="76" y="292">ModelCache: store, asset</text><text class="tag" x="76" y="324">hexagonal · consistent</text><rect class="box" x="360" y="240" width="300" height="100" rx="9"/><text class="t" x="376" y="270">worker-pool.ts</text><text class="s" x="376" y="292">Session: withFallback, reopening</text><text class="tag" x="376" y="324">hexagonal · consistent</text><rect class="box" x="700" y="240" width="300" height="100" rx="9"/><text class="t" x="716" y="270">playback.ts · pause.ts</text><text class="s" x="716" y="292">toca os trechos de cada aba</text><text class="tag" x="716" y="324">hexagonal · consistent</text><rect class="box ext" x="60" y="420" width="260" height="70" rx="9"/><text class="t" x="76" y="450">Cache Storage</text><text class="s" x="76" y="472">arquivos do Hugging Face</text><rect class="box ext" x="360" y="420" width="300" height="70" rx="9"/><text class="t" x="376" y="450">onnxruntime-web</text><text class="s" x="376" y="472">WASM e WebGPU em workers</text><path class="ln" d="M320,130 H356" marker-end="url(#arrow)"/><path class="ln" d="M660,130 H696" marker-end="url(#arrow)"/><path class="ln" d="M850,180 V236" marker-end="url(#arrow)"/><path class="ln" d="M510,180 V236" marker-end="url(#arrow)"/><path class="ln" d="M380,180 V210 H190 V236" marker-end="url(#arrow)"/><path class="ln" d="M190,340 V416" marker-end="url(#arrow)"/><path class="ln" d="M510,340 V416" marker-end="url(#arrow)"/><g class="pin pin-s" transform="translate(298 240)"><circle r="13"/><text y="4">S7</text></g><g class="pin pin-s" transform="translate(638 240)"><circle r="13"/><text y="4">S6</text></g></svg></div><figcaption>offscreen/main.ts, que também usa motor.ts, está na área das Ligações.</figcaption></figure>
+
+<section class="read" id="hotspots">
+ <h2>Onde a mudança encontra o risco?</h2>
+ <p>Mudanças de arquivo em todo o histórico (23/11 a 01/12/2026; o repositório não tem seis meses), sem testes. A razão é linhas de teste unitário sobre linhas de código da área; os e2e ficam de fora porque exercitam tudo.</p>
+</section>
+<figure>
+ <div class="fig-title">Mudanças de arquivo, razão de teste e pinos por área</div>
+ <div class="scroll hot-svg"><svg class="dia" viewBox="0 0 916 360" role="img" aria-labelledby="hs-t hs-d"><title id="hs-t">Mudanças de arquivo e razão de teste por área</title><desc id="hs-d">Barras por área, da que mais muda para a que menos muda: Motor 52 mudanças, razão de teste 0,43; Modelos de voz natural 49, 1,07; Leitor na página 39, 0,05, A3 e A4; Núcleo da leitura 29, 1,32; Ligações com o motor 16, 1,75; Background 8, 0,41; App do Safari 8, 0,00. As três primeiras são as quentes.</desc><text class="tag" x="190" y="20">mudanças de arquivo</text><text class="tag" x="660" y="20">teste/código</text><text class="tag" x="800" y="20">pinos A</text><text class="s" x="0" y="60">Motor</text><rect class="bar hot" x="190" y="44" width="400" height="22" rx="4"/><text class="m" x="598" y="60">52</text><text class="tag" x="660" y="60">0,43</text><text class="s" x="0" y="104">Modelos de voz natural</text><rect class="bar hot" x="190" y="88" width="377" height="22" rx="4"/><text class="m" x="575" y="104">49</text><text class="tag" x="660" y="104">1,07</text><text class="s" x="0" y="148">Leitor na página</text><rect class="bar hot" x="190" y="132" width="300" height="22" rx="4"/><text class="m" x="498" y="148">39</text><text class="tag" x="660" y="148">0,05</text><text class="m" x="800" y="148">A3 A4</text><text class="s" x="0" y="192">Núcleo da leitura</text><rect class="bar" x="190" y="176" width="223" height="22" rx="4"/><text class="m" x="421" y="192">29</text><text class="tag" x="660" y="192">1,32</text><text class="s" x="0" y="236">Ligações com o motor</text><rect class="bar" x="190" y="220" width="123" height="22" rx="4"/><text class="m" x="321" y="236">16</text><text class="tag" x="660" y="236">1,75</text><text class="s" x="0" y="280">Background</text><rect class="bar" x="190" y="264" width="62" height="22" rx="4"/><text class="m" x="260" y="280">8</text><text class="tag" x="660" y="280">0,41</text><text class="s" x="0" y="324">App do Safari</text><rect class="bar" x="190" y="308" width="62" height="22" rx="4"/><text class="m" x="260" y="324">8</text><text class="tag" x="660" y="324">0,00</text></svg></div>
+ <figcaption>O Leitor na página reúne 39 mudanças, razão de teste 0,05 e os pinos A3 e A4. Motor e Modelos mudam mais, mas têm testes. Medido em 47bcdc6.</figcaption>
+</figure>
+
+<section class="read" id="migrations">
+ <h2>Para onde está indo?</h2>
+ <p>Nenhuma migração em andamento. O perfil generic não tem tabela de migrações e os registros das fases 10 e 11 marcam cada mudança como feita. A única troca de módulo medida terminou no segundo dia.</p>
+</section>
+<figure>
+ <div class="fig-title">Parte nova por migração</div>
+ <div class="scroll mig-svg"><svg class="dia" viewBox="0 0 916 110" role="img" aria-labelledby="mg-t mg-d"><title id="mg-t">Migração assets.ts para catalog.ts</title><desc id="mg-d">Uma linha: a troca de lib/neural/assets.ts por lib/neural/catalog.ts foi de 0% em 24/11 a 100% em 25/11 e ficou assim até 02/12.</desc><text class="s" x="0" y="56">assets.ts → catalog.ts</text><rect class="track" x="220" y="40" width="440" height="22" rx="4"/><rect class="bar" x="220" y="40" width="440" height="22" rx="4"/><path class="dash" d="M220,30 V72"/><text class="m" x="680" y="56">0% → 100%</text><text class="tag" x="220" y="92">24/11</text><text class="tag" x="622" y="92">02/12</text></svg></div>
+ <div class="scroll"><table><thead><tr><th>Migração</th><th>Sondas (antigo / novo)</th><th>24/11 · 25/11 · 27/11 · 29/11 · 02/12</th><th>Tendência</th></tr></thead><tbody>
+ <tr><td>assets.ts → catalog.ts</td><td><code>from '…neural/assets'</code> / <code>from '…neural/catalog'</code></td><td>3/0 · 0/11 · 0/13 · 0/13 · 0/13</td><td><span class="pill same">advancing</span> (terminada)</td></tr>
+ </tbody></table></div>
+ <figcaption>Snapshots em ca57413, 16d42c3, e199241, 75aaaa5 e 47bcdc6, contando arquivos de lib/ e entrypoints/. Medido em 47bcdc6.</figcaption>
+</figure>
+
+<section class="read" id="rules">
+ <h2>O código segue as regras escritas?</h2>
+ <p>Onze das doze regras valem no código e uma vale em parte, por decisão registrada. Desde dad7298 as três primeiras têm teste que as trava (S10), como já tinha a das abreviações.</p>
+</section>
+<figure>
+ <div class="scroll"><table><thead><tr><th>Regra</th><th>Fonte</th><th>Status</th><th>Evidência</th><th>Pino</th></tr></thead><tbody>
+ <tr><td>Narração sem DOM</td><td><code>docs/fase-10-arquitetura.md:23</code></td><td><span class="pill same">held</span></td><td>narration.ts não importa wxt/browser nem usa document ou window</td><td>S8, S10</td></tr>
+ <tr><td>Cartão sem DOM</td><td><code>docs/fase-11-arquitetura.md:31</code></td><td><span class="pill same">held</span></td><td>card.ts importa só o tipo NarrationState (card.ts:15)</td><td>S8, S10</td></tr>
+ <tr><td>Relay não importa wxt/browser</td><td><code>docs/fase-11-arquitetura.md:93</code></td><td><span class="pill same">held</span></td><td>offscreen-relay.ts:4-5 importa só tipos; o Bus real fica em browser-bus.ts:6</td><td>S4, S10</td></tr>
+ <tr><td>core.ts só roteia; playback sem Kokoro</td><td><code>docs/fase-10-arquitetura.md:18</code></td><td><span class="pill same">held</span></td><td>playback.ts importa messages e models/model; core.ts:37 escolhe o modelo</td><td>S1</td></tr>
+ <tr><td>Um download por vez no motor natural</td><td><code>docs/fase-10-arquitetura.md:42</code></td><td><span class="pill same">held</span></td><td>neural-engine.ts rejeita o segundo; desde 7b3b6b9 o primeiro falha depois de 30 s sem notícia do motor (DOWNLOAD_STALL_MS)</td><td>A1 (resolvido)</td></tr>
+ <tr><td>Domínio não importa da interface</td><td><code>docs/fase-11-arquitetura.md:154</code></td><td><span class="pill same">held</span></td><td>DownloadState em voice-library.ts:13; player.ts:9 importa de lá</td><td></td></tr>
+ <tr><td>Entrypoint do offscreen com uma linha</td><td><code>docs/fase-11-arquitetura.md:83</code></td><td><span class="pill same">held</span></td><td>offscreen/main.ts:7</td><td>S4</td></tr>
+ <tr><td>Background só com a composição</td><td><code>docs/fase-11-arquitetura.md:105</code></td><td><span class="pill same">held</span></td><td>index.ts:40-42 monta relay e Voz do sistema; ensureOffscreen fica lá por decisão (fase-11:94)</td><td>S5</td></tr>
+ <tr><td>modelOfVoice no lugar dos slice</td><td><code>docs/fase-11-arquitetura.md:152</code></td><td><span class="pill adapt">partial</span></td><td>dois ficaram por decisão: neural-engine.ts:63 e core.ts:36 (fase-11:165-167)</td><td></td></tr>
+ <tr><td>Motor natural no offscreen onde a API existe; iframe no Safari</td><td><code>PRODUCT.md:36</code></td><td><span class="pill same">held</span></td><td>background/index.ts:16 e :123 decidem pela API; desde ace802e os comentários concordam</td><td>A2 (resolvido)</td></tr>
+ <tr><td>Abreviações do normalizador seguram a frase</td><td><code>docs/fase-10-arquitetura.md:35</code></td><td><span class="pill same">held</span></td><td>abbreviations-agree.test.ts roda e passa</td><td>S9</td></tr>
+ <tr><td>Métricas do e2e ficam na Narração</td><td><code>docs/fase-11-arquitetura.md:156</code></td><td><span class="pill same">held</span></td><td>wordEvents, latencyMs e stalls no estado, lidos em reader.ts:375</td><td></td></tr>
+ </tbody></table></div>
+</figure>
+
+<section class="read" id="patterns">
+ <h2>Que padrões de projeto o código usa?</h2>
+ <p>Oito padrões têm todos os papéis preenchidos por código do projeto, lidos linha a linha. Os nomes createX são factories de módulo; contam como Factory só onde escolhem o tipo concreto.</p>
+</section>
+<figure class="wide">
+ <div class="patterns"><div class="card"><h3>Strategy · Modelo de voz natural <span class="pill same">applied</span></h3><svg class="dia" viewBox="0 0 560 240" role="img" aria-labelledby="p0-t p0-d"><title id="p0-t">Strategy · Modelo de voz natural</title><desc id="p0-d">Papéis: contexto createMotor (core.ts:35); interface (seam) NaturalModel (models/model.ts:30); estratégia createKokoro (kokoro.ts:13); estratégia createKitten (kitten.ts:16); estratégia createGepard (gepard.ts:48).</desc><rect class="box" x="4" y="16" width="170" height="82" rx="9"/><text class="tag" x="16" y="38">contexto</text><text class="t" x="16" y="64">createMotor</text><text class="s" x="16" y="86">core.ts:35</text><rect class="box" x="210" y="16" width="346" height="82" rx="9"/><text class="tag" x="222" y="38">interface (seam)</text><text class="t" x="222" y="64">NaturalModel</text><text class="s" x="222" y="86">models/model.ts:30</text><path class="ln" d="M174,57 H206" marker-end="url(#arrow)"/><rect class="box" x="4" y="150" width="180" height="82" rx="9"/><text class="tag" x="16" y="172">estratégia</text><text class="t" x="16" y="198">createKokoro</text><text class="s" x="16" y="220">kokoro.ts:13</text><path class="ln" d="M94,150 L226,102" marker-end="url(#arrow)"/><rect class="box" x="190" y="150" width="180" height="82" rx="9"/><text class="tag" x="202" y="172">estratégia</text><text class="t" x="202" y="198">createKitten</text><text class="s" x="202" y="220">kitten.ts:16</text><path class="ln" d="M280,150 L280,102" marker-end="url(#arrow)"/><rect class="box" x="376" y="150" width="180" height="82" rx="9"/><text class="tag" x="388" y="172">estratégia</text><text class="t" x="388" y="198">createGepard</text><text class="s" x="388" y="220">gepard.ts:48</text><path class="ln" d="M466,150 L466,102" marker-end="url(#arrow)"/></svg><p>Escolhe o modelo pela voz a cada frase. Somar o gepard tocou oito arquivos e nenhum deles no Leitor ou na Narração. S1.</p></div><div class="card"><h3>Strategy · Motor de fala <span class="pill same">applied</span></h3><svg class="dia" viewBox="0 0 560 240" role="img" aria-labelledby="p1-t p1-d"><title id="p1-t">Strategy · Motor de fala</title><desc id="p1-d">Papéis: contexto Narração (narration.ts:179); interface (seam) SpeechEngine (speech-engine.ts:21); estratégia createTtsEngine (speech-engine.ts:31); estratégia createNeuralEngine (neural-engine.ts:26).</desc><rect class="box" x="4" y="16" width="170" height="82" rx="9"/><text class="tag" x="16" y="38">contexto</text><text class="t" x="16" y="64">Narração</text><text class="s" x="16" y="86">narration.ts:179</text><rect class="box" x="210" y="16" width="346" height="82" rx="9"/><text class="tag" x="222" y="38">interface (seam)</text><text class="t" x="222" y="64">SpeechEngine</text><text class="s" x="222" y="86">speech-engine.ts:21</text><path class="ln" d="M174,57 H206" marker-end="url(#arrow)"/><rect class="box" x="4" y="150" width="266" height="82" rx="9"/><text class="tag" x="16" y="172">estratégia</text><text class="t" x="16" y="198">createTtsEngine</text><text class="s" x="16" y="220">speech-engine.ts:31</text><path class="ln" d="M137,150 L226,102" marker-end="url(#arrow)"/><rect class="box" x="290" y="150" width="266" height="82" rx="9"/><text class="tag" x="302" y="172">estratégia</text><text class="t" x="302" y="198">createNeuralEngine</text><text class="s" x="302" y="220">neural-engine.ts:26</text><path class="ln" d="M423,150 L423,102" marker-end="url(#arrow)"/></svg><p>A Narração troca de motor pela voz e cai para a voz do sistema quando a natural falha. S2.</p></div><div class="card"><h3>Adapter · Ligação com o motor <span class="pill same">applied</span></h3><svg class="dia" viewBox="0 0 560 240" role="img" aria-labelledby="p2-t p2-d"><title id="p2-t">Adapter · Ligação com o motor</title><desc id="p2-d">Papéis: fábrica browserLink (engine-link.ts:14); interface do módulo EngineLink (neural-engine.ts:12); adapter iframeLink (engine-link.ts:33); adapter offscreenLink (offscreen-relay.ts:22).</desc><rect class="box" x="4" y="16" width="170" height="82" rx="9"/><text class="tag" x="16" y="38">fábrica</text><text class="t" x="16" y="64">browserLink</text><text class="s" x="16" y="86">engine-link.ts:14</text><rect class="box" x="210" y="16" width="346" height="82" rx="9"/><text class="tag" x="222" y="38">interface do módulo</text><text class="t" x="222" y="64">EngineLink</text><text class="s" x="222" y="86">neural-engine.ts:12</text><path class="ln" d="M174,57 H206" marker-end="url(#arrow)"/><rect class="box" x="4" y="150" width="266" height="82" rx="9"/><text class="tag" x="16" y="172">adapter</text><text class="t" x="16" y="198">iframeLink</text><text class="s" x="16" y="220">engine-link.ts:33</text><path class="ln" d="M137,150 L226,102" marker-end="url(#arrow)"/><rect class="box" x="290" y="150" width="266" height="82" rx="9"/><text class="tag" x="302" y="172">adapter</text><text class="t" x="302" y="198">offscreenLink</text><text class="s" x="302" y="220">offscreen-relay.ts:22</text><path class="ln" d="M423,150 L423,102" marker-end="url(#arrow)"/></svg><p>O motor natural não sabe se fala com um iframe ou com o offscreen; o teste usa uma ligação em memória. S3.</p></div><div class="card"><h3>Adapter · Voz do sistema <span class="pill same">applied</span></h3><svg class="dia" viewBox="0 0 560 240" role="img" aria-labelledby="p3-t p3-d"><title id="p3-t">Adapter · Voz do sistema</title><desc id="p3-d">Papéis: cliente SystemVoice (system-voice.ts:39); interface do módulo Tts (system-voice.ts:8); adapter chromeTts (system-voice.ts:98); adapter de teste tts falso (system-voice.test.ts).</desc><rect class="box" x="4" y="16" width="170" height="82" rx="9"/><text class="tag" x="16" y="38">cliente</text><text class="t" x="16" y="64">SystemVoice</text><text class="s" x="16" y="86">system-voice.ts:39</text><rect class="box" x="210" y="16" width="346" height="82" rx="9"/><text class="tag" x="222" y="38">interface do módulo</text><text class="t" x="222" y="64">Tts</text><text class="s" x="222" y="86">system-voice.ts:8</text><path class="ln" d="M174,57 H206" marker-end="url(#arrow)"/><rect class="box" x="4" y="150" width="266" height="82" rx="9"/><text class="tag" x="16" y="172">adapter</text><text class="t" x="16" y="198">chromeTts</text><text class="s" x="16" y="220">system-voice.ts:98</text><path class="ln" d="M137,150 L226,102" marker-end="url(#arrow)"/><rect class="box" x="290" y="150" width="266" height="82" rx="9"/><text class="tag" x="302" y="172">adapter de teste</text><text class="t" x="302" y="198">tts falso</text><text class="s" x="302" y="220">system-voice.test.ts</text><path class="ln" d="M423,150 L423,102" marker-end="url(#arrow)"/></svg><p>Converte eventos e vozes do chrome.tts; a regra da aba dona da fala nunca vê um tipo do Chrome. S5.</p></div><div class="card"><h3>Facade · Motor <span class="pill same">applied</span></h3><svg class="dia" viewBox="0 0 560 240" role="img" aria-labelledby="p4-t p4-d"><title id="p4-t">Facade · Motor</title><desc id="p4-d">Papéis: clientes hosts (offscreen/main.ts:7); entrada única createMotor (core.ts:33); subsistema models (core.ts:37); subsistema createPlayback (core.ts:101); subsistema trimPause (core.ts:67).</desc><rect class="box" x="4" y="16" width="170" height="82" rx="9"/><text class="tag" x="16" y="38">clientes</text><text class="t" x="16" y="64">hosts</text><text class="s" x="16" y="86">offscreen/main.ts:7</text><rect class="box" x="210" y="16" width="346" height="82" rx="9"/><text class="tag" x="222" y="38">entrada única</text><text class="t" x="222" y="64">createMotor</text><text class="s" x="222" y="86">core.ts:33</text><path class="ln" d="M174,57 H206" marker-end="url(#arrow)"/><rect class="box" x="4" y="150" width="180" height="82" rx="9"/><text class="tag" x="16" y="172">subsistema</text><text class="t" x="16" y="198">models</text><text class="s" x="16" y="220">core.ts:37</text><path class="ln" d="M226,98 L94,146" marker-end="url(#arrow)"/><rect class="box" x="190" y="150" width="180" height="82" rx="9"/><text class="tag" x="202" y="172">subsistema</text><text class="t" x="202" y="198">createPlayback</text><text class="s" x="202" y="220">core.ts:101</text><path class="ln" d="M280,98 L280,146" marker-end="url(#arrow)"/><rect class="box" x="376" y="150" width="180" height="82" rx="9"/><text class="tag" x="388" y="172">subsistema</text><text class="t" x="388" y="198">trimPause</text><text class="s" x="388" y="220">core.ts:67</text><path class="ln" d="M466,98 L466,146" marker-end="url(#arrow)"/></svg><p>Os dois hosts só chamam createEngineHost; modelos, pausas e reprodução ficam atrás dele.</p></div><div class="card"><h3>Decorator · Sessão ONNX <span class="pill same">applied</span></h3><svg class="dia" viewBox="0 0 560 240" role="img" aria-labelledby="p5-t p5-d"><title id="p5-t">Decorator · Sessão ONNX</title><desc id="p5-d">Papéis: quem monta openPool (motor.ts:85); interface Session (models/model.ts:16); base createWorkerPool (worker-pool.ts:28); decorator withFallback (worker-pool.ts:112); decorator reopening (worker-pool.ts:94).</desc><rect class="box" x="4" y="16" width="170" height="82" rx="9"/><text class="tag" x="16" y="38">quem monta</text><text class="t" x="16" y="64">openPool</text><text class="s" x="16" y="86">motor.ts:85</text><rect class="box" x="210" y="16" width="346" height="82" rx="9"/><text class="tag" x="222" y="38">interface</text><text class="t" x="222" y="64">Session</text><text class="s" x="222" y="86">models/model.ts:16</text><path class="ln" d="M174,57 H206" marker-end="url(#arrow)"/><rect class="box" x="4" y="150" width="180" height="82" rx="9"/><text class="tag" x="16" y="172">base</text><text class="t" x="16" y="198">createWorkerPool</text><text class="s" x="16" y="220">worker-pool.ts:28</text><path class="ln" d="M94,150 L226,102" marker-end="url(#arrow)"/><rect class="box" x="190" y="150" width="180" height="82" rx="9"/><text class="tag" x="202" y="172">decorator</text><text class="t" x="202" y="198">withFallback</text><text class="s" x="202" y="220">worker-pool.ts:112</text><path class="ln" d="M280,150 L280,102" marker-end="url(#arrow)"/><rect class="box" x="376" y="150" width="180" height="82" rx="9"/><text class="tag" x="388" y="172">decorator</text><text class="t" x="388" y="198">reopening</text><text class="s" x="388" y="220">worker-pool.ts:94</text><path class="ln" d="M466,150 L466,102" marker-end="url(#arrow)"/></svg><p>A GPU cai para o WASM e um pool quebrado reabre na frase seguinte, sem o modelo saber. S6.</p></div><div class="card"><h3>State · Cartão <span class="pill same">applied</span></h3><svg class="dia" viewBox="0 0 560 240" role="img" aria-labelledby="p6-t p6-d"><title id="p6-t">State · Cartão</title><desc id="p6-d">Papéis: manda eventos reader.ts (reader.ts:119); transição createCard (card.ts:68); estado error, notice (card.ts:69); eventos played, closed… (card.ts:42); saída message() (card.ts:105).</desc><rect class="box" x="4" y="16" width="170" height="82" rx="9"/><text class="tag" x="16" y="38">manda eventos</text><text class="t" x="16" y="64">reader.ts</text><text class="s" x="16" y="86">reader.ts:119</text><rect class="box" x="210" y="16" width="346" height="82" rx="9"/><text class="tag" x="222" y="38">transição</text><text class="t" x="222" y="64">createCard</text><text class="s" x="222" y="86">card.ts:68</text><path class="ln" d="M174,57 H206" marker-end="url(#arrow)"/><rect class="box" x="4" y="150" width="180" height="82" rx="9"/><text class="tag" x="16" y="172">estado</text><text class="t" x="16" y="198">error, notice</text><text class="s" x="16" y="220">card.ts:69</text><path class="ln" d="M226,98 L94,146" marker-end="url(#arrow)"/><rect class="box" x="190" y="150" width="180" height="82" rx="9"/><text class="tag" x="202" y="172">eventos</text><text class="t" x="202" y="198">played, closed…</text><text class="s" x="202" y="220">card.ts:42</text><path class="ln" d="M280,98 L280,146" marker-end="url(#arrow)"/><rect class="box" x="376" y="150" width="180" height="82" rx="9"/><text class="tag" x="388" y="172">saída</text><text class="t" x="388" y="198">message()</text><text class="s" x="388" y="220">card.ts:105</text><path class="ln" d="M466,98 L466,146" marker-end="url(#arrow)"/></svg><p>As regras de quando cada mensagem aparece e some estão num lugar só, com 14 testes em Node.</p></div><div class="card"><h3>Repository · Cache de modelos <span class="pill same">applied</span></h3><svg class="dia" viewBox="0 0 560 240" role="img" aria-labelledby="p7-t p7-d"><title id="p7-t">Repository · Cache de modelos</title><desc id="p7-d">Papéis: cliente createMotor (core.ts:87); interface ModelCache (model-cache.ts:22); implementação createModelCache (model-cache.ts:33); implementação cache em memória (model-cache.test.ts).</desc><rect class="box" x="4" y="16" width="170" height="82" rx="9"/><text class="tag" x="16" y="38">cliente</text><text class="t" x="16" y="64">createMotor</text><text class="s" x="16" y="86">core.ts:87</text><rect class="box" x="210" y="16" width="346" height="82" rx="9"/><text class="tag" x="222" y="38">interface</text><text class="t" x="222" y="64">ModelCache</text><text class="s" x="222" y="86">model-cache.ts:22</text><path class="ln" d="M174,57 H206" marker-end="url(#arrow)"/><rect class="box" x="4" y="150" width="266" height="82" rx="9"/><text class="tag" x="16" y="172">implementação</text><text class="t" x="16" y="198">createModelCache</text><text class="s" x="16" y="220">model-cache.ts:33</text><path class="ln" d="M137,150 L226,102" marker-end="url(#arrow)"/><rect class="box" x="290" y="150" width="266" height="82" rx="9"/><text class="tag" x="302" y="172">implementação</text><text class="t" x="302" y="198">cache em memória</text><text class="s" x="302" y="220">model-cache.test.ts</text><path class="ln" d="M423,150 L423,102" marker-end="url(#arrow)"/></svg><p>Download, leitura e limpeza dos arquivos atrás de uma interface, com Cache Storage real ou em memória. S7.</p></div></div>
+ <div class="scroll" style="margin-top:18px"><table><thead><tr><th>Padrão</th><th>Onde</th><th>Status</th></tr></thead><tbody>
+ <tr><td>Factory</td><td><code>engine-link.ts:14</code> escolhe iframe ou offscreen; <code>motor.ts:85</code> escolhe GPU ou WASM</td><td><span class="pill same">applied</span></td></tr>
+ <tr><td>Singleton</td><td>um espeak por página (<code>motor.ts:116-128</code>); uma criação do offscreen por vez (<code>background/index.ts:17</code>)</td><td><span class="pill same">applied</span></td></tr>
+ <tr><td>Observer</td><td>as callbacks da Narração (<code>narration.ts:52-56</code>) têm um observador só, o Leitor</td><td>não conta</td></tr>
+ <tr><td>Command</td><td><code>core.ts:105-114</code> despacha mensagens num switch, sem base de comando</td><td>não conta</td></tr>
+ </tbody></table></div>
+</figure>
+
+<section class="read" id="attention">
+ <h2>Onde dói?</h2>
+ <p>Cinco pontos, um high. A1, o high, foi reproduzido e resolvido em 7b3b6b9, A2 em ace802e e A5 em c15bf9a; restam A3 e A4, de atrito, ligados a oportunidades que o deletion test deixou speculative.</p>
+</section>
+<figure>
+ <div class="scroll"><table><thead><tr><th>ID</th><th>Onde</th><th>Descrição</th><th>Lente</th><th>Severidade</th><th>Resolvido por</th></tr></thead><tbody>
+ <tr class="done"><td><a href="#act-A1">A1</a> <span class="pill same">resolved</span></td><td><code>lib/neural-engine.ts:76</code></td><td>O download da voz natural não tem prazo. Se o offscreen fechar no meio, nenhuma resposta volta, o pedido fica pendente e todo download seguinte volta "busy" até recarregar a página (pendência aberta em fase-11-arquitetura.md:84 e :95).</td><td>quality attributes · change</td><td><span class="pill gap">high</span></td><td>standalone</td></tr>
+ <tr class="done"><td><a href="#act-A2">A2</a> <span class="pill same">resolved</span></td><td><code>entrypoints/engine/core.ts:1</code></td><td>Oito comentários dizem que o iframe serve o Zigzag e o offscreen só o Chrome (core.ts:1, motor.ts:1, engine/main.ts:1, offscreen/main.ts:1, engine-link.ts:1, neural-engine.ts:2, messages.ts:28, gepard-step-worker.ts:41). O código (background/index.ts:16, :123) e o PRODUCT.md:36 dizem offscreen no Chrome e no Zigzag, iframe só no Safari.</td><td>change · doc drift</td><td><span class="pill spec">friction</span></td><td>standalone</td></tr>
+ <tr><td><a href="#act-R1">A3</a></td><td><code>lib/reader.ts:138</code></td><td>reader.ts é o arquivo que mais muda (18 mudanças) e junta a composição com regras da página: seguir a frase (138-168), tom do destaque (30-54), ⌥-clique (243-263). A área tem razão de teste 0,05 e essas regras só têm e2e.</td><td>depth · quality attributes</td><td><span class="pill spec">friction</span></td><td><a href="#opp-R1">R1</a></td></tr>
+ <tr><td><a href="#act-R2">A4</a></td><td><code>lib/player.ts:43</code></td><td>Preferências da leitura com dois donos: os padrões ficam na view (player.ts:32-46) e reader.ts grava direto no browser.storage (:184, :189, :270, :299, :300), enquanto as de voz passam pelo storage injetado da Biblioteca (reader.ts:90).</td><td>granularity</td><td><span class="pill spec">friction</span></td><td><a href="#opp-R2">R2</a></td></tr>
+ <tr class="done"><td><a href="#act-A5">A5</a> <span class="pill same">resolved</span></td><td><code>lib/neural/catalog.ts:6</code></td><td>Ciclo de tipos: o catálogo importa VoiceInfo de messages.ts, que importa ModelId do catálogo (messages.ts:3). O catálogo dos modelos depende do protocolo entre contextos.</td><td>dependencies</td><td><span class="pill spec">friction</span></td><td>standalone</td></tr>
+ </tbody></table></div>
+</figure>
+
+<section class="read" id="solutions">
+ <h2>O que já está resolvido?</h2>
+ <p>Dez soluções, cada uma lida no código. As seams têm adapter de produção e fake de teste; nenhuma é hipotética.</p>
+</section>
+<figure>
+ <div class="scroll"><table><thead><tr><th>ID</th><th>Solução</th><th>Onde</th><th>Referência</th><th>Evidência</th></tr></thead><tbody>
+ <tr><td>S1</td><td>Real seam: NaturalModel</td><td><code>entrypoints/engine/models/model.ts:30</code></td><td><code>VOCABULARY.md</code></td><td>três adapters (kokoro.ts:13, kitten.ts:16, gepard.ts:48) e modelos falsos em motor.test.ts</td></tr>
+ <tr><td>S2</td><td>Real seam: SpeechEngine</td><td><code>lib/speech-engine.ts:21</code></td><td><code>VOCABULARY.md</code></td><td>createTtsEngine (:31), createNeuralEngine (neural-engine.ts:26) e os motores falsos de narration.test.ts</td></tr>
+ <tr><td>S3</td><td>Real seam: EngineLink</td><td><code>lib/neural-engine.ts:12</code></td><td><code>VOCABULARY.md</code></td><td>iframeLink (engine-link.ts:33), offscreenLink (offscreen-relay.ts:22) e a ligação em memória de neural-engine.test.ts</td></tr>
+ <tr><td>S4</td><td>Real seam: Bus</td><td><code>lib/offscreen-relay.ts:12</code></td><td><code>VOCABULARY.md</code></td><td>browserBus (browser-bus.ts:6) e o navegador em memória de offscreen-relay.test.ts</td></tr>
+ <tr><td>S5</td><td>Anti-corruption adapter: chromeTts</td><td><code>entrypoints/background/system-voice.ts:98</code></td><td><code>lenses/domain.md</code></td><td>converte eventos e vozes do chrome.tts; createSystemVoice (:39) só vê Tts e VoiceInfo; tts falso em system-voice.test.ts</td></tr>
+ <tr><td>S6</td><td>Real seam: Session</td><td><code>entrypoints/engine/models/model.ts:16</code></td><td><code>VOCABULARY.md</code></td><td>pool WASM, GPU com withFallback (worker-pool.ts:112) e o WorkerLike falso de worker-pool.test.ts</td></tr>
+ <tr><td>S7</td><td>Real seam: ModelCache</td><td><code>entrypoints/engine/model-cache.ts:15</code></td><td><code>VOCABULARY.md</code></td><td>Cache Storage e fetch reais (motor.ts:39) e o cache em memória de model-cache.test.ts</td></tr>
+ <tr><td>S8</td><td>Dependencies injected, not reached</td><td><code>lib/narration.ts:84</code></td><td><code>lenses/dependencies.md</code></td><td>createNarration, createCard (card.ts:68), createVoiceLibrary (voice-library.ts:88) e createMotor (core.ts:33) recebem o que usam; nenhum importa wxt/browser</td></tr>
+ <tr><td>S10</td><td>Fitness function: núcleo sem DOM nem WXT</td><td><code>tests/unit/architecture.test.ts</code></td><td><code>FITNESS.md</code></td><td>registrado em docs/fase-15-arquitetura.md; roda no npx vitest run (6 testes verdes em dad7298); vermelho comprovado com uma violação temporária em lib/card.ts</td></tr>
+ <tr><td>S9</td><td>Fitness function (concordância)</td><td><code>tests/unit/abbreviations-agree.test.ts</code></td><td><code>FITNESS.md</code></td><td>registrado em fase-10-arquitetura.md:35; rodou e passou em 14/12 (12 testes com locales.test.ts)</td></tr>
+ </tbody></table></div>
+</figure>
+
+<section class="read" id="opportunities">
+ <h2>O que poderia ser refatorado?</h2>
+ <p>Seeds, not candidates: no deletion test or trade-off yet. Todas cabem no tier Medium e custam pouco.</p>
+</section>
+<figure>
+ <div class="scroll"><table><thead><tr><th>ID</th><th>Nota</th><th>Lente</th><th>Esforço</th><th>Resolve / move</th></tr></thead><tbody>
+ <tr id="opp-R1"><td><a href="#act-R1">R1</a></td><td>Regra de seguir a frase vai para viewport.ts, testável em Node</td><td>depth · quality attributes</td><td>S</td><td>A3; cenário de testabilidade. Deletion test em 14/12: speculative (três commits na regra, um chamador, e2e em reader.spec.ts:296; docs/fase-15-arquitetura.md)</td></tr>
+ <tr id="opp-R2"><td><a href="#act-R2">R2</a></td><td>Um módulo dono das preferências da leitura: chaves, padrões, gravação</td><td>granularity</td><td>S</td><td>A4. Deletion test em 14/12: speculative (o código nasceu em 96d9866 e não mudou, um chamador, o módulo seria quase só repasse ao storage)</td></tr>
+ <tr id="opp-R3" class="done"><td><a href="#act-R3">R3</a> <span class="pill same">resolved</span></td><td>Teste de arquitetura: núcleo sem wxt/browser nem DOM</td><td>dependencies</td><td>S</td><td>cenário de testabilidade; regras 1 a 3</td></tr>
+ </tbody></table></div>
+</figure>
+
+<section class="read" id="actions">
+ <h2>O que dá para passar adiante?</h2>
+ <p>Um prompt por item, para colar numa sessão limpa. Os abertos vêm primeiro: R1 e R2, que o deletion test deixou speculative, com A3 e A4 como evidência. Seus prompts começam conferindo se o código voltou a mudar. Os quatro resolvidos (A1, A2, A5 e R3) vêm depois, esmaecidos, com o commit de cada um.</p>
+</section>
+<figure>
+<div class="act" id="act-R1">
+  <h3>R1 · Regra de seguir a frase vai para viewport.ts <span class="pill spec">speculative</span> <span class="label">esforço S</span></h3>
+  <p>Resolve A3 na área onde mais mudança encontra menos teste. Move o cenário de testabilidade: a regra passa a rodar em Node.</p>
+  <p>Deletion test em 14/12/2026: speculative. A regra foi tocada em só três commits (96d9866, 40961c7, e26f8b8), tem um chamador e e2e em reader.spec.ts:296; o módulo novo pouco carregaria. Retome quando a rolagem voltar a mudar.</p>
+  <div class="command">
+   <div class="command-top"><span class="label">Prompt para uma sessão limpa</span><button class="copy" hidden data-done="Copiado">Copiar</button></div>
+   <pre>Contexto: repositório fala-ai-mac (/Users/sciasxp/Projetos/fala-ai-mac), extensão de navegador em TypeScript com WXT; perfil generic (o perfil apple vale só para safari/); tier medium. Base: commit 47bcdc6 no branch main. Leia antes PRODUCT.md, GLOSSARY.md, docs/fase-10-arquitetura.md e docs/fase-11-arquitetura.md: eles valem mais que este prompt. Siga o processo da fase 11 (docs/fase-11-arquitetura.md:9-11): um branch por mudança, testes primeiro, merge --no-ff em main, push só quando a pessoa pedir, CLAUDE.md e bench/ fora dos commits. Releia a evidência antes de tudo: se o código mudou desde 47bcdc6 e ela não vale mais, pare e diga isso.
+
+Antes de tudo: o deletion test de 14/12/2026 deixou este item speculative (docs/fase-15-arquitetura.md). Rode git log --oneline c15bf9a.. -- lib/reader.ts lib/viewport.ts; se a regra de rolagem não mudou desde então, pare e diga isso.
+
+Problema: lib/reader.ts é o arquivo que mais muda no repositório (18 mudanças) e junta a composição do Leitor com regras da página. A regra de seguir a frase lida (lib/reader.ts:138-168: following, gestureAt, USER_SCROLL_MS = 500, follow, gesture, scrolled, scrollToRange) tem estado e tempo, mas só os e2e a exercitam; a área do Leitor tem 77 linhas de teste unitário para 1.550 de código. lib/viewport.ts já guarda a parte pura (needsScroll :14, scrollsPage :26), testada em Node em tests/unit/viewport.test.ts.
+
+Objetivo: a decisão de seguir ou soltar a página fica num módulo sem DOM, testado em Node com relógio e retângulos falsos; reader.ts só liga os eventos.
+
+Passos:
+1. Releia a evidência e faça o deletion test na forma proposta: o módulo novo carrega a regra ou só repassa chamadas? docs/fase-11-arquitetura.md:179 deixou a "Página lida" de fora porque exigiria happy-dom; confira se esta parte cabe sem DOM.
+2. Escreva o plano: o que melhora, o que piora, quais testes unitários entram, quais e2e ficam, e a regra de fitness que seguraria a mudança. Pare para aprovação.
+3. Depois da aprovação: expandir, migrar, contrair, com build e testes verdes a cada passo e um commit por passo.
+
+Fora do escopo: tom e destaque (reader.ts:30-54), ⌥-clique, player.ts, preferências.
+
+Feito quando: npx tsc --noEmit; npx vitest run com o teste novo da regra verde; npm run build; npm run test:e2e (se o Chromium do Playwright abortar nesta sessão, peça à pessoa para rodar no terminal dela), com o e2e "rolar a página solta a leitura; próxima frase e play voltam a segui-la" (tests/e2e/reader.spec.ts:296) passando; grep -n "gestureAt" lib/reader.ts sem resultado. Relate o que rodou e o que ficou de fora.
+
+Mapa: quando o "Feito quando" tiver passado, abra /Users/sciasxp/Projetos/fala-ai-mac/docs/mapa-arquitetura.html, leia a seção #close-out e aplique-a ao item R1. Se o arquivo não existir mais, diga isso e pule este passo; não o recrie.</pre>
+  </div>
+ </div>
+<div class="act" id="act-R2">
+  <h3>R2 · Um módulo dono das preferências da leitura <span class="pill spec">speculative</span> <span class="label">esforço S</span></h3>
+  <p>Resolve A4: as preferências da leitura passam a ter um dono e testes em Node, como as de voz já têm.</p>
+  <p>Deletion test em 14/12/2026: speculative. O código nasceu em 96d9866 e não mudou desde então, tem um chamador, e o módulo seria quase só repasse ao storage. Retome quando as preferências voltarem a mudar.</p>
+  <div class="command">
+   <div class="command-top"><span class="label">Prompt para uma sessão limpa</span><button class="copy" hidden data-done="Copiado">Copiar</button></div>
+   <pre>Contexto: repositório fala-ai-mac (/Users/sciasxp/Projetos/fala-ai-mac), extensão de navegador em TypeScript com WXT; perfil generic (o perfil apple vale só para safari/); tier medium. Base: commit 47bcdc6 no branch main. Leia antes PRODUCT.md, GLOSSARY.md, docs/fase-10-arquitetura.md e docs/fase-11-arquitetura.md: eles valem mais que este prompt. Siga o processo da fase 11 (docs/fase-11-arquitetura.md:9-11): um branch por mudança, testes primeiro, merge --no-ff em main, push só quando a pessoa pedir, CLAUDE.md e bench/ fora dos commits. Releia a evidência antes de tudo: se o código mudou desde 47bcdc6 e ela não vale mais, pare e diga isso.
+
+Antes de tudo: o deletion test de 14/12/2026 deixou este item speculative. Rode git log --oneline c15bf9a.. -- lib/reader.ts lib/player.ts; se as preferências da leitura não mudaram desde então, pare e diga isso.
+
+Problema: as preferências da leitura têm dois donos. Os padrões estão na view (lib/player.ts:32-46, ReadingPrefs e READING_DEFAULTS) e lib/reader.ts lê e grava browser.storage.local direto em :184, :189, :270, :299 e :300 (velocidade, ajustes da leitura, lado por site, dica do ⌥-clique). As preferências de voz passam pelo storage injetado da Biblioteca de vozes (lib/reader.ts:90-94, lib/voice-library.ts:22). As da leitura não têm teste unitário.
+
+Objetivo: um módulo sem DOM é o único dono das chaves, dos padrões, da leitura e da gravação das preferências da leitura, com storage injetado e testes em Node.
+
+Passos:
+1. Releia a evidência e faça o deletion test: o módulo ganha comportamento (as conversões de lib/reader.ts:273-277, a chave por site, os padrões) ou só repassa chamadas? Avalie também pôr isso na Biblioteca de vozes.
+2. Escreva o plano com o que melhora, o que piora e a regra de fitness que o seguraria. Pare para aprovação.
+3. Depois da aprovação: expandir, migrar, contrair, com build e testes verdes a cada passo e um commit por passo.
+
+Fora do escopo: preferências de voz, a migração neuralModel para neuralModels, o visual do player.
+
+Feito quando: npx tsc --noEmit; npx vitest run com os testes novos verdes; npm run build; npm run test:e2e (se o Chromium do Playwright abortar nesta sessão, peça à pessoa para rodar no terminal dela), com "Ajustes da leitura: pausas, volume, rolagem e realce ficam guardados" (tests/e2e/reader.spec.ts:582) e "Ajustes: abre da pílula, muda de lado" (:500) passando; grep -n "browser.storage" lib/reader.ts só na montagem do storage injetado. Relate o que rodou e o que ficou de fora.
+
+Mapa: quando o "Feito quando" tiver passado, abra /Users/sciasxp/Projetos/fala-ai-mac/docs/mapa-arquitetura.html, leia a seção #close-out e aplique-a ao item R2. Se o arquivo não existir mais, diga isso e pule este passo; não o recrie.</pre>
+  </div>
+ </div>
+<div class="act done" id="act-A1">
+  <h3>A1 · Download da voz natural sem prazo <span class="pill same">resolved</span> <span class="label">esforço S</span></h3>
+  <p>Único ponto high. O código confirma que não há prazo; o gatilho (o offscreen fechar no meio do download) ainda não foi reproduzido. Move o cenário de disponibilidade.</p>
+  <p>Resolvido em 14/12/2026 em 7b3b6b9: o gatilho foi reproduzido no e2e (offscreen fechado a 8%, download preso), e agora o download falha depois de 30 s sem notícia do motor e "Tentar de novo" conclui; teste unitário com timers falsos e e2e em tests/e2e/engine.spec.ts.</p>
+  <div class="command">
+   <div class="command-top"><span class="label">Prompt para uma sessão limpa</span><button class="copy" hidden data-done="Copiado">Copiar</button></div>
+   <pre>Contexto: repositório fala-ai-mac (/Users/sciasxp/Projetos/fala-ai-mac), extensão de navegador em TypeScript com WXT; perfil generic (o perfil apple vale só para safari/); tier medium. Base: commit 47bcdc6 no branch main. Leia antes PRODUCT.md, GLOSSARY.md, docs/fase-10-arquitetura.md e docs/fase-11-arquitetura.md: eles valem mais que este prompt. Siga o processo da fase 11 (docs/fase-11-arquitetura.md:9-11): um branch por mudança, testes primeiro, merge --no-ff em main, push só quando a pessoa pedir, CLAUDE.md e bench/ fora dos commits. Releia a evidência antes de tudo: se o código mudou desde 47bcdc6 e ela não vale mais, pare e diga isso.
+
+Problema: lib/neural-engine.ts:76-84 guarda um único download pendente e só o limpa quando chega "downloaded" ou "download-failed" (:38-41), quando a ligação falha ao abrir (:44-47) ou no reset (:70-75). Não há prazo. No Chrome e no Zigzag o motor roda no offscreen document (entrypoints/background/index.ts:16-36). Se ele fechar no meio do download, nenhuma resposta volta, a promessa fica pendente e todo download seguinte rejeita com "já há um download em andamento" (:77) até a página recarregar. docs/fase-11-arquitetura.md:84 e :95 registram isso como pendência sem teste e dizem que talvez não aconteça mais com o motivo WORKERS (background/index.ts:31-32).
+
+Objetivo: um download que perde o motor termina com falha em tempo limitado, e o download seguinte começa sem recarregar a página.
+
+Passos:
+1. Verifique o gatilho: o offscreen pode fechar durante um download com AUDIO_PLAYBACK e WORKERS? Consulte a documentação de chrome.offscreen e tente reproduzir (feche o documento com chrome.offscreen.closeDocument no service worker durante um download). Se o motor não puder sumir sem um reset, pare e relate.
+2. Escreva em tests/unit/neural-engine.test.ts um teste com a ligação em memória que aceita o pedido de download e nunca responde. Ele deve ficar vermelho hoje.
+3. A fase 11 diz que o prazo de inatividade é uma decisão separada: proponha a regra (por exemplo, falha se nenhum "progress" chegar em N segundos) com o valor, e pare para aprovação.
+4. Depois da aprovação, implemente em lib/neural-engine.ts, limpando o pendente, e rode a verificação.
+
+Fora do escopo: lib/offscreen-relay.ts, entrypoints/engine/, os textos da interface e a Biblioteca de vozes além do que o teste pedir.
+
+Feito quando: npx tsc --noEmit sem erros; npx vitest run tests/unit/neural-engine.test.ts com o teste novo verde (e vermelho sem a mudança); npx vitest run inteiro verde; npm run build sem erros; npm run test:e2e (se o Chromium do Playwright abortar nesta sessão, peça à pessoa para rodar no terminal dela). Relate o que rodou e o que ficou de fora.
+
+Mapa: quando o "Feito quando" tiver passado, abra /Users/sciasxp/Projetos/fala-ai-mac/docs/mapa-arquitetura.html, leia a seção #close-out e aplique-a ao item A1. Se o arquivo não existir mais, diga isso e pule este passo; não o recrie.</pre>
+  </div>
+ </div>
+<div class="act done" id="act-R3">
+  <h3>R3 · Teste de arquitetura para o núcleo <span class="pill same">resolved</span> <span class="label">esforço S</span></h3>
+  <p>Três regras escritas valem hoje só por convenção. Um teste barato as trava. Move o cenário de testabilidade.</p>
+  <p>Resolvido em 14/12/2026 em dad7298: tests/unit/architecture.test.ts falha se um módulo do núcleo de lib/ importar wxt ou usar o DOM; decisão em docs/fase-15-arquitetura.md.</p>
+  <div class="command">
+   <div class="command-top"><span class="label">Prompt para uma sessão limpa</span><button class="copy" hidden data-done="Copiado">Copiar</button></div>
+   <pre>Contexto: repositório fala-ai-mac (/Users/sciasxp/Projetos/fala-ai-mac), extensão de navegador em TypeScript com WXT; perfil generic (o perfil apple vale só para safari/); tier medium. Base: commit 47bcdc6 no branch main. Leia antes PRODUCT.md, GLOSSARY.md, docs/fase-10-arquitetura.md e docs/fase-11-arquitetura.md: eles valem mais que este prompt. Siga o processo da fase 11 (docs/fase-11-arquitetura.md:9-11): um branch por mudança, testes primeiro, merge --no-ff em main, push só quando a pessoa pedir, CLAUDE.md e bench/ fora dos commits. Releia a evidência antes de tudo: se o código mudou desde 47bcdc6 e ela não vale mais, pare e diga isso.
+
+Problema: regras escritas e cumpridas só por convenção: a Narração sem DOM (docs/fase-10-arquitetura.md:23), o Cartão sem DOM (docs/fase-11-arquitetura.md:31) e o relay sem wxt/browser (docs/fase-11-arquitetura.md:93). Hoje lib/narration.ts, card.ts, voice-library.ts, neural-engine.ts, offscreen-relay.ts, voices.ts, text.ts e lib/neural/*.ts não importam wxt/browser nem usam document ou window, mas nada falha se alguém passar a importar.
+
+Objetivo: um teste em tests/unit falha quando um módulo do núcleo importa wxt/browser ou usa globais do DOM.
+
+Passos:
+1. Releia a evidência e faça o deletion test: a lista do núcleo é estável? Qual forma serve melhor, lista permitida por arquivo ou regra por pasta?
+2. Escreva o plano com o que melhora, o que piora (manter a lista) e pare para aprovação.
+3. Depois da aprovação: escreva o teste lendo os arquivos com fs, sem importar os módulos; prove que fica vermelho com um import de wxt/browser em lib/card.ts e verde sem ele; registre o teste no documento de decisões em docs/.
+
+Fora do escopo: mudar código de produção; reader.ts, player.ts, engine-link.ts, speech-engine.ts, browser-bus.ts e i18n.ts, que são shell e importam wxt/browser de propósito.
+
+Feito quando: npx vitest run com o teste novo verde; a prova do vermelho relatada com a saída; npx tsc --noEmit sem erros. Relate o que rodou e o que ficou de fora.
+
+Mapa: quando o "Feito quando" tiver passado, abra /Users/sciasxp/Projetos/fala-ai-mac/docs/mapa-arquitetura.html, leia a seção #close-out e aplique-a ao item R3. Se o arquivo não existir mais, diga isso e pule este passo; não o recrie.</pre>
+  </div>
+ </div>
+<div class="act done" id="act-A2">
+  <h3>A2 · Comentários sobre onde o motor roda <span class="pill same">resolved</span> <span class="label">esforço S</span></h3>
+  <p>Doc drift em oito lugares. O lado errado são os comentários; o código e o PRODUCT.md concordam.</p>
+  <p>Resolvido em 14/12/2026 em ace802e: os oito comentários (e gepard-step-worker.ts:2) deixaram de dizer que o Zigzag usa o iframe; onde o motor roda fica só no comentário de hasOffscreen em background/index.ts.</p>
+  <div class="command">
+   <div class="command-top"><span class="label">Prompt para uma sessão limpa</span><button class="copy" hidden data-done="Copiado">Copiar</button></div>
+   <pre>Contexto: repositório fala-ai-mac (/Users/sciasxp/Projetos/fala-ai-mac), extensão de navegador em TypeScript com WXT; perfil generic (o perfil apple vale só para safari/); tier medium. Base: commit 47bcdc6 no branch main. Leia antes PRODUCT.md, GLOSSARY.md, docs/fase-10-arquitetura.md e docs/fase-11-arquitetura.md: eles valem mais que este prompt. Siga o processo da fase 11 (docs/fase-11-arquitetura.md:9-11): um branch por mudança, testes primeiro, merge --no-ff em main, push só quando a pessoa pedir, CLAUDE.md e bench/ fora dos commits. Releia a evidência antes de tudo: se o código mudou desde 47bcdc6 e ela não vale mais, pare e diga isso.
+
+Problema: depois do commit fbec954, o comentário de entrypoints/background/index.ts:12-15 e o PRODUCT.md:36 dizem que o motor natural roda no offscreen document no Chrome e no Zigzag e no iframe só no Safari; o código decide pela API (index.ts:16 e :123). Oito comentários ainda dizem o contrário (iframe no Zigzag, offscreen só no Chrome): entrypoints/engine/core.ts:1, entrypoints/engine/motor.ts:1, entrypoints/engine/main.ts:1, entrypoints/offscreen/main.ts:1, lib/engine-link.ts:1-2, lib/neural-engine.ts:2, lib/messages.ts:28 e entrypoints/engine/gepard-step-worker.ts:41.
+
+Objetivo: os comentários batem com o código. Onde cada contexto roda fica escrito num lugar só (o comentário de hasOffscreen em background/index.ts); os outros falam só do que o arquivo faz.
+
+Passos:
+1. Confirme que hasOffscreen e o caso "engine-kind" de background/index.ts não mudaram.
+2. Corrija os oito comentários; o código fica como está.
+3. Rode a verificação.
+
+Fora do escopo: qualquer mudança de código; docs/fase-*.md, que são registro histórico.
+
+Feito quando: grep -rnE "iframe.*Zigzag|Zigzag.*iframe|só no Chrome" entrypoints lib sem resultado; npx tsc --noEmit sem erros; npm run build sem erros. Relate o que rodou.
+
+Mapa: quando o "Feito quando" tiver passado, abra /Users/sciasxp/Projetos/fala-ai-mac/docs/mapa-arquitetura.html, leia a seção #close-out e aplique-a ao item A2. Se o arquivo não existir mais, diga isso e pule este passo; não o recrie.</pre>
+  </div>
+ </div>
+<div class="act done" id="act-A5">
+  <h3>A5 · Ciclo de tipos entre messages.ts e o catálogo <span class="pill same">resolved</span> <span class="label">esforço S</span></h3>
+  <p>Some no build, mas o catálogo dos modelos passa a depender do protocolo entre contextos.</p>
+  <p>Resolvido em 14/12/2026 em c15bf9a: VoiceInfo passou para lib/voice-info.ts, sem imports, e messages.ts o reexporta; o catálogo não importa mais de messages.ts.</p>
+  <div class="command">
+   <div class="command-top"><span class="label">Prompt para uma sessão limpa</span><button class="copy" hidden data-done="Copiado">Copiar</button></div>
+   <pre>Contexto: repositório fala-ai-mac (/Users/sciasxp/Projetos/fala-ai-mac), extensão de navegador em TypeScript com WXT; perfil generic (o perfil apple vale só para safari/); tier medium. Base: commit 47bcdc6 no branch main. Leia antes PRODUCT.md, GLOSSARY.md, docs/fase-10-arquitetura.md e docs/fase-11-arquitetura.md: eles valem mais que este prompt. Siga o processo da fase 11 (docs/fase-11-arquitetura.md:9-11): um branch por mudança, testes primeiro, merge --no-ff em main, push só quando a pessoa pedir, CLAUDE.md e bench/ fora dos commits. Releia a evidência antes de tudo: se o código mudou desde 47bcdc6 e ela não vale mais, pare e diga isso.
+
+Problema: lib/messages.ts:3 importa o tipo ModelId de lib/neural/catalog.ts, e lib/neural/catalog.ts:6 importa o tipo VoiceInfo de lib/messages.ts. É um ciclo só de tipos, que some no build, mas o catálogo dos modelos depende do protocolo entre contextos.
+
+Objetivo: lib/neural/catalog.ts não importa de lib/messages.ts e o ciclo some.
+
+Passos:
+1. Confirme o ciclo com grep -n "import" lib/messages.ts lib/neural/catalog.ts.
+2. Escolha onde VoiceInfo mora (no catálogo ou num arquivo de tipos de voz) e mova; messages.ts reexporta se for preciso.
+3. Rode a verificação.
+
+Fora do escopo: renomear tipos; mudar o protocolo de mensagens.
+
+Feito quando: grep -n "from '../messages'" lib/neural/catalog.ts sem resultado; npx tsc --noEmit; npx vitest run; npm run build. Relate o que rodou.
+
+Mapa: quando o "Feito quando" tiver passado, abra /Users/sciasxp/Projetos/fala-ai-mac/docs/mapa-arquitetura.html, leia a seção #close-out e aplique-a ao item A5. Se o arquivo não existir mais, diga isso e pule este passo; não o recrie.</pre>
+  </div>
+ </div>
+ <details class="reference" id="close-out"><summary>Como fechar um item nesta página</summary><div class="body"><ol>
+  <li><b>O bloco do item</b> (<code>#act-&lt;ID&gt;</code>): ponha a classe <code>done</code> no <code>.act</code>, troque a pílula por <code>&lt;span class="pill same"&gt;resolved&lt;/span&gt;</code> e acrescente a linha "Resolvido em &lt;data&gt; em &lt;sha curto&gt;: &lt;o que mudou, numa frase&gt;". Mantenha o prompt; ele fica esmaecido.</li>
+  <li><b>Cada linha de tabela com o ID</b> (<code>attention</code>, <code>opportunities</code>, <code>rules</code>): classe <code>done</code> no <code>tr</code> e a pílula resolved na célula do ID. Um A resolvido por um R fecha junto com ele. Uma regra <code>broken</code> que a mudança torna verdadeira vira <code>held</code>, ligada ao seu S.</li>
+  <li><b>Cada diagrama</b> (o geral e cada <code>area-N</code>): tire o pino do item (para um R, também os pinos dos A que ele resolve, o <code>rect.note</code> e o <code>path.dash</code> que o liga). Redesenhe o que a mudança alterou: apague uma aresta <code>.leak</code> que deixou de existir, junte caixas que viraram uma, desenhe uma seam, um adapter ou uma caixa <code>.deep</code> nova só onde o código agora sustenta. Quando a mudança cumprir o "counts when" de uma solução, acrescente o pino S, a linha em <code>solutions</code> e o <code>file:line</code>. Atualize <code>title</code> e <code>desc</code> de cada SVG alterado.</li>
+  <li><b>Números medidos</b> (pontos quentes, migrações, tier, estatísticas) ficam como estão; na primeira vez que um item fechar, acrescente "medido em 47bcdc6" às legendas deles.</li>
+  <li><b>Resumo</b>: atualize o <code>.meta</code> (<b>Resolved</b>: n of 6; <b>Updated</b>: data e o novo sha curto), tire os itens resolvidos do aviso em <code>#next</code>, nomeie o próximo não resolvido e diga no lede quando não restar nenhum.</li>
+  <li><b>Verifique</b>: rode o checker (<code>scripts/verify.mjs</code> da skill architecture-review, ou uma checagem com Playwright que abra a página em claro, escuro e 375 px) quando houver; senão, diga que a página não foi verificada. Releia os diagramas: um pino removido não pode deixar <code>path.dash</code> órfão nem buraco vazio numa faixa.</li>
+ </ol></div></details>
+</figure>
+
+<section class="read" id="next">
+ <h2>Por onde uma revisão começaria?</h2>
+ <p class="callout"><b>Nada pendente com ganho claro.</b> A1, A2, A5 e R3 estão resolvidos (A1 em 7b3b6b9, A2 em ace802e, A5 em c15bf9a, R3 com S10). Restam R1 e R2, que caíram para speculative no deletion test: retome-os quando o código de rolagem ou das preferências voltar a mudar. Escolher uma oportunidade continua no modo review da skill; para levar um prompt a uma sessão limpa, copie o bloco em <a href="#act-R1">Prompts</a>.</p>
+</section>
+
+<section class="read">
+ <footer class="footer"><p>Um arquivo: CSS, SVG e JavaScript embutidos. Sem fontes, bibliotecas, imagens ou serviços externos. Medido em 47bcdc6, 14 dez 2026.</p><a href="#today">Voltar ao topo</a></footer>
+</section>
+</main>
+<script>
+(function(){
+ 'use strict';
+ var $=function(id){return document.getElementById(id);};
+ $('theme').addEventListener('click',function(){var dark=document.documentElement.dataset.theme?document.documentElement.dataset.theme==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'light':'dark';});
+ var opened=[];window.addEventListener('beforeprint',function(){opened=Array.from(document.querySelectorAll('details')).filter(function(d){return !d.open;});opened.forEach(function(d){d.open=true;});});
+ window.addEventListener('afterprint',function(){opened.forEach(function(d){d.open=false;});});
+ $('print').addEventListener('click',function(){window.print();});
+ Array.prototype.forEach.call(document.querySelectorAll('.command .copy'),function(b){b.hidden=false;var label=b.textContent;b.addEventListener('click',function(){
+  var text=b.closest('.command').querySelector('pre').textContent.trim();
+  var done=function(){b.textContent=b.dataset.done||'Copied';setTimeout(function(){b.textContent=label;},1600);};
+  var fallback=function(){var t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();try{document.execCommand('copy');done();}catch(e){}document.body.removeChild(t);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,fallback);}else{fallback();}
+ });});
+})();
+</script>
+</body>
+</html>
