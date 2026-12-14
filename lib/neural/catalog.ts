@@ -3,7 +3,7 @@
 // fixas (veja o motor), então os tamanhos são exatos e dão o total do progresso mesmo sem Content-Length. O pacote de
 // dados do espeak do Kitten (900 KB) vai na própria extensão, não aqui.
 
-import type { VoiceInfo } from '../messages';
+import type { VoiceInfo } from '../voice-info';
 
 /** Vozes do motor neural: `neural:pf_dora`. As demais são do sistema. */
 export const NEURAL_PREFIX = 'neural:';
