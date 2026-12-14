@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EngineMessage, EngineRequest, SpeechEvent } from '../../lib/messages';
-import { createNeuralEngine, type EngineLink } from '../../lib/neural-engine';
+import { createNeuralEngine, DOWNLOAD_STALL_MS, type EngineLink } from '../../lib/neural-engine';
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
@@ -149,6 +149,60 @@ describe('motor natural: download', () => {
     const done = t.engine.download('kitten', 'pt-BR', () => {});
     t.failOpen('o motor neural não carregou');
     await expect(done).rejects.toThrow('não carregou');
+  });
+});
+
+describe('motor natural: download sem notícia do motor', () => {
+  afterEach(() => void vi.useRealTimers());
+
+  it('sem mensagem do motor no prazo, rejeita e outro download pode começar', async () => {
+    vi.useFakeTimers();
+    const t = setup();
+    const done = t.engine.download('kitten', 'pt-BR', () => {});
+    const caught = done.catch((e: Error) => e);
+    t.ready();
+    await vi.advanceTimersByTimeAsync(0);
+    t.emit({ type: 'progress', pct: 0.08 });
+    await vi.advanceTimersByTimeAsync(DOWNLOAD_STALL_MS - 1);
+    expect(t.sent).toHaveLength(1); // ainda esperando
+    await vi.advanceTimersByTimeAsync(1);
+    expect(((await caught) as Error).message).toMatch(/parou/);
+    const again = t.engine.download('kitten', 'pt-BR', () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.sent).toHaveLength(2);
+    t.emit({ type: 'downloaded' });
+    await expect(again).resolves.toBeUndefined();
+  });
+
+  it('cada progresso adia o prazo', async () => {
+    vi.useFakeTimers();
+    const t = setup();
+    const done = t.engine.download('kitten', 'pt-BR', () => {});
+    t.ready();
+    for (let i = 1; i <= 4; i++) {
+      await vi.advanceTimersByTimeAsync(DOWNLOAD_STALL_MS - 1);
+      t.emit({ type: 'progress', pct: i / 4 });
+    }
+    t.emit({ type: 'downloaded' });
+    await expect(done).resolves.toBeUndefined();
+  });
+
+  it('o prazo de um download terminado não derruba o seguinte', async () => {
+    vi.useFakeTimers();
+    const t = setup();
+    const first = t.engine.download('kitten', 'pt-BR', () => {});
+    t.ready();
+    await vi.advanceTimersByTimeAsync(0);
+    t.emit({ type: 'downloaded' });
+    await first;
+    await vi.advanceTimersByTimeAsync(DOWNLOAD_STALL_MS / 2);
+    const second = t.engine.download('kokoro', 'pt-BR', () => {});
+    let settled = false;
+    void second.then(() => (settled = true), () => (settled = true));
+    await vi.advanceTimersByTimeAsync(DOWNLOAD_STALL_MS / 2 + 1);
+    expect(settled).toBe(false);
+    t.emit({ type: 'downloaded' });
+    await expect(second).resolves.toBeUndefined();
   });
 });
 
