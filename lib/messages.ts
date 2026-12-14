@@ -1,16 +1,12 @@
 // Contrato das mensagens entre o service worker e o content script.
 
 import type { ModelId } from './neural/catalog';
+import type { VoiceInfo } from './voice-info';
+
+export type { VoiceInfo };
 
 /** Erro do motor neural quando o navegador não deixa o áudio tocar sem um clique na página (Safari). */
 export const AUTOPLAY_BLOCKED = 'o navegador bloqueou o áudio: falta um clique na página';
-
-export interface VoiceInfo {
-  voiceName: string;
-  lang: string;
-  remote: boolean;
-  eventTypes: string[];
-}
 
 export interface SpeechEvent {
   type: string; // 'start' | 'word' | 'end' | 'error' | 'interrupted' | ...
