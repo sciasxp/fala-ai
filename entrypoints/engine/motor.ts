@@ -1,4 +1,4 @@
-// Monta o motor neural real (core.ts) para o iframe (main.ts, Zigzag) e o offscreen document (Chrome): os arquivos da
+// Monta o motor neural real (core.ts) para o iframe (main.ts) e o offscreen document: os arquivos da
 // extensão (espeak), os workers WASM, o cache do navegador e os dois modelos.
 import { getPhonemes, initialize, setVoice } from 'espeak-phonemizer';
 import espeakData from 'espeak-phonemizer/dist/data/data.data?url'; // sem o ru.data (8,6 MB)

@@ -1,5 +1,5 @@
-// Motor neural num iframe fora da vista, dentro da página lida (Zigzag; no Chrome ele roda no offscreen document).
-// O leitor conversa com ele por postMessage; o motor em si fica em core.ts.
+// Motor neural num iframe fora da vista, dentro da página lida, onde não há offscreen document (hasOffscreen em
+// background/index.ts). O leitor conversa com ele por postMessage; o motor em si fica em core.ts.
 import type { EngineMessage, EngineRequest } from '@/lib/messages';
 import { createEngineHost, step, synth, trace } from './motor';
 

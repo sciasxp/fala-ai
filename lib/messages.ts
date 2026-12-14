@@ -25,7 +25,7 @@ export type BackgroundMessage =
   | { type: 'pause' }
   | { type: 'resume' }
   | { type: 'stop' }
-  /** Onde roda o motor neural: offscreen document no Chrome (toca sem gesto) ou iframe na página (Zigzag). */
+  /** Onde roda o motor neural: offscreen document onde a API existe (toca sem gesto) ou iframe na página. */
   | { type: 'engine-kind' }
   /** Pedido do leitor ao motor no offscreen, repassado pelo background com o id da aba. Responde `{ error? }`. */
   | { type: 'engine'; req: EngineRequest }

@@ -1,5 +1,5 @@
-// Ligações reais com o motor de voz natural: o offscreen document pelo background (Chrome) ou um iframe
-// `engine.html` por aba (Zigzag). O background diz qual vale.
+// Ligações reais com o motor de voz natural: o offscreen document pelo background ou um iframe
+// `engine.html` por aba. O background diz qual vale (hasOffscreen em background/index.ts).
 
 import { browser } from 'wxt/browser';
 import { browserBus } from './browser-bus';
