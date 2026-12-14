@@ -1,4 +1,4 @@
-// Núcleo do motor neural, comum ao iframe (Zigzag) e ao offscreen document (Chrome): escolhe o Modelo de voz natural
+// Núcleo do motor neural, comum ao iframe e ao offscreen document: escolhe o Modelo de voz natural
 // da voz, baixa os arquivos de um modelo avisando o progresso e dá a cada leitor a sua reprodução. Os modelos e o
 // cache chegam montados (motor.ts); a reprodução fica em playback.ts.
 import type { EngineMessage, EngineRequest } from '../../lib/messages';

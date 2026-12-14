@@ -1,5 +1,5 @@
 // O passo do gepard no WASM fp32, num worker: no WebKit (Zigzag) é o caminho rápido (18,7 ms por quadro, contra ~40
-// no WebGPU), e no worker os ~19 ms de cada quadro não travam a página onde o iframe do motor está. O embedding de
+// no WebGPU), e no worker os ~19 ms de cada quadro não travam a página do motor. O embedding de
 // áudio e o cache KV ficam aqui também; só os logits e o stop voltam. O codec continua no WebGPU (gepard-net.ts).
 import * as ort from 'onnxruntime-web/wasm';
 
@@ -38,7 +38,7 @@ const open = (model: string, data: string, name: string) =>
 if (!self.name.startsWith('em-pthread')) self.onmessage = async ({ data }: MessageEvent<StepRequest>) => {
   try {
     if (data.type === 'init') {
-      ort.env.wasm.numThreads = 1; // o iframe do Zigzag não é isolado
+      ort.env.wasm.numThreads = 1; // o Zigzag não isola nem o offscreen (fase 12)
       dims = data;
       [step, audio] = await Promise.all([open(data.step, data.stepData, 'step.onnx'), open(data.audio, data.audioData, 'audio_embed.fp16.onnx')]);
       k = v = empty();

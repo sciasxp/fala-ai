@@ -1,5 +1,5 @@
 // Motor de voz natural do lado do leitor: fala, controles, download e descarte. Não sabe onde o motor roda: fala com
-// ele por uma ligação (`EngineLink`), que no Chrome passa pelo offscreen document e no Zigzag por um iframe.
+// ele por uma ligação (`EngineLink`), que passa pelo offscreen document ou por um iframe.
 
 import type { EngineMessage, EngineRequest, SpeechEvent } from './messages';
 import { NEURAL_PREFIX, type ModelId } from './neural/catalog';
