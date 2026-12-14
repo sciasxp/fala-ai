@@ -482,7 +482,7 @@ test('o download que falha oferece "Tentar de novo", que repete o download', asy
   const host = page.locator('#fala-ai-host');
   await host.getByRole('button', { name: 'Ajustes' }).focus();
   await page.keyboard.press('Enter');
-  await host.getByRole('button', { name: /Baixar a voz natural recomendada \(Português e inglês\)/ }).click();
+  await host.getByRole('button', { name: /Baixar a voz natural recomendada, 60 MB \(Português e inglês\)/ }).click();
   await expect.poll(async () => (await state()).download).toBe('failed');
   await page.keyboard.press('Escape');
   await expect(host.locator('.message p')).toHaveText('Não deu para baixar a voz natural.');

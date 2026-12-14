@@ -154,7 +154,7 @@
     "message": "Ajustes"
   },
   "timeLeft": {
-    "message": "Faltam ≈ $TIME$",
+    "message": "Faltam ≈ $TIME$",
     "placeholders": {
       "time": {
         "content": "$1"
@@ -162,7 +162,7 @@
     }
   },
   "timeLeftUnderMinute": {
-    "message": "Falta < 1 min"
+    "message": "Falta < 1 min"
   },
   "retry": {
     "message": "Tentar de novo"
@@ -205,7 +205,7 @@
     }
   },
   "naturalDownloadRecommended": {
-    "message": "Baixar a voz natural recomendada ($MODEL$), $SIZE$",
+    "message": "Baixar a voz natural recomendada, $SIZE$ ($MODEL$)",
     "description": "Nome acessível do botão que baixa o modelo recomendado da voz natural",
     "placeholders": {
       "model": {

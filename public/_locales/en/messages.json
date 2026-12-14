@@ -154,7 +154,7 @@
     "message": "Settings"
   },
   "timeLeft": {
-    "message": "≈ $TIME$ left",
+    "message": "≈ $TIME$ left",
     "placeholders": {
       "time": {
         "content": "$1"
@@ -162,7 +162,7 @@
     }
   },
   "timeLeftUnderMinute": {
-    "message": "< 1 min left"
+    "message": "< 1 min left"
   },
   "retry": {
     "message": "Try again"
@@ -205,7 +205,7 @@
     }
   },
   "naturalDownloadRecommended": {
-    "message": "Download the recommended natural voice ($MODEL$), $SIZE$",
+    "message": "Download the recommended natural voice, $SIZE$ ($MODEL$)",
     "description": "Nome acessível do botão que baixa o modelo recomendado da voz natural",
     "placeholders": {
       "model": {

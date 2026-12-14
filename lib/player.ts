@@ -89,20 +89,25 @@ const STYLE = `
   :host([hidden]), [hidden] { display: none !important; }
   /* Texto só para leitores de tela: anuncia eventos sem aparecer na tela. */
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  ::selection { background: rgba(255, 216, 77, .35); }
+  .dock ::selection { background: var(--destaque); }
 
   .dock {
     --ink: #1F2A44; --ink-2: #2C3858; --ink-3: #3A4769;
     --paper: #EEF1F7; --muted: #A9B3C7; --borda: #6E7A94; --marca: #FFD84D; --ambar: #FF9F1C; --erro: #FFB4A8;
     --ambar-claro: #FFB04A; --ambar-fundo: #F08A00;
+    --destaque: rgba(255, 216, 77, .35); /* destaque-frase: o mesmo marca-texto da página */
+    --contorno: rgba(255, 255, 255, .12); /* o fio claro de 1px que garante a borda sobre sites escuros */
     --saida: cubic-bezier(.16, 1, .3, 1); /* saída suave: chega rápido e assenta devagar */
-    --float: 0 10px 30px rgba(15, 22, 40, .35), 0 0 0 1px rgba(255, 255, 255, .12);
+    --float: 0 10px 30px rgba(15, 22, 40, .35), 0 0 0 1px var(--contorno);
     position: fixed; right: 16px; bottom: 16px; z-index: 2147483647;
     /* A pílula vem primeiro no DOM, para o Tab ir do play às ações do cartão; na tela, os cartões ficam acima. */
     display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 12px;
-    width: min(316px, calc(100vw - 32px));
+    /* Os tamanhos de texto saem do "médio" do navegador (o :host zera para ele): 13px no padrão de 16px, e crescem com
+       a configuração de tamanho da fonte. Só o espaço do texto cresce com ela: 218px de botões e anel mais 7,54em de
+       status (316px no padrão), senão o status não cabe e a pílula ganha um vão morto. */
+    width: min(calc(218px + 7.54em), calc(100vw - 32px));
     color: var(--paper); color-scheme: dark; /* menus nativos no tema escuro */
-    font: 13px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    font: .8125em/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   }
   .dock.left { right: auto; left: 16px; align-items: flex-start; }
 
@@ -159,7 +164,7 @@ const STYLE = `
   .dock.collapsed .status { white-space: nowrap; transition-delay: 0s; }
 
   button { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; cursor: pointer; }
-  button:focus-visible, select:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
   .play:focus-visible { outline-offset: 6px; } /* fora do anel de progresso, sobre a tinta da pílula */
   .play { width: 44px; height: 44px; border-radius: 50%; background: var(--ambar); color: var(--ink); }
   .play:hover { background: var(--ambar-claro); }
@@ -169,7 +174,7 @@ const STYLE = `
   .icon:hover, .icon[aria-expanded="true"] { background: var(--ink-2); }
   .icon:active { background: var(--ink-3); }
   .icon:disabled, .icon[aria-disabled="true"] { color: var(--borda); background: none; cursor: default; }
-  svg { width: 18px; height: 18px; fill: currentColor; }
+  svg { width: clamp(18px, 1.385em, 24px); height: clamp(18px, 1.385em, 24px); fill: currentColor; } /* 18px no padrão */
   .play svg { width: 20px; height: 20px; }
 
   /* Em tela estreita os botões encostam e encolhem (28px), para o status continuar inteiro. */
@@ -182,7 +187,7 @@ const STYLE = `
   }
   /* Setinha apontando para o botão que abriu o cartão (Ajustes) ou para o play (avisos). */
   /* Em janela baixa ou com zoom, os Ajustes rolam por dentro; a rolagem fica no miolo para não cortar a seta.
-     108px = 16 do canto + 64 da pílula + 12 de vão + 16 de respiro no topo. */
+     44px + a altura da pílula = 16 do canto + 12 de vão + 16 de respiro no topo (64px da pílula; mais, se o status quebrar). */
   .card.settings { padding: 0; }
   /* Os Ajustes sobem do ⚙: crescem a partir da ponta da setinha (60px da borda, 6px abaixo do cartão). Fechar é na hora. */
   .card.settings { transform-origin: calc(100% - 66px) calc(100% + 6px);
@@ -193,43 +198,45 @@ const STYLE = `
     @starting-style { .card.settings { transform: translateY(6px) scale(.96); } }
   }
   .scroll { box-sizing: border-box; padding: 14px 16px 12px; border-radius: inherit; overflow-y: auto;
-    overscroll-behavior: contain; max-height: calc(100vh - 108px); max-height: calc(100dvh - 108px);
+    overscroll-behavior: contain; max-height: calc(100vh - 44px - var(--pill-h, 64px)); max-height: calc(100dvh - 44px - var(--pill-h, 64px));
     scrollbar-width: thin; scrollbar-color: var(--borda) transparent; }
   .card::after {
     content: ''; position: absolute; bottom: -6px; width: 12px; height: 12px; background: var(--ink);
-    transform: rotate(45deg); box-shadow: 1px 1px 0 rgba(255, 255, 255, .12);
+    transform: rotate(45deg); box-shadow: 1px 1px 0 var(--contorno);
   }
   .card.settings::after { right: 60px; } /* centro a 66px da borda: o centro do ⚙ */
   .card.message::after { left: 26px; }
-  h2 { all: unset; display: block; font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  h2 { all: unset; display: block; font-size: 1.154em; font-weight: 600; margin-bottom: 4px; } /* 15px no padrão */
   .label { display: block; font-weight: 600; margin: 10px 0 6px; }
   select {
     width: 100%; font: inherit; color: var(--paper); background: var(--ink-2);
     border: 1px solid var(--borda); border-radius: 8px; padding: 6px 8px; cursor: pointer;
   }
   select:hover { background: var(--ink-3); }
-  .tip { all: unset; display: block; margin-top: 6px; color: var(--muted); font-size: 11.5px; text-wrap: pretty; }
-  .natural { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 12px;
+  .tip { all: unset; display: block; margin-top: 6px; color: var(--muted); font-size: .885em; text-wrap: pretty; } /* 11,5px */
+  .natural { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: .923em; /* 12px */
     font-variant-numeric: tabular-nums; }
   .natural { flex-wrap: wrap; }
   .natural span { flex: 1 1 100%; min-width: 0; }
   .natural .models { display: flex; flex-wrap: wrap; gap: 6px; }
-  .natural button { padding: 4px 12px; border-radius: 9999px; background: var(--ink-2); border: 1px solid var(--borda);
+  .natural button { padding: 4px 12px; border-radius: 16px; background: var(--ink-2); border: 1px solid var(--borda);
     color: var(--paper); }
   .natural button:hover { background: var(--ink-3); }
-  .speeds { display: flex; padding: 3px; border: 1px solid var(--borda); border-radius: 9999px; }
-  .speeds button { flex: 1; height: 28px; border-radius: 9999px; font-variant-numeric: tabular-nums; }
+  /* As opções quebram em duas linhas quando o texto cresce ou a janela é estreita: sem isso elas se sobrepõem. */
+  .speeds { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.6em, 1fr)); gap: 2px; padding: 3px; border: 1px solid var(--borda); border-radius: 16px; }
+  .speeds button { min-height: 28px; border-radius: 9999px; font-variant-numeric: tabular-nums; }
   .speeds button:hover { background: var(--ink-2); }
-  .speeds button[aria-checked="true"] { background: var(--ambar); color: var(--ink); font-weight: 600; }
+  /* O escolhido é Papel: o âmbar fica só no play e na palavra lida (A Regra do Dedo na Linha). */
+  .speeds button[aria-checked="true"] { background: var(--paper); color: var(--ink); font-weight: 600; }
   h3 { all: unset; display: block; margin: 14px -16px 0; padding: 10px 16px 0; border-top: 1px solid var(--ink-3);
-    font-size: 13px; font-weight: 600; color: var(--muted); }
-  .volume { display: block; width: 100%; margin: 0; accent-color: var(--ambar); cursor: pointer; }
+    font-weight: 600; color: var(--muted); }
+  .volume { display: block; width: 100%; margin: 0; accent-color: var(--paper); cursor: pointer; }
   .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; cursor: pointer; }
-  .check input { margin: 0; width: 16px; height: 16px; accent-color: var(--ambar); cursor: pointer; }
+  .check input { margin: 0; flex: none; width: 1.23em; height: 1.23em; accent-color: var(--paper); cursor: pointer; }
   .text-btn { display: block; margin: 12px auto 0; padding: 4px 8px; border-radius: 8px; color: var(--muted); }
   .text-btn:hover { color: var(--paper); background: var(--ink-2); }
   .keys { all: unset; display: block; margin: 10px -16px -12px; padding: 8px 16px 10px; border-top: 1px solid var(--ink-3);
-    color: var(--muted); font-size: 11.5px; text-wrap: balance; }
+    color: var(--muted); font-size: .885em; text-wrap: balance; } /* 11,5px */
   .keys span { white-space: nowrap; } /* cada atalho inteiro numa linha: a quebra só cai entre um e outro */
   .message p { all: unset; display: block; }
   .message.error p { color: var(--erro); }
@@ -237,6 +244,9 @@ const STYLE = `
     border: 1px solid var(--borda); }
   .message .action:hover { background: var(--ink-3); }
   .message .action:not([hidden]) ~ .action { margin-left: 8px; }
+  /* Pressionado: o mesmo tom do hover dos botões de ícone. O escolhido (Papel) não muda ao ser apertado de novo. */
+  .speeds button:not([aria-checked="true"]):active, .natural button:active, .text-btn:active, .message .action:active {
+    background: var(--ink-3); }
 
   @media (prefers-reduced-motion: reduce) { .ring .fg, .pill, .status, .pill > .icon { transition: none; } .ring.done .fg { animation: none; } }
 `;
@@ -307,7 +317,7 @@ function fmtDuration(ms: number): string {
 /** "≈ 14 min" ou "< 1 min". */
 function fmtRemaining(ms: number): string {
   if (ms < 60_000) return t('timeLeftUnderMinute');
-  return t('timeLeft', fmtDuration(ms));
+  return t('timeLeft', fmtDuration(ms).replace(/\s/g, '\u00A0')); // "14 min" não quebra entre o número e a unidade
 }
 
 /** Texto da mensagem do cartão, no idioma da interface. */
@@ -505,6 +515,8 @@ export function createPlayer(
   dock.setAttribute('aria-label', 'Fala Aí');
   root.append(dock, announcer);
   document.documentElement.append(host);
+  // Com texto grande a pílula passa de 64px (o status quebra): o painel desconta a altura real dela, não a de 64px.
+  new ResizeObserver(() => dock.style.setProperty('--pill-h', `${pill.offsetHeight}px`)).observe(pill);
 
   // ---------- velocidade ----------
   const nearestRate = (r: number) => RATES.reduce((best, x) => (Math.abs(x - r) < Math.abs(best - r) ? x : best), 1);

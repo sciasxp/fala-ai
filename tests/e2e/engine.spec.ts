@@ -186,7 +186,7 @@ test.describe('motor neural', () => {
     // Um botão por modelo, o padrão do idioma da página (pt-BR: Kitten) primeiro.
     await expect(dialog.locator('.natural span')).toHaveText('Baixe uma voz natural, uma vez só:');
     await expect(dialog.locator('.natural button')).toHaveText(['Recomendada · 60 MB', 'Português, espanhol e inglês · 86 MB']);
-    await dialog.getByRole('button', { name: 'Baixar a voz natural recomendada (Português e inglês), 60 MB' }).click();
+    await dialog.getByRole('button', { name: 'Baixar a voz natural recomendada, 60 MB (Português e inglês)' }).click();
     await expect(dialog.locator('.natural span')).toHaveText(/^Baixando a voz natural… \d+%$/);
     await expect(host.locator('.status')).toHaveText(/^Voz natural: \d+%$/);
     await expect(host.getByRole('combobox', { name: 'Voz' })).toBeFocused(); // o botão sumiu e o foco não se perdeu
@@ -373,7 +373,7 @@ test.describe('motor neural', () => {
     await host.getByRole('button', { name: 'Pausar' }).click();
     await host.getByRole('button', { name: 'Ajustes' }).click();
     const dialog = host.getByRole('dialog', { name: 'Ajustes' });
-    await dialog.getByRole('button', { name: 'Baixar a voz natural recomendada (Português e inglês), 60 MB' }).click();
+    await dialog.getByRole('button', { name: 'Baixar a voz natural recomendada, 60 MB (Português e inglês)' }).click();
     await expect(dialog.locator('.natural span')).toHaveText(/^Baixando a voz natural… [1-9]\d*%$/);
     await h.sw.evaluate(() => chrome.offscreen.closeDocument());
 

@@ -50,7 +50,7 @@ components:
     textColor: "{colors.papel}"
     rounded: "{rounded.painel}"
     padding: "14px 16px 12px"
-    width: "min(316px, calc(100vw - 32px))"
+    width: "min(calc(218px + 7.54em), calc(100vw - 32px))"
   button-play:
     backgroundColor: "{colors.ambar-palavra}"
     textColor: "{colors.tinta-caneta}"
@@ -81,7 +81,7 @@ components:
     rounded: "{rounded.pilula}"
     height: "64px"
   speed-option-selected:
-    backgroundColor: "{colors.ambar-palavra}"
+    backgroundColor: "{colors.papel}"
     textColor: "{colors.tinta-caneta}"
     rounded: "{rounded.pilula}"
     height: "28px"
@@ -149,6 +149,8 @@ A interface acompanha o sistema. A fonte é a do próprio sistema operacional, o
 **Character:** neutra e nativa. A personalidade vem da cor e da forma, não das letras, e o player soa como parte do sistema operacional.
 
 ### Hierarchy
+Os tamanhos abaixo valem no tamanho padrão do texto do navegador (16px). O código os escreve em `em` a partir do "médio" do navegador, então crescem com a configuração de tamanho da fonte, e a largura do player cresce com o espaço do texto (218px de botões e anel mais 7,54em de status: 316px no padrão).
+
 - **Title** (600, 15px, 1.35): título do painel Ajustes, o único título do sistema.
 - **Body** (400, 13px, 1.35): status ("Frase 3 de 988"), seletores de voz e velocidade. Os números usam algarismos tabulares, para não pularem enquanto contam.
 - **Label** (400, 11.5px, 1.35): dica de ⌥-clique e textos de apoio, em Grafite.
@@ -158,11 +160,11 @@ A interface acompanha o sistema. A fonte é a do próprio sistema operacional, o
 
 ## Layout
 
-Tudo mora num bloco fixo a 16px de um canto inferior (o direito por padrão), com largura de até 316px (a viewport menos 32px em telas estreitas). De baixo para cima:
+Tudo mora num bloco fixo a 16px de um canto inferior (o direito por padrão), com largura de até 316px no texto padrão (cresce com o tamanho do texto; a viewport menos 32px em telas estreitas). De baixo para cima:
 1. **A cápsula** (64px de altura): o play de 44px dentro do anel de 56px na ponta do canto, frase anterior e próxima ao lado dele, o tempo restante no meio, e ⚙ Ajustes e ✕ na ponta de dentro. No canto direito a cápsula é espelhada (✕ ⚙ tempo ⏮ ⏭ play); no esquerdo, play ⏮ ⏭ tempo ⚙ ✕. "Anterior" fica sempre à esquerda de "próxima". Assim o play fica no mesmo lugar recolhida ou aberta.
 2. **Um cartão por vez**, 12px acima da cápsula, com uma setinha apontando para o controle de origem: o painel Ajustes (para o ⚙) ou o cartão de avisos (para o play), com o fim da leitura e os erros.
 
-A ordem no DOM é play, as duas frases, Ajustes e fechar, e o Tab segue do canto para dentro (no lado direito, da direita para a esquerda; por isso ali "próxima" vem antes de "anterior"). Textos longos (erros) quebram linha dentro do cartão; a cápsula nunca cresce.
+A ordem no DOM é play, as duas frases, Ajustes e fechar, e o Tab segue do canto para dentro (no lado direito, da direita para a esquerda; por isso ali "próxima" vem antes de "anterior"). Textos longos (erros) quebram linha dentro do cartão; a cápsula não cresce, salvo com o texto do navegador muito grande numa janela estreita, quando o status quebra em duas linhas e ela passa de 64px para uns 78px.
 
 **A Regra do Canto Cedido.** O player ocupa o mínimo do canto da página: só a cápsula fica à vista, e os cartões aparecem quando há algo a dizer ou a ajustar. Enquanto a fala anda, a cápsula recolhe ao play no anel (64px), esmaecido (ver Cápsula). Se o canto atrapalha o site, "Mover para a esquerda" troca de lado, e a escolha fica lembrada por site.
 
@@ -198,7 +200,7 @@ Calma e acolhedora. Uma pílula em Tinta de Caneta com o play de 44px dentro de 
 **Teclado.** A cápsula vem primeiro no DOM e os cartões depois (na tela eles ficam acima, por `column-reverse`): o Tab vai do play às ações do cartão. Com o play desativado, o atalho ⌥⇧P foca a ação do cartão (ou o ⚙), e uma ação que some devolve o foco ao play. Esc fecha os Ajustes ou o cartão, com o foco no player ou na página (aí sem mover o foco). O cartão que é o único caminho de volta (sem texto ou sem vozes) não fecha.
 
 ### Painel Ajustes
-Sobe da cápsula pelo ⚙ (`aria-expanded`), como um diálogo não modal: cresce de 96% a partir da ponta da setinha e sobe 6px em 0,3s (`cubic-bezier(.16, 1, .3, 1)`), com a opacidade em 0,2s. Para quem pede menos movimento, só a opacidade muda. Fechar é instantâneo. Em janela baixa ou com zoom, o conteúdo rola dentro do painel, que nunca passa do topo da tela. Tem o título "Ajustes", a voz, a velocidade em cinco botões de opção (0,75× a 2×, com o escolhido em Âmbar da Palavra), a seção "Leitura" (separada por um fio em Tinta Acesa, título em Grafite: pausa extra entre frases e entre parágrafos em botões de opção como os da velocidade, volume num controle deslizante e duas caixas de marcar, rolar a página e realçar a palavra, com o acento em Âmbar da Palavra), "Mover para a esquerda/direita" em Grafite e, no rodapé separado por um fio em Tinta Acesa, a lista de atalhos. Fecha com Esc ou com um clique fora, e o foco volta para o ⚙. Pelo teclado, o foco entra na voz. Ao abrir, se algum trecho da frase lida ficar sob o painel, a página rola para tirá-la de lá.
+Sobe da cápsula pelo ⚙ (`aria-expanded`), como um diálogo não modal: cresce de 96% a partir da ponta da setinha e sobe 6px em 0,3s (`cubic-bezier(.16, 1, .3, 1)`), com a opacidade em 0,2s. Para quem pede menos movimento, só a opacidade muda. Fechar é instantâneo. Em janela baixa ou com zoom, o conteúdo rola dentro do painel, que nunca passa do topo da tela. Tem o título "Ajustes", a voz, a velocidade em cinco botões de opção (0,75× a 2×, com o escolhido em Papel, texto em Tinta), a seção "Leitura" (separada por um fio em Tinta Acesa, título em Grafite: pausa extra entre frases e entre parágrafos em botões de opção como os da velocidade, volume num controle deslizante e duas caixas de marcar, rolar a página e realçar a palavra, com o acento em Papel), "Mover para a esquerda/direita" em Grafite e, no rodapé separado por um fio em Tinta Acesa, a lista de atalhos. Fecha com Esc ou com um clique fora, e o foco volta para o ⚙. Pelo teclado, o foco entra na voz. Ao abrir, se algum trecho da frase lida ficar sob o painel, a página rola para tirá-la de lá.
 
 ### Cartão de avisos
 Na mesma posição do painel Ajustes, nunca os dois ao mesmo tempo. Mostra o fim da leitura, a página sem texto, os erros (em Rosa de Erro) e, na primeira leitura, a dica do ⌥-clique. Os botões são pílulas Tinta Elevada com contorno em Grafite Escuro: "Tentar de novo" no erro de "sem vozes" e no do primeiro download (repete a mesma escolha; este vem com "Entendi" ao lado e fica na tela mesmo com a leitura andando, até a pessoa agir), "Ler a página toda" no de "nada selecionado" (sem texto carregado o play fica desativado, e este é o caminho de volta) e "Entendi" na dica, nos avisos e no erro de frase, que fica ao menos 6 s à vista.
@@ -218,7 +220,7 @@ Este e o recolhimento da cápsula durante a fala são os únicos movimentos não
 ### Buttons
 - **Play (primário):** círculo de 44px em Âmbar da Palavra, com o ícone em Tinta de Caneta. Fica mais claro no hover, mais escuro quando pressionado e desativado enquanto as vozes carregam.
 - **Ícone (Ajustes, fechar):** área de 32px, sem fundo em repouso, com o ícone em Papel. Ganha Tinta Elevada no hover e enquanto o painel está aberto, e Tinta Acesa quando pressionado.
-- **Velocidade:** cinco botões de opção numa pílula com contorno em Grafite Escuro; o escolhido fica em Âmbar da Palavra com texto em Tinta de Caneta. As quatro setas trocam a opção dentro do grupo, e Home e End vão ao 0,75× e ao 2×.
+- **Velocidade:** cinco botões de opção numa pílula com contorno em Grafite Escuro; o escolhido fica em Papel com texto em Tinta de Caneta: o âmbar é só do play e da palavra lida. Os dois grupos de pausa usam o mesmo componente. As quatro setas trocam a opção dentro do grupo, e Home e End vão ao 0,75× e ao 2×.
 - **Foco:** contorno de 2px em Papel, afastado 2px do controle, em todos os controles. Não usa âmbar, que fica reservado ao play e à palavra lida. No play o contorno fica afastado 6px, para fora do anel de progresso: a 2px ele cairia sobre o Marca-texto do anel (Papel sobre amarelo dá 1,22:1).
 - **Ícones:** SVG próprios, preenchidos, numa grade de 24px. Nunca glifos Unicode nem emoji.
 
@@ -256,3 +258,13 @@ O sublinhado fica deslocado 0,32em para baixo da faixa, encostado no fundo da p�
 - **Don't** animar `width`, `height` ou margens. O anel anima `stroke-dashoffset`. A única exceção é a largura da cápsula ao recolher: um bloco fixo e pequeno, num Shadow DOM, cujo layout não mexe na página.
 - **Don't** dar sombra a controles dentro do player. A profundidade interna é feita por tons de tinta.
 - **Don't** criar um amarelo ou um laranja novos para outra tela.
+
+## Waivers
+
+Gates de estilo (Reflex) que o Craft UI dispensou nesta superfície, com o motivo.
+
+| Gate | Screen | Reason | Date |
+|---|---|---|---|
+| R13 | Player › fim da leitura | a passada única de 0,9s do anel (Papel para Marca-texto) é o fecho de uma leitura de minutos, roda uma vez e some com menos movimento | 2026-12-14 |
+| R17 | Player (STYLE) | a geometria é fixa em px pelos componentes (cápsula 64, anel 56, play 44, ícone 32) e o ritmo de 4, 8, 12 e 16 está escrito em 27 pontos de uma folha só; não há tokens de espaçamento no CSS a que ligar | 2026-12-14 |
+| R20 | Player › `color-scheme: dark` | a cápsula é Tinta de Caneta em sites claros e escuros; o `color-scheme` só escurece o menu da voz, a barra de rolagem e o controle de volume dentro dela | 2026-12-14 |
