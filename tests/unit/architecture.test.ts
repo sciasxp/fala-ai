@@ -187,7 +187,7 @@ describe('arquitetura: a chave e o modelo do OpenRouter só em lib/online/settin
 // Ratchet: os arquivos de antes da migração ficam na lista até migrarem; a lista só encolhe.
 const FOLLOW_OWNERS = ['lib/follow.ts', 'lib/viewport.ts'];
 const FOLLOW_NAME = /\b(?:needsScroll|clearSentence|USER_SCROLL_MS)\b/g;
-const FOLLOW_BASELINE = ['lib/reader.ts'];
+const FOLLOW_BASELINE: string[] = [];
 
 describe('arquitetura: seguir a frase lida só em lib/follow.ts', () => {
   const files = [...tsFiles('lib'), ...tsFiles('entrypoints')].filter((f) => !FOLLOW_OWNERS.includes(f));
