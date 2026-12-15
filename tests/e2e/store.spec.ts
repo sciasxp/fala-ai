@@ -76,14 +76,14 @@ test('promo 440×280', async () => {
   await page.setContent(`<!doctype html><meta charset="utf-8">
 <style>
   html, body { margin: 0; width: 440px; height: 280px; overflow: hidden; }
-  body { background: #2C3858; color: #EEF1F7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  body { background: #F7F3E8; color: #1C1A16; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
     display: flex; flex-direction: column; justify-content: center; padding: 0 40px; box-sizing: border-box; gap: 18px; }
   .brand { display: flex; align-items: center; gap: 16px; }
   .brand svg { width: 64px; height: 64px; }
-  h1 { margin: 0; font-size: 40px; font-weight: 700; letter-spacing: -.01em; }
-  p { margin: 0; font-size: 21px; line-height: 1.35; color: #A9B3C7; }
-  mark { background: rgba(255, 216, 77, .42); color: #EEF1F7; border-radius: 6px; padding: 0 4px; }
-  b { background: #FF9F1C; color: #1F2A44; border-radius: 6px; padding: 0 4px; font-weight: 600; }
+  h1 { margin: 0; font: 600 40px/1.2 ui-serif, 'Iowan Old Style', Palatino, Georgia, serif; }
+  p { margin: 0; font-size: 21px; line-height: 1.35; color: #5C584C; }
+  mark { background: rgba(11, 122, 85, .16); color: #1C1A16; border-radius: 6px; padding: 0 4px; box-shadow: inset 0 -3px #0B7A55; }
+  b { background: #0B7A55; color: #FFFFFF; border-radius: 6px; padding: 0 4px; font-weight: 600; }
 </style>
 <div class="brand">${icon}<h1>Fala Aí</h1></div>
 <p><mark>Ouça qualquer página em <b>voz</b> alta,</mark> com a frase e a palavra destacadas.</p>`);

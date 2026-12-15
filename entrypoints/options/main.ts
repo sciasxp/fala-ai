@@ -8,37 +8,38 @@ import type { BackgroundMessage } from '@/lib/messages';
 import { OPENROUTER_MODELS } from '@/lib/online/catalog';
 import { createOnlineSettings } from '@/lib/online/settings';
 import { asLedger, fmtUsd, SPEND_KEY, totalUsd, type SpendLedger } from '@/lib/online/spend';
-import { COLOR_TOKENS } from '@/lib/tokens';
+import { FITA_TOKENS, FITA_TOKENS_DARK } from '@/lib/tokens';
 
 const KEYS_URL = 'https://openrouter.ai/keys';
 
-// As cores do player (DESIGN.md): tinta, papel e grafite; o âmbar fica só no play e na palavra lida.
+// As cores da A Fita (DESIGN.md › Identity), as mesmas do player; o verde fica só na leitura, então aqui não aparece.
 const CSS = `
-  :root { ${COLOR_TOKENS} color-scheme: dark; }
+  :root { ${FITA_TOKENS} color-scheme: light dark; --serifa: ui-serif, "Iowan Old Style", Palatino, Georgia, serif; }
+  @media (prefers-color-scheme: dark) { :root { ${FITA_TOKENS_DARK} } }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--ink); color: var(--paper);
+  body { margin: 0; background: var(--fita); color: var(--tinta);
     font: 400 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
   main { max-width: 34em; margin: 0 auto; padding: 48px 24px; }
-  h1 { font-size: 1.35em; font-weight: 600; margin: 0 0 12px; }
+  h1 { font: 600 1.4667em/1.2 var(--serifa); margin: 0 0 12px; }
   p { margin: 0 0 12px; }
-  .muted { color: var(--muted); font-size: .9em; }
-  a { color: var(--paper); }
+  .muted { color: var(--apoio); font-size: .9em; }
+  a { color: var(--tinta); }
   label { display: block; margin: 24px 0 6px; font-weight: 600; }
-  input, select { width: 100%; padding: 8px 10px; font: inherit; color: var(--paper); background: var(--ink-2);
-    border: 1px solid var(--borda); border-radius: 8px; }
-  input::placeholder { color: var(--muted); }
+  input, select { width: 100%; padding: 8px 10px; font: inherit; color: var(--tinta); background: var(--fita-2);
+    border: 1px solid var(--linha); border-radius: 8px; }
+  input::placeholder { color: var(--apoio); }
   .row { display: flex; gap: 8px; margin-top: 12px; }
-  button { font: inherit; color: var(--paper); background: var(--ink-2); border: 1px solid var(--borda);
-    border-radius: 999px; padding: 6px 16px; cursor: pointer; }
-  button:hover { background: var(--ink-3); }
+  button { font: inherit; color: var(--tinta); background: var(--fita-2); border: 1px solid var(--linha);
+    border-radius: 8px; padding: 6px 16px; cursor: pointer; }
+  button:hover { background: var(--fita-3); }
   button:disabled { opacity: .5; cursor: default; }
-  :focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
   [role="status"] { min-height: 1.5em; margin-top: 12px; }
-  h2 { font-size: 1.1em; font-weight: 600; margin: 48px 0 8px; }
+  h2 { font: 600 1.1333em/1.25 var(--serifa); margin: 48px 0 8px; }
   .total { font-size: 1.25em; font-variant-numeric: tabular-nums; margin: 0 0 4px; }
   table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .9em; }
-  th { text-align: left; font-weight: 600; color: var(--muted); }
-  th, td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--ink-3); vertical-align: top; }
+  th { text-align: left; font-weight: 600; color: var(--apoio); }
+  th, td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--fita-3); vertical-align: top; }
   td.num, th.num { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
   td .muted { display: block; font-size: .9em; }
   .page { overflow-wrap: anywhere; }

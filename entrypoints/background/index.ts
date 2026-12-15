@@ -95,7 +95,7 @@ export default defineBackground(() => {
     } catch (e) {
       // Ex.: chrome://, loja de extensões, PDF nativo. Sinaliza no ícone em vez de falhar em silêncio.
       console.warn('Fala Aí: não foi possível ler esta página', e);
-      void browser.action.setBadgeBackgroundColor({ tabId, color: '#C2410C' });
+      void browser.action.setBadgeBackgroundColor({ tabId, color: '#A8321C' });
       void browser.action.setBadgeText({ tabId, text: '!' });
       void browser.action.setTitle({ tabId, title: t('badgeCannotRead') });
     }
