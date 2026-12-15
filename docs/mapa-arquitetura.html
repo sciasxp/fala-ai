@@ -193,8 +193,8 @@ figure.wide{--wide:min(1320px,calc(100vw - 36px));width:var(--wide);margin-inlin
  <div class="toolbar"><span class="mark">fala-ai-mac / architecture map</span><div class="tools"><button id="theme" aria-label="Alternar entre tema claro e escuro">Tema</button><button id="print">Imprimir</button></div></div>
  <div class="eyebrow">Architecture map · generic + apple (safari/) · app inteiro · medium</div>
  <h1>Fala Aí</h1>
- <p class="lede">Uma extensão em TypeScript (WXT) em ports &amp; adapters leve: cada módulo recebe as dependências e os entrypoints só montam. As vozes online entraram nesse estilo, atrás de duas seams com fakes. O único ponto high, A1 (um site podia embutir o Motor e gastar a chave do OpenRouter), foi reproduzido e resolvido com um token do Leitor. R2 deu às configurações online um dono só (fase 16). R1 tirou do Leitor a regra de seguir a frase lida (fase 17). O Leitor na página segue como única área mista.</p>
- <div class="meta" data-fontes="entrypoints/ lib/ safari/ wxt.config.ts tests/unit/architecture.test.ts docs/fase-10-arquitetura.md docs/fase-11-arquitetura.md docs/fase-15-arquitetura.md PRODUCT.md GLOSSARY.md CLAUDE.md"><span><b>Base:</b> <code>427a2f6</code></span><span><b>Branch:</b> <code>main</code></span><span><b>Resolved:</b> 3 of 4</span><span><b>Data:</b> 15 dez 2026</span><span><b>Updated:</b> 15 dez 2026 · <code>6293284</code></span><span><b>Formato:</b> HTML offline</span></div>
+ <p class="lede">Uma extensão em TypeScript (WXT) em ports &amp; adapters leve: cada módulo recebe as dependências e os entrypoints só montam. As vozes online entraram nesse estilo, atrás de duas seams com fakes. O único ponto high, A1 (um site podia embutir o Motor e gastar a chave do OpenRouter), foi reproduzido e resolvido com um token do Leitor. R2 deu às configurações online um dono só (fase 16). R1 tirou do Leitor a regra de seguir a frase lida (fase 17) e A5 corrigiu o glossário; não resta item aberto além do A4, deixado por decisão. O Leitor na página segue como única área mista.</p>
+ <div class="meta" data-fontes="entrypoints/ lib/ safari/ wxt.config.ts tests/unit/architecture.test.ts docs/fase-10-arquitetura.md docs/fase-11-arquitetura.md docs/fase-15-arquitetura.md PRODUCT.md GLOSSARY.md CLAUDE.md"><span><b>Base:</b> <code>427a2f6</code></span><span><b>Branch:</b> <code>main</code></span><span><b>Resolved:</b> 4 of 4</span><span><b>Data:</b> 15 dez 2026</span><span><b>Updated:</b> 15 dez 2026 · <code>6293284</code></span><span><b>Formato:</b> HTML offline</span></div>
  <nav aria-label="Navegação do documento"><a href="#today">Hoje</a><a href="#map">Mapa</a><a href="#area-1">Leitor</a><a href="#area-2">Ligações</a><a href="#area-3">Vozes online</a><a href="#hotspots">Pontos quentes</a><a href="#migrations">Migrações</a><a href="#rules">Regras</a><a href="#patterns">Padrões</a><a href="#attention">Atenção</a><a href="#solutions">Soluções</a><a href="#opportunities">Oportunidades</a><a href="#actions">Prompts</a><a href="#next">Por onde começar</a></nav>
  <div class="legend"><span><svg class="dia" viewBox="-18 -18 36 36" aria-hidden="true"><g class="pin pin-a"><path d="M0,-17 L17,13 L-17,13Z"/></g></svg>Ponto de atenção (A)</span><span><svg class="dia" viewBox="-18 -18 36 36" aria-hidden="true"><g class="pin pin-s"><circle r="13"/></g></svg>Solução aplicada (S)</span><span><svg class="dia" viewBox="-18 -18 36 36" aria-hidden="true"><g class="pin pin-r"><path d="M0,-15 L15,0 L0,15 L-15,0Z"/></g></svg>Oportunidade (R)</span><span><svg class="dia" viewBox="0 0 28 28" aria-hidden="true"><rect class="band" x="2" y="2" width="24" height="24" rx="5"/></svg>Faixa de estilo</span><span><svg class="dia" viewBox="0 0 28 28" aria-hidden="true"><rect class="box ext" x="2" y="5" width="24" height="18" rx="4"/></svg>Dependência externa</span><span><svg class="dia" viewBox="0 0 28 28" aria-hidden="true"><rect class="box hot" x="2" y="5" width="24" height="18" rx="4"/></svg>Área quente</span></div>
 </header>
@@ -386,7 +386,7 @@ figure.wide{--wide:min(1320px,calc(100vw - 36px));width:var(--wide);margin-inlin
  <tr><td>Entrypoint do offscreen com uma linha</td><td><code>docs/fase-11-arquitetura.md:83</code></td><td><span class="pill same">held</span></td><td>offscreen/main.ts:7</td><td>S4</td></tr>
  <tr><td>Background só com a composição</td><td><code>docs/fase-11-arquitetura.md:105</code></td><td><span class="pill same">held</span></td><td>a regra de quem recebe a chave foi para lib/online/key-gate.ts; o background só a monta e responde</td><td>S14</td></tr>
  <tr><td>modelOfVoice no lugar dos slice</td><td><code>docs/fase-11-arquitetura.md:152</code></td><td><span class="pill adapt">partial</span></td><td>neural-engine.ts:87 mantém o slice, agora só para a voz natural; core.ts:47 por decisão (fase-11:165)</td><td>—</td></tr>
- <tr><td>Motor no offscreen onde a API existe; iframe onde falta</td><td><code>PRODUCT.md:37</code></td><td><span class="pill same">held</span></td><td>background/index.ts:17 decide pela API; o GLOSSARY.md:54 ainda diz Chrome e Zigzag</td><td>A5</td></tr>
+ <tr><td>Motor no offscreen onde a API existe; iframe onde falta</td><td><code>PRODUCT.md:37</code></td><td><span class="pill same">held</span></td><td>background/index.ts:17 decide pela API; o GLOSSARY.md:54 agora diz o mesmo</td><td>A5</td></tr>
  <tr><td>Abreviações do normalizador seguram a frase</td><td><code>docs/fase-10-arquitetura.md:35</code></td><td><span class="pill same">held</span></td><td>abbreviations-agree.test.ts verde</td><td>S9</td></tr>
  <tr><td>Métricas do e2e ficam na Narração</td><td><code>docs/fase-11-arquitetura.md:156</code></td><td><span class="pill same">held</span></td><td>wordEvents, latencyMs e stalls lidos do estado em reader.ts:413</td><td>—</td></tr>
  <tr><td>Só o background grava o histórico de gastos</td><td><code>lib/online/spend.ts:8</code></td><td><span class="pill same">held</span></td><td>o único <code>set</code> de onlineSpend é background/index.ts:47; as opções só leem e pedem spend-clear</td><td>S12</td></tr>
@@ -422,7 +422,7 @@ figure.wide{--wide:min(1320px,calc(100vw - 36px));width:var(--wide);margin-inlin
 
 <section class="read" id="attention">
  <h2>Onde dói?</h2>
- <p>Cinco pontos. O único high, A1, por dinheiro, está resolvido, assim como A2 e A3. Os outros são atrito.</p>
+ <p>Cinco pontos. O único high, A1, por dinheiro, está resolvido, assim como A2, A3 e A5. O outro, A4, ficou aberto por decisão.</p>
 </section>
 <figure>
  <div class="scroll"><table><thead><tr><th>ID</th><th>Onde</th><th>Descrição</th><th>Lente</th><th>Severidade</th><th>Resolvido por</th></tr></thead><tbody>
@@ -430,7 +430,7 @@ figure.wide{--wide:min(1320px,calc(100vw - 36px));width:var(--wide);margin-inlin
  <tr class="done"><td><a href="#act-R2">A2</a> <span class="pill same">resolved</span></td><td><code>entrypoints/options/main.ts:93</code></td><td>As chaves openrouterKey e openrouterModel são escritas por nome literal em quatro arquivos: voice-library.ts:105, reader.ts:356, options/main.ts:93, :110, :119 e background/index.ts:48, :144. Renomear uma deixa as outras para trás sem erro de compilação.</td><td>change</td><td><span class="pill spec">friction</span></td><td>R2</td></tr>
  <tr class="done"><td><a href="#act-R1">A3</a> <span class="pill same">resolved</span></td><td><code>lib/reader.ts:174</code></td><td>reader.ts junta a composição com regras da página sem teste unitário: seguir a frase (:160-198), tom do destaque (:53), ⌥-clique (:274-290). Razão de teste da área 0,02. A regra de seguir mudou de novo em dbd0b8b, o quarto commit nela.</td><td>depth · quality attributes</td><td><span class="pill spec">friction</span></td><td>R1</td></tr>
  <tr><td><a href="#act-R2">A4</a></td><td><code>lib/player.ts:47</code></td><td>Os ajustes da leitura têm dois donos: os padrões ficam na view (READING_DEFAULTS) e reader.ts grava direto no storage (:213, :218, :328, :329), enquanto as preferências de voz passam pelo storage injetado da Biblioteca (reader.ts:105-109).</td><td>granularity · change</td><td><span class="pill spec">friction</span></td><td>aberto por decisão: fora do escopo do R2 (docs/fase-16-arquitetura.md)</td></tr>
- <tr><td><a href="#act-A5">A5</a></td><td><code>GLOSSARY.md:54</code></td><td>O glossário diz que o Motor roda no offscreen "no Chrome" ou no iframe "no Zigzag". O código decide pela API (background/index.ts:17) e o PRODUCT.md:37 diz que o Zigzag tem offscreen; o iframe serve o Safari.</td><td>change · doc drift</td><td><span class="pill spec">friction</span></td><td>standalone</td></tr>
+ <tr class="done"><td><a href="#act-A5">A5</a> <span class="pill same">resolved</span></td><td><code>GLOSSARY.md:54</code></td><td>O glossário diz que o Motor roda no offscreen "no Chrome" ou no iframe "no Zigzag". O código decide pela API (background/index.ts:17) e o PRODUCT.md:37 diz que o Zigzag tem offscreen; o iframe serve o Safari.</td><td>change · doc drift</td><td><span class="pill spec">friction</span></td><td>standalone</td></tr>
  </tbody></table></div>
 </figure>
 
@@ -548,8 +548,9 @@ Feito quando: npx vitest run verde, com testes novos da regra; npx tsc --noEmit 
 Mapa: quando o "Feito quando" tiver passado, abra docs/mapa-arquitetura.html, leia a seção #close-out e aplique-a ao item R1. Se o arquivo não existir mais, diga isso e pule este passo; não o recrie.</pre>
   </div>
  </div>
- <div class="act" id="act-A5">
-  <h3>A5 · O glossário erra onde o Motor roda <span class="pill spec">friction</span></h3>
+ <div class="act done" id="act-A5">
+  <h3>A5 · O glossário erra onde o Motor roda <span class="pill same">resolved</span></h3>
+  <p>Resolvido em 15 dez 2026: GLOSSARY.md:54 define o Motor como o offscreen document onde a API existe (Chrome e Zigzag) ou o iframe onde ela falta (Safari). Nenhuma outra afirmação do grep contradiz background/index.ts:17.</p>
   <p>Doc drift: o lado errado é o glossário. Correção de texto, sem código.</p>
   <div class="command">
    <div class="command-top"><span class="label">Prompt para uma sessão limpa</span><button class="copy" hidden data-done="Copiado">Copiar</button></div>
@@ -583,7 +584,7 @@ Mapa: quando o "Feito quando" tiver passado, abra docs/mapa-arquitetura.html, le
 
 <section class="read" id="next">
  <h2>Por onde uma revisão começaria?</h2>
- <p class="callout">A1, R2 e R1 estão resolvidos. O próximo é <a href="#act-A5">A5</a>. Escolher uma oportunidade continua no modo review da skill; para levar um prompt a uma sessão limpa, copie o bloco dela.</p>
+ <p class="callout">A1, R2, R1 e A5 estão resolvidos. Não resta item aberto; A4 segue como decisão adiada. Escolher uma oportunidade continua no modo review da skill; para levar um prompt a uma sessão limpa, copie o bloco dela.</p>
 </section>
 
 <section class="read">

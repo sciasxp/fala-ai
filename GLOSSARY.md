@@ -51,5 +51,5 @@ O que as frases lidas por voz online custaram, em dólares: estimado pelo preço
 _Avoid_: crédito (é o saldo no OpenRouter), consumo
 
 **Motor**:
-O lugar onde as vozes naturais e online rodam fora da página: o offscreen document no Chrome ou um iframe da extensão no Zigzag.
+O lugar onde as vozes naturais e online rodam fora da página: o offscreen document onde a API existe (Chrome e Zigzag) ou um iframe da extensão onde ela falta (Safari).
 _Avoid_: engine host, backend
