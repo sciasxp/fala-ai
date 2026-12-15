@@ -5,7 +5,8 @@
 
 import type { VoiceInfo } from './messages';
 import { downloadBytes, isNeuralVoice, modelForLang, modelOfVoice, MODELS, NEURAL_VOICES, voicesOf, type ModelId } from './neural/catalog';
-import { onlineModel, onlineVoices } from './online/catalog';
+import { onlineVoices } from './online/catalog';
+import { createOnlineSettings, type OnlineSettings } from './online/settings';
 import { langBase, pickVoice, PRODUCT_LANGS } from './voices';
 
 /**
@@ -102,9 +103,9 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
   };
   /** O modelo online, com a chave salva nas opções; `null` sem chave. A chave em si não fica aqui. */
   let online: string | null = null;
-  const ONLINE_PREFS = { openrouterKey: '', openrouterModel: '' };
-  const readOnline = (prefs: Record<string, unknown>) => {
-    online = String(prefs.openrouterKey ?? '').trim() ? onlineModel(prefs.openrouterModel).id : null;
+  const settings = createOnlineSettings(deps.storage);
+  const readOnline = ({ key, model }: OnlineSettings) => {
+    online = key ? model : null;
   };
 
   const hasModel = (voiceName: string) => st.models.includes(modelOfVoice(voiceName));
@@ -177,8 +178,11 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
     async loadPrefs() {
       langVoiceKey = `voice:${langBase(lang())}`;
       siteVoiceKey = `siteVoice:${hostname}`;
-      const prefs = await deps.storage.get({ [langVoiceKey]: '', [siteVoiceKey]: '', neuralModel: '', neuralModels: [], ...ONLINE_PREFS });
-      readOnline(prefs);
+      const [prefs, onlineSettings] = await Promise.all([
+        deps.storage.get({ [langVoiceKey]: '', [siteVoiceKey]: '', neuralModel: '', neuralModels: [] }),
+        settings.read(),
+      ]);
+      readOnline(onlineSettings);
       saved.lang = String(prefs[langVoiceKey]);
       saved.site = String(prefs[siteVoiceKey]);
       // Quem baixou antes dos dois modelos só tem o Kokoro.
@@ -187,7 +191,7 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
       st.download = st.models.length ? 'ready' : 'offer';
     },
     async loadOnline() {
-      readOnline(await deps.storage.get(ONLINE_PREFS));
+      readOnline(await settings.read());
     },
     async loadVoices() {
       const system = (await deps.systemVoices()) ?? [];
