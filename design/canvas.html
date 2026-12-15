@@ -8,252 +8,282 @@
   document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 </script>
 <style>
-  /* Valores por papel. O player é Tinta nos dois tons (DESIGN.md › Waivers R20); o que muda com o tom é a página de
-     terceiros e o par de destaque que a Regra do Tom Medido escolhe para ela. */
+  /* Valores por papel, claro aqui e escuro abaixo. O destaque na página (--tom-*) segue o tom do site, não o do sistema. */
   :root { color-scheme: light;
-    --tinta: #1F2A44; --tinta-elevada: #2C3858; --tinta-acesa: #3A4769; --papel: #EEF1F7; --grafite: #A9B3C7; --grafite-escuro: #6E7A94;
-    --marca-texto: #FFD84D; --ambar-palavra: #FF9F1C; --ambar-claro: #FFB04A; --ambar-fundo: #F08A00; --ambar-tostado: #C05A00; --rosa-erro: #FFB4A8;
-    --destaque-palavra: rgba(255, 159, 28, 0.9); --contorno: rgba(255, 255, 255, 0.12);
-    --pagina: #FFFFFF; --pagina-texto: #222222; --destaque-frase: rgba(255, 216, 77, 0.35); --sublinhado-frase: #C05A00; --sublinhado-palavra: #1F2A44;
-    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-    --r-cartao: 16px; --r-controle: 8px; --r-pilula: 9999px;
-    --e-1: 4px; --e-2: 8px; --e-3: 12px; --e-4: 16px;
-    --saida: cubic-bezier(.16, 1, .3, 1); --d-curta: .2s; --d-media: .3s; --d-longa: .4s;
-    --flutuacao: 0 10px 30px rgba(15, 22, 40, 0.35), 0 0 0 1px var(--contorno); }
+    --fita: #F7F3E8; --fita-2: #EBE5D3; --fita-3: #DDD5BF; --tinta: #1C1A16; --apoio: #5C584C; --linha: #8A8470;
+    --verde: #0B7A55; --verde-claro: #096B4A; --verde-fundo: #075A3E; --sobre-verde: #FFFFFF; --erro: #A8321C;
+    --contorno: rgba(28, 26, 22, .22); --sombra: 0 6px 18px rgba(28, 26, 22, .18);
+    --tom-claro-verde: #0B7A55; --tom-claro-sobre: #FFFFFF; --tom-claro-faixa: rgba(11, 122, 85, .16);
+    --tom-escuro-verde: #4FD1A0; --tom-escuro-sobre: #0E1B15; --tom-escuro-faixa: rgba(79, 209, 160, .2);
+    --amostra-claro: #FFFFFF; --amostra-claro-tinta: #222222; --amostra-escuro: #0D1117; --amostra-escuro-tinta: #C9D1D9;
+    --serifa: ui-serif, "Iowan Old Style", Palatino, Georgia, serif; --corpo: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --raio: 12px; --raio-controle: 8px; --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px;
+    --rapido: .2s; --lento: .35s; --curva: cubic-bezier(.2, .8, .2, 1); }
   [data-theme=dark] { color-scheme: dark;
-    --tinta: #1F2A44; --tinta-elevada: #2C3858; --tinta-acesa: #3A4769; --papel: #EEF1F7; --grafite: #A9B3C7; --grafite-escuro: #6E7A94;
-    --marca-texto: #FFD84D; --ambar-palavra: #FF9F1C; --ambar-claro: #FFB04A; --ambar-fundo: #F08A00; --ambar-tostado: #C05A00; --rosa-erro: #FFB4A8;
-    --pagina: #0D1117; --pagina-texto: #C9D1D9; --destaque-frase: rgba(255, 216, 77, 0.2); --sublinhado-frase: #FFD84D; --sublinhado-palavra: transparent; }
+    --fita: #1E1C17; --fita-2: #2A2721; --fita-3: #38342C; --tinta: #F2EEE2; --apoio: #B3AE9F; --linha: #7F7A6B;
+    --verde: #4FD1A0; --verde-claro: #6FE0B5; --verde-fundo: #38B88A; --sobre-verde: #0E1B15; --erro: #FF9E86;
+    --contorno: rgba(255, 255, 255, .14); --sombra: 0 6px 18px rgba(0, 0, 0, .5); }
 
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--tinta); color: var(--papel); font: 13px/1.35 var(--font); }
-  header, main { max-width: 1120px; margin: 0 auto; padding: 0 var(--e-4); }
-  header { display: flex; flex-wrap: wrap; gap: var(--e-2) var(--e-4); align-items: baseline; justify-content: space-between; padding-top: 32px; }
-  h1 { font-size: 22px; font-weight: 600; margin: 0; }
-  h2 { font-size: 13px; font-weight: 600; color: var(--grafite); margin: 0 0 var(--e-3); }
-  .sub { color: var(--grafite); margin: var(--e-1) 0 0; }
-  #theme { font: inherit; color: var(--papel); background: var(--tinta-elevada); border: 1px solid var(--grafite-escuro); border-radius: var(--r-pilula); padding: 6px var(--e-3); cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--papel); outline-offset: 2px; }
-  .pieces { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--e-4); padding: var(--e-4) 0 48px; }
-  .piece { border: 1px solid var(--tinta-acesa); border-radius: var(--r-cartao); padding: var(--e-4); min-width: 0; }
+  body { margin: 0; background: var(--fita); color: var(--tinta); font: 400 13px/1.35 var(--corpo); }
+  header, main { max-width: 1120px; margin: 0 auto; padding: 0 var(--e4); }
+  header { display: flex; flex-wrap: wrap; gap: var(--e2) var(--e4); align-items: baseline; justify-content: space-between; padding-top: 32px; }
+  h1 { font: 600 22px/1.2 var(--serifa); margin: 0; }
+  h2 { font: 600 13px/1.35 var(--corpo); color: var(--apoio); margin: 0 0 var(--e3); }
+  .sub { color: var(--apoio); margin: var(--e1) 0 0; }
+  #theme { font: inherit; color: var(--tinta); background: var(--fita-2); border: 1px solid var(--linha); border-radius: var(--raio-controle); padding: var(--e1) var(--e3); cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+  .pieces { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 24px; padding: 24px 0 48px; }
+  .piece { border: 1px solid var(--linha); border-radius: var(--raio); padding: var(--e4); min-width: 0; }
   .wide { grid-column: 1 / -1; }
-  .cap { font-size: 12px; color: var(--grafite); }
-  .row { display: flex; flex-wrap: wrap; gap: var(--e-3); align-items: center; }
-  .state { display: grid; gap: var(--e-1); justify-items: start; }
-  #rules p { margin: 0 0 var(--e-2); max-width: 72ch; font-size: 14px; }
-  #rules ol { margin: 0 0 var(--e-2); padding-left: 24px; font-size: 14px; }
-  #rules li { margin-bottom: var(--e-1); }
+  .cap { font-size: 12px; line-height: 1.35; color: var(--apoio); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--e3); align-items: center; }
+  .state { display: grid; gap: var(--e1); justify-items: start; }
 
-  .bands { display: flex; height: 56px; border-radius: var(--r-controle); overflow: hidden; border: 1px solid var(--grafite-escuro); }
+  #rules p { margin: 0 0 var(--e2); max-width: 72ch; }
+  #rules ol { margin: 0 0 var(--e2); padding-left: 24px; }
+
+  .bands { display: flex; height: 56px; border-radius: var(--raio); overflow: hidden; border: 1px solid var(--linha); }
   .bands span { background: var(--c); }
-  .roles { list-style: none; padding: 0; margin: var(--e-3) 0 0; display: grid; gap: var(--e-2); }
-  .roles li { display: grid; grid-template-columns: 24px 1fr; gap: var(--e-2); align-items: start; }
-  .roles i { width: 24px; height: 24px; border-radius: 6px; background: var(--c); border: 1px solid var(--grafite-escuro); }
+  .roles { list-style: none; padding: 0; margin: var(--e3) 0 0; display: grid; gap: var(--e2); }
+  .roles li { display: grid; grid-template-columns: 24px 1fr; gap: var(--e2); align-items: start; }
+  .roles i { width: 24px; height: 24px; border-radius: 6px; background: var(--c); border: 1px solid var(--linha); }
 
-  .family { display: grid; gap: var(--e-1); padding-bottom: var(--e-3); border-bottom: 1px solid var(--tinta-acesa); margin-bottom: var(--e-3); }
+  .family { display: grid; gap: var(--e1); padding-bottom: var(--e3); border-bottom: 1px solid var(--linha); margin-bottom: var(--e3); }
   .family .aa { font-size: 48px; line-height: 52px; }
-  .scale { display: grid; gap: var(--e-3); }
-  .t-title { font-size: 15px; font-weight: 600; }
-  .t-label { font-size: 13px; font-weight: 600; }
-  .t-body { font-size: 13px; }
-  .t-support { font-size: 12px; color: var(--grafite); }
+  .scale { display: grid; gap: var(--e3); }
+  .t-pagina { font: 600 22px/1.2 var(--serifa); }
+  .t-titulo { font: 600 17px/1.25 var(--serifa); }
+  .t-tempo { font: 600 15px/1.3 var(--serifa); }
+  .t-rotulo { font: 600 13px/1.35 var(--corpo); }
+  .t-corpo { font: 400 13px/1.35 var(--corpo); }
+  .t-apoio { font: 400 12px/1.35 var(--corpo); color: var(--apoio); }
   .num { font-variant-numeric: tabular-nums; }
 
-  .tiles { display: flex; flex-wrap: wrap; gap: var(--e-3); }
-  .tile { width: 72px; height: 48px; background: var(--tinta-elevada); border: 1px solid var(--grafite-escuro); }
-  .steps { display: flex; align-items: end; gap: var(--e-3); margin-top: var(--e-2); }
-  .steps span { width: var(--s); height: var(--s); background: var(--papel); }
+  .tiles { display: flex; flex-wrap: wrap; gap: var(--e3); }
+  .tile { width: 72px; height: 56px; background: var(--fita-2); border: 1px solid var(--linha); }
+  .steps { display: flex; align-items: end; gap: var(--e3); }
+  .steps span { width: var(--s); height: var(--s); background: var(--tinta); }
 
-  /* Componentes do player. */
-  button { font: inherit; color: inherit; }
-  .play { all: unset; box-sizing: border-box; width: 44px; height: 44px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--ambar-palavra); color: var(--tinta); cursor: pointer;
-    transition: background-color var(--d-curta) ease-out; }
-  .play:hover, .play.is-hover { background: var(--ambar-claro); }
-  .play:active, .play.is-press { background: var(--ambar-fundo); }
-  .play:focus-visible, .play.is-focus { outline: 2px solid var(--papel); outline-offset: 6px; }
-  .play[aria-disabled=true] { background: var(--tinta-acesa); color: var(--grafite); cursor: default; }
-  .play svg { width: 20px; height: 20px; fill: currentColor; }
-  .ic { all: unset; box-sizing: border-box; width: 32px; height: 32px; border-radius: var(--r-controle); display: inline-grid; place-items: center; color: var(--papel); cursor: pointer; }
-  .ic:hover, .ic.is-hover, .ic[aria-expanded=true] { background: var(--tinta-elevada); }
-  .ic:active, .ic.is-press { background: var(--tinta-acesa); }
-  .ic:focus-visible, .ic.is-focus { outline: 2px solid var(--papel); outline-offset: 2px; }
-  .ic[aria-disabled=true] { color: var(--grafite-escuro); background: none; cursor: default; }
-  .ic svg { width: 18px; height: 18px; fill: currentColor; }
-  .acao { all: unset; box-sizing: border-box; padding: 6px var(--e-3); border-radius: var(--r-pilula); background: var(--tinta-elevada); border: 1px solid var(--grafite-escuro); color: var(--papel); cursor: pointer; }
-  .acao:hover, .acao.is-hover { background: var(--tinta-acesa); }
-  .acao:active, .acao.is-press { background: var(--tinta-acesa); }
-  .acao:focus-visible, .acao.is-focus { outline: 2px solid var(--papel); outline-offset: 2px; }
-  .pill { display: flex; align-items: center; gap: var(--e-1); width: 316px; max-width: 100%; height: 64px; padding: var(--e-1) var(--e-1) var(--e-1) var(--e-2); border-radius: var(--r-pilula); background: var(--tinta); box-shadow: var(--flutuacao); }
-  .pill .ic:first-child { margin-right: var(--e-2); }
-  .st { flex: 1; min-width: 0; padding: 0 var(--e-2) 0 var(--e-1); text-align: right; font-variant-numeric: tabular-nums; }
-  .st.quiet { color: var(--grafite); }
-  .ring { position: relative; flex: none; width: 56px; height: 56px; display: grid; place-items: center; }
-  .ring > svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .play { width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--verde); color: var(--sobre-verde); cursor: pointer; transition: background-color var(--rapido) var(--curva); }
+  .play svg, .ic svg { width: 24px; height: 24px; fill: currentColor; }
+  .play:hover, .play.is-hover { background: var(--verde-claro); }
+  .play:active, .play.is-press { background: var(--verde-fundo); }
+  .play.is-focus { outline: 2px solid var(--tinta); outline-offset: 6px; }
+  .play[aria-disabled=true] { background: var(--fita-3); color: var(--apoio); cursor: default; }
+  .ic { width: 32px; height: 32px; border: 0; border-radius: var(--raio-controle); background: transparent; color: var(--tinta); display: grid; place-items: center; cursor: pointer; transition: background-color var(--rapido) var(--curva); }
+  .ic:hover, .ic.is-hover { background: var(--fita-2); }
+  .ic:active, .ic.is-press { background: var(--fita-3); }
+  .ic.is-focus { outline: 2px solid var(--tinta); outline-offset: 2px; }
+  .btn { font: 600 13px/1.35 var(--corpo); border-radius: var(--raio-controle); padding: 6px 12px; border: 1px solid var(--linha); background: var(--fita-2); color: var(--tinta); cursor: pointer; transition: background-color var(--rapido) var(--curva); }
+  .btn:hover, .btn.is-hover { background: var(--fita-3); }
+  .btn-primary { background: var(--tinta); color: var(--fita); border-color: var(--tinta); }
+  .btn-primary:hover, .btn-primary.is-hover { background: var(--apoio); border-color: var(--apoio); }
+  .btn-primary:active, .btn-primary.is-press { background: var(--fita-3); color: var(--tinta); }
+  .btn.is-focus { outline: 2px solid var(--tinta); outline-offset: 2px; }
+  .btn[aria-disabled=true] { opacity: .5; cursor: default; }
+  .field { display: flex; align-items: center; justify-content: space-between; gap: var(--e2); padding: 6px var(--e2); background: var(--fita-2); border: 1px solid var(--linha); border-radius: var(--raio-controle); min-width: 220px; }
+  .field svg { width: 16px; height: 16px; fill: currentColor; }
+  .seg { display: flex; border: 1px solid var(--linha); border-radius: var(--raio-controle); overflow: hidden; min-width: 280px; }
+  .seg button { flex: 1; position: relative; border: 0; background: transparent; color: var(--tinta); font: 400 13px/1.35 var(--corpo); padding: 6px 0 9px; cursor: pointer; transition: background-color var(--rapido) var(--curva); }
+  .seg button + button { border-left: 1px solid var(--fita-3); }
+  .seg button:hover { background: var(--fita-2); }
+  .seg button[aria-checked=true] { font-weight: 600; }
+  .seg button[aria-checked=true]::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: var(--verde); }
+  .pill { display: flex; align-items: center; gap: var(--e1); width: 316px; height: 64px; padding: 4px 4px 4px var(--e3); background: var(--fita); border-radius: var(--raio); box-shadow: var(--sombra), 0 0 0 1px var(--contorno); }
+  .pill .tempo { flex: 1; text-align: center; white-space: nowrap; font: 600 15px/1.3 var(--serifa); }
+  .anel { position: relative; flex: none; width: 56px; height: 56px; display: grid; place-items: center; }
+  .anel svg.ring { position: absolute; inset: 0; width: 56px; height: 56px; transform: rotate(-90deg); }
   .ring circle { fill: none; stroke-width: 3; }
-  .ring .bg { stroke: var(--grafite-escuro); }
-  .ring .fg { stroke: var(--marca-texto); stroke-linecap: round; }
-  .cartao { position: relative; width: 316px; max-width: 100%; padding: var(--e-4) var(--e-4) var(--e-3); border-radius: var(--r-cartao); background: var(--tinta); box-shadow: var(--flutuacao); }
-  .cartao p { margin: 0 0 var(--e-3); }
-  .cartao .erro { color: var(--rosa-erro); }
-  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border: 1px solid var(--grafite-escuro); border-radius: var(--r-pilula); width: 284px; max-width: 100%; }
-  .seg button { all: unset; min-height: 28px; display: grid; place-items: center; border-radius: var(--r-pilula); cursor: pointer; font-variant-numeric: tabular-nums; }
-  .seg button:hover { background: var(--tinta-elevada); }
-  .seg button:focus-visible { outline: 2px solid var(--papel); outline-offset: 2px; }
-  .seg button[aria-checked=true] { background: var(--papel); color: var(--tinta); font-weight: 600; }
-  select { font: inherit; color: var(--papel); background: var(--tinta-elevada); border: 1px solid var(--grafite-escuro); border-radius: var(--r-controle); padding: 6px var(--e-2); width: 284px; max-width: 100%; color-scheme: dark; }
-  .lbl { display: block; font-weight: 600; margin: var(--e-3) 0 var(--e-1); }
-  .pagina { background: var(--pagina); color: var(--pagina-texto); border-radius: var(--r-controle); padding: var(--e-4); font: 19px/1.65 Georgia, serif; }
-  .pagina p { margin: 0; }
-  .hl-s { background: var(--destaque-frase); text-decoration: underline 3px var(--sublinhado-frase); text-underline-offset: .32em; }
-  .hl-w { background: var(--destaque-palavra); color: var(--tinta); text-decoration: underline 3px var(--sublinhado-palavra); text-underline-offset: .32em; }
+  .ring .trilho { stroke: var(--linha); }
+  .ring .preen { stroke: var(--verde); stroke-linecap: round; stroke-dasharray: 57 200; }
+  .cartao { position: relative; width: 316px; padding: 16px 16px 12px; background: var(--fita); border-radius: var(--raio); box-shadow: var(--sombra), 0 0 0 1px var(--contorno); }
+  .cartao p { margin: 0 0 10px; }
+  .cartao .erro { color: var(--erro); font-weight: 600; }
+  .site { padding: var(--e4); border-radius: var(--raio-controle); font: 17px/1.65 Georgia, serif; max-width: 440px; }
+  .site.claro { background: var(--amostra-claro); color: var(--amostra-claro-tinta); }
+  .site.escuro { background: var(--amostra-escuro); color: var(--amostra-escuro-tinta); }
+  .hl { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: .32em; text-decoration-skip-ink: none; }
+  .claro .hl { background: var(--tom-claro-faixa); text-decoration-color: var(--tom-claro-verde); }
+  .claro .hl b { font-weight: 400; background: var(--tom-claro-verde); color: var(--tom-claro-sobre); }
+  .escuro .hl { background: var(--tom-escuro-faixa); text-decoration-color: var(--tom-escuro-verde); }
+  .escuro .hl b { font-weight: 400; background: var(--tom-escuro-verde); color: var(--tom-escuro-sobre); }
+  .palavra-tema { display: inline-block; padding: 2px 8px; background: var(--verde); color: var(--sobre-verde); font: 400 17px/1.4 Georgia, serif; }
 
-  .voice { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--e-3); }
+  .voice { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--e3); }
   .voice li { display: grid; gap: 2px; }
-  .voice .never { color: var(--grafite); text-decoration: line-through; }
+  .voice .never { color: var(--apoio); text-decoration: line-through; }
 
-  .assinatura { display: grid; gap: var(--e-4); }
-  .app { width: 316px; max-width: 100%; display: grid; gap: var(--e-3); }
-  .app .linha { display: flex; align-items: center; gap: var(--e-3); }
+  .linha-verde { display: grid; gap: var(--e3); justify-items: start; }
+  .linha-verde .exemplo { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; }
+  .linha-verde .frase { font: 17px/1.65 Georgia, serif; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: .32em; text-decoration-color: var(--verde); }
+  .linha-verde .opcao { position: relative; padding: 6px 12px 9px; font-weight: 600; }
+  .linha-verde .opcao::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: var(--verde); }
+
+  .dialogo { max-width: 340px; background: var(--fita); border-radius: var(--raio); box-shadow: var(--sombra), 0 0 0 1px var(--contorno); padding: var(--e4); display: grid; gap: var(--e3); }
+  .dialogo h3 { font: 600 17px/1.25 var(--serifa); margin: 0; color: var(--erro); }
+  .dialogo p { margin: 0; }
+
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></symbol>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></symbol>
-  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM19 6v12a1 1 0 0 1-1.55.83l-8.8-6a1 1 0 0 1 0-1.66l8.8-6A1 1 0 0 1 19 6z"/></symbol>
-  <symbol id="i-next" viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM5 6v12a1 1 0 0 0 1.55.83l8.8-6a1 1 0 0 0 0-1.66l-8.8-6A1 1 0 0 0 5 6z"/></symbol>
-  <symbol id="i-set" viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.2 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></symbol>
-  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM4 6v12l10.5-6z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></symbol>
 </svg>
 <header>
   <div>
     <h1>Canvas: Fala Aí</h1>
-    <p class="sub">O Dedo na Linha · consolidado · perfil web · aprovado em 2026-12-15 · construa a partir destes valores, regras e peças</p>
+    <p class="sub">A Fita · perfil web · 2026-12-15 · valores, regras e peças para construir as próximas telas</p>
   </div>
-  <button id="theme" type="button" aria-label="Alternar página clara e escura">Página clara / escura</button>
+  <button id="theme" type="button" aria-label="Alternar claro e escuro">Claro / escuro</button>
 </header>
 <main class="pieces">
 
 <section id="rules" class="piece wide" data-piece="rules">
   <h2>Regras</h2>
-  <p class="feels"><b>Feels:</b> alguém acompanhando o texto com o dedo enquanto lê em voz alta; calmo, ao lado da página, nunca por cima</p>
+  <p class="feels"><b>Feels:</b> um papel deslizado sob a linha; calmo e de livro, a cor só diz onde a leitura está</p>
   <ol class="rules">
-    <li>Base Tinta #1F2A44, camadas #2C3858 e #3A4769; texto Papel #EEF1F7, apoio Grafite #A9B3C7; profundidade por tom, nunca sombra</li>
-    <li>Âmbar #FF9F1C só no play e na palavra lida; Marca-texto #FFD84D só na frase, no anel e no ícone</li>
-    <li>Fonte do sistema: título 600 15px, rótulo 600 13px, corpo 400 13px, apoio 400 11,5px; números em tabular-nums</li>
-    <li>Raios 16px no cartão, 8px no controle, pílula no resto; espaço entre elementos em 4, 8, 12 e 16px</li>
-    <li>Movimento de .2s a .4s em cubic-bezier(.16, 1, .3, 1), fades em ease-out; nada se move sem pedido, salvo recolher e o fim</li>
+    <li>Fita #F7F3E8 e tinta #1C1A16 no claro, #1E1C17 e #F2EEE2 no escuro; o player segue o sistema, sem vidro nem gradiente</li>
+    <li>Verde #0B7A55 no claro e #4FD1A0 no escuro só onde a leitura está: play, anel, sublinhado da frase, opção escolhida</li>
+    <li>Um só traço verde de 3px com pontas redondas: no anel, sob a frase e sob a opção escolhida; nenhum outro verde</li>
+    <li>Tempo e títulos em `ui-serif` 600 (15, 17 e 22px); controles em `system-ui` 13px, 600 no rótulo e 400 no corpo</li>
+    <li>Cantos de 12px na fita, no painel e no cartão, 8px no controle, círculo no play; só a fita tem sombra</li>
+    <li>Movimento de .2s e .35s em `cubic-bezier(.2, .8, .2, 1)`; nada se move sem pedido, salvo recolher e o fim</li>
   </ol>
-  <p class="refuses"><b>Refuses:</b> um amarelo ou laranja novo, glifo Unicode ou emoji como ícone, âmbar no foco, sombra em controle interno, mexer no layout da página</p>
+  <p class="refuses"><b>Refuses:</b> gradiente, vidro fosco, roxo ou azul-elétrico, amarelo ou laranja de marca-texto, serifa baixada da web, verde fora de onde a leitura está, glifo ou emoji como ícone</p>
 </section>
 
 <section id="palette" class="piece wide" data-piece="palette">
   <h2>Paleta</h2>
-  <div class="bands" role="img" aria-label="Papéis de cor pela parte dos usos">
-    <span style="--c:var(--papel);flex:10"></span><span style="--c:var(--tinta);flex:8"></span><span style="--c:var(--tinta-acesa);flex:8"></span><span style="--c:var(--grafite-escuro);flex:7"></span>
-    <span style="--c:var(--grafite);flex:7"></span><span style="--c:var(--tinta-elevada);flex:6"></span><span style="--c:var(--ambar-palavra);flex:5"></span><span style="--c:var(--marca-texto);flex:6"></span>
-    <span style="--c:var(--ambar-tostado);flex:1"></span><span style="--c:var(--rosa-erro);flex:1"></span>
+  <div class="bands" role="img" aria-label="Papéis de cor por área coberta">
+    <span style="--c:var(--fita);flex:83.9"></span><span style="--c:var(--fita-2);flex:7.9"></span><span style="--c:var(--tinta);flex:2.5"></span><span style="--c:var(--linha);flex:1.9"></span>
+    <span style="--c:var(--fita-3);flex:1.8"></span><span style="--c:var(--apoio);flex:1.2"></span><span style="--c:var(--sobre-verde);flex:.4"></span><span style="--c:var(--verde);flex:.4"></span><span style="--c:var(--erro);flex:.1"></span>
   </div>
-  <p class="cap">Faixas pela parte dos usos em tokens.tsv, com o destaque da página contado nos tokens de que ele sai (lib/highlight-style.ts). O âmbar soma o play, seus dois estados e a palavra; o marca-texto soma o anel e a faixa da frase.</p>
+  <p class="cap">≈ Largura pela área que cada papel cobre nos mocks claros (a cápsula, o cartão, o painel Ajustes e a página de opções), medida com contrast.mjs --share, não por usos no código: as cores novas ainda não estão nele. O erro só aparece nas telas de erro (0,0% nestes mocks).</p>
   <ul class="roles">
-    <li data-text><i style="--c:var(--papel)"></i><span><b>papel</b> #EEF1F7 · <code>--paper</code> · texto e ícones do player, opção escolhida, foco</span></li>
-    <li data-text><i style="--c:var(--tinta)"></i><span><b>tinta</b> #1F2A44 · <code>--ink</code> · fundo do player; texto sobre âmbar e sobre papel</span></li>
-    <li><i style="--c:var(--tinta-elevada)"></i><span><b>tinta elevada</b> #2C3858 · <code>--ink-2</code> · seletores, botões do cartão, hover</span></li>
-    <li><i style="--c:var(--tinta-acesa)"></i><span><b>tinta acesa</b> #3A4769 · <code>--ink-3</code> · pressionado, fios, play desativado</span></li>
-    <li data-text><i style="--c:var(--grafite)"></i><span><b>grafite</b> #A9B3C7 · <code>--muted</code> · apoio e estados curtos, 6,76:1 sobre a tinta</span></li>
-    <li><i style="--c:var(--grafite-escuro)"></i><span><b>grafite escuro</b> #6E7A94 · <code>--borda</code> · contornos e trilho do anel, 3,30:1 sobre a tinta</span></li>
-    <li><i style="--c:var(--ambar-palavra)"></i><span><b>âmbar da palavra</b> #FF9F1C (hover #FFB04A, pressionado #F08A00) · <code>--ambar</code> · o play; a palavra a 90%</span></li>
-    <li><i style="--c:var(--marca-texto)"></i><span><b>marca-texto</b> #FFD84D · <code>--marca</code> · o anel; a frase a 35% (20% em página escura) e seu sublinhado na escura</span></li>
-    <li><i style="--c:var(--ambar-tostado)"></i><span><b>âmbar tostado</b> #C05A00 · <code>--ambar-tostado</code> · o sublinhado da frase em página clara</span></li>
-    <li data-text><i style="--c:var(--rosa-erro)"></i><span><b>rosa de erro</b> #FFB4A8 · <code>--erro</code> · mensagens de erro no cartão, 8,38:1 sobre a tinta</span></li>
+    <li><i style="--c:var(--fita)"></i><span><b>fita</b> #F7F3E8 / #1E1C17 · novo <code>--fita</code> em lib/tokens.ts (hoje <code>--ink</code>, 6 usos) · fundo do player e das opções</span></li>
+    <li><i style="--c:var(--fita-2)"></i><span><b>fita 2</b> #EBE5D3 / #2A2721 · <code>--fita-2</code> (hoje <code>--ink-2</code>, 8 usos) · campos, hover dos ícones, botões secundários</span></li>
+    <li><i style="--c:var(--fita-3)"></i><span><b>fita 3</b> #DDD5BF / #38342C · <code>--fita-3</code> (hoje <code>--ink-3</code>, 10 usos) · pressionado, play desativado</span></li>
+    <li data-text><i style="--c:var(--tinta)"></i><span><b>tinta</b> #1C1A16 / #F2EEE2 · <code>--tinta</code> (hoje <code>--paper</code>, 15 usos) · texto, ícones, foco, botão principal; 15,66:1 na fita</span></li>
+    <li data-text><i style="--c:var(--apoio)"></i><span><b>apoio</b> #5C584C / #B3AE9F · <code>--apoio</code> (hoje <code>--muted</code>, 10 usos) · rótulos e dicas; 6,40:1 na fita</span></li>
+    <li><i style="--c:var(--linha)"></i><span><b>linha</b> #8A8470 / #7F7A6B · <code>--linha</code> (hoje <code>--borda</code>, 9 usos) · contorno de controle e trilho do anel; 3,37:1 na fita</span></li>
+    <li><i style="--c:var(--verde)"></i><span><b>verde</b> #0B7A55 / #4FD1A0 · <code>--verde</code> (hoje <code>--ambar</code>, 1 uso, e <code>--marca</code>, 2) · play, anel, sublinhado, opção escolhida</span></li>
+    <li><i style="--c:var(--verde-claro)"></i><span><b>verde, hover</b> #096B4A / #6FE0B5 · <code>--verde-claro</code> (hoje <code>--ambar-claro</code>, 1 uso) · o play com o ponteiro sobre ele</span></li>
+    <li><i style="--c:var(--verde-fundo)"></i><span><b>verde, pressionado</b> #075A3E / #38B88A · <code>--verde-fundo</code> (hoje <code>--ambar-fundo</code>, 1 uso) · o play pressionado</span></li>
+    <li data-text><i style="--c:var(--sobre-verde)"></i><span><b>sobre o verde</b> #FFFFFF / #0E1B15 · <code>--sobre-verde</code> · ícone do play e palavra lida; 5,34:1 no verde (escuro 9,23:1)</span></li>
+    <li data-text><i style="--c:var(--erro)"></i><span><b>erro</b> #A8321C / #FF9E86 · <code>--erro</code> (hoje <code>--erro</code>, 1 uso) · texto de erro; 6,03:1 na fita (escuro 8,50:1)</span></li>
+    <li><i style="--c:var(--contorno)"></i><span><b>contorno</b> rgba(28, 26, 22, .22) / rgba(255, 255, 255, .14) · <code>--contorno</code> (2 usos) · o fio de 1px da fita sobre a página</span></li>
   </ul>
+  <p class="cap">Destaque na página, pelo tom do site (lib/tone.ts): site claro, faixa rgba(11, 122, 85, .16), sublinhado #0B7A55, bloco da palavra #0B7A55 com #FFFFFF; site escuro, faixa rgba(79, 209, 160, .2), sublinhado #4FD1A0, bloco #4FD1A0 com #0E1B15. Páginas de amostra só no canvas: #FFFFFF com #222222, #0D1117 com #C9D1D9.</p>
 </section>
 
 <section id="type" class="piece" data-piece="type">
   <h2>Tipo</h2>
-  <div class="family"><span class="aa">Aa</span><span>abcdefghijklmnopqrstuvwxyz 0123456789</span><span class="cap">-apple-system, BlinkMacSystemFont, Segoe UI, system-ui · tudo; tamanhos em em a partir do médio do navegador</span></div>
+  <div class="family" style="font-family:var(--serifa)"><span class="aa">Aa</span><span>abcdefghijklmnopqrstuvwxyz 0123456789</span><span class="cap">ui-serif, Iowan Old Style, Palatino, Georgia · só o tempo e os títulos; a do sistema, nada baixado</span></div>
+  <div class="family"><span class="aa">Aa</span><span>abcdefghijklmnopqrstuvwxyz 0123456789</span><span class="cap">system-ui · todo o resto</span></div>
   <div class="scale">
-    <div><div class="t-title">Ajustes</div><span class="cap">título · 600 · 15/20 · 0</span></div>
-    <div><div class="t-label">Velocidade</div><span class="cap">rótulo de campo · 600 · 13/18 · 0</span></div>
-    <div><div class="t-body num">Falta &lt; 1 min</div><span class="cap">corpo · 400 · 13/18 · 0 · algarismos tabulares</span></div>
-    <div><div class="t-support">Perdeu uma frase? ⌥-clique nela para ler dali.</div><span class="cap">apoio · 400 · 11,5/15,5 · 0 (mostrado a 12px no canvas)</span></div>
+    <div><div class="t-pagina">Vozes online</div><span class="cap">título da página · serifa 600 · 22/26 · 0</span></div>
+    <div><div class="t-titulo">Ajustes</div><span class="cap">título · serifa 600 · 17/21 · 0</span></div>
+    <div><div class="t-tempo">Falta &lt; 1 min</div><span class="cap">tempo · serifa 600 · 15/20 · 0</span></div>
+    <div><div class="t-rotulo">Velocidade</div><span class="cap">rótulo · system-ui 600 · 13/18 · 0</span></div>
+    <div><div class="t-corpo num">Frase 3 de 988</div><span class="cap">corpo · system-ui 400 · 13/18 · 0 · algarismos tabulares</span></div>
+    <div><div class="t-apoio">Perdeu uma frase? ⌥-clique nela para ler dali.</div><span class="cap">apoio · system-ui 400 · 12/16 · 0</span></div>
   </div>
 </section>
 
 <section id="shape" class="piece" data-piece="shape">
   <h2>Forma</h2>
   <div class="tiles">
-    <div class="state"><div class="tile" style="border-radius:var(--r-cartao)"></div><span class="cap">16px, cartão</span></div>
-    <div class="state"><div class="tile" style="border-radius:var(--r-controle)"></div><span class="cap">8px, controle</span></div>
-    <div class="state"><div class="tile" style="border-radius:var(--r-pilula);height:32px"></div><span class="cap">pílula, cápsula e botões</span></div>
+    <div class="state"><div class="tile" style="border-radius:var(--raio)"></div><span class="cap">12px: fita, painel, cartão</span></div>
+    <div class="state"><div class="tile" style="border-radius:var(--raio-controle);height:36px"></div><span class="cap">8px: controle</span></div>
+    <div class="state"><div class="tile" style="border-radius:50%;width:44px;height:44px"></div><span class="cap">círculo: play e anel</span></div>
   </div>
-  <p class="cap">Espaço entre elementos 4 · 8 · 12 · 16; os 2, 3 e 6px dentro de um controle são geometria dele (alturas de 28 e 32px).</p>
-  <div class="steps" role="img" aria-label="Escala de espaçamento">
-    <span style="--s:var(--e-1)"></span><span style="--s:var(--e-2)"></span><span style="--s:var(--e-3)"></span><span style="--s:var(--e-4)"></span>
+  <p class="cap">Espaço 4 · 8 · 12 · 16; 12px entre a cápsula e o cartão, 16px das bordas da janela. A fita lança uma sombra curta (0 6px 18px) mais o contorno; o controle de dentro, nunca.</p>
+  <div class="steps" role="img" aria-label="Escala de espaço">
+    <span style="--s:var(--e1)"></span><span style="--s:var(--e2)"></span><span style="--s:var(--e3)"></span><span style="--s:var(--e4)"></span>
   </div>
 </section>
 
 <section id="components" class="piece wide" data-piece="components">
   <h2>Componentes</h2>
+  <p class="cap">Play: em repouso, hover, pressionado, foco (o contorno fica 6px para fora do anel) e desativado.</p>
   <div class="row">
-    <div class="state"><button class="play" type="button" aria-label="Reproduzir"><svg><use href="#i-play"/></svg></button><span class="cap">play</span></div>
-    <div class="state"><button class="play is-hover" type="button" tabindex="-1" aria-label="Reproduzir"><svg><use href="#i-play"/></svg></button><span class="cap">hover</span></div>
-    <div class="state"><button class="play is-press" type="button" tabindex="-1" aria-label="Reproduzir"><svg><use href="#i-play"/></svg></button><span class="cap">pressionado</span></div>
-    <div class="state"><button class="play is-focus" type="button" tabindex="-1" aria-label="Reproduzir"><svg><use href="#i-play"/></svg></button><span class="cap">foco (6px, fora do anel)</span></div>
-    <div class="state"><button class="play" type="button" tabindex="-1" aria-disabled="true" aria-label="Reproduzir"><svg><use href="#i-play"/></svg></button><span class="cap">desativado</span></div>
-    <div class="state"><button class="ic" type="button" aria-label="Ajustes"><svg><use href="#i-set"/></svg></button><span class="cap">ícone</span></div>
-    <div class="state"><button class="ic is-hover" type="button" tabindex="-1" aria-label="Ajustes"><svg><use href="#i-set"/></svg></button><span class="cap">hover / aberto</span></div>
-    <div class="state"><button class="ic is-press" type="button" tabindex="-1" aria-label="Ajustes"><svg><use href="#i-set"/></svg></button><span class="cap">pressionado</span></div>
-    <div class="state"><button class="ic" type="button" tabindex="-1" aria-disabled="true" aria-label="Próxima frase"><svg><use href="#i-next"/></svg></button><span class="cap">desativado</span></div>
+    <div class="state"><button class="play" type="button" aria-label="Pausar"><svg><use href="#i-pause"/></svg></button><span class="cap">repouso</span></div>
+    <div class="state"><button class="play is-hover" type="button" tabindex="-1" aria-label="Pausar"><svg><use href="#i-pause"/></svg></button><span class="cap">hover</span></div>
+    <div class="state"><button class="play is-press" type="button" tabindex="-1" aria-label="Pausar"><svg><use href="#i-pause"/></svg></button><span class="cap">pressionado</span></div>
+    <div class="state"><button class="play is-focus" type="button" tabindex="-1" aria-label="Pausar"><svg><use href="#i-pause"/></svg></button><span class="cap">foco</span></div>
+    <div class="state"><button class="play" type="button" aria-disabled="true" tabindex="-1" aria-label="Reproduzir"><svg><use href="#i-play"/></svg></button><span class="cap">desativado</span></div>
+    <div class="state"><button class="ic" type="button" aria-label="Próxima frase"><svg><use href="#i-next"/></svg></button><span class="cap">ícone, repouso</span></div>
+    <div class="state"><button class="ic is-hover" type="button" tabindex="-1" aria-label="Próxima frase"><svg><use href="#i-next"/></svg></button><span class="cap">ícone, hover</span></div>
+    <div class="state"><button class="ic is-press" type="button" tabindex="-1" aria-label="Fechar e parar a leitura"><svg><use href="#i-close"/></svg></button><span class="cap">ícone, pressionado</span></div>
+    <div class="state"><button class="ic is-focus" type="button" tabindex="-1" aria-label="Fechar e parar a leitura"><svg><use href="#i-close"/></svg></button><span class="cap">ícone, foco</span></div>
   </div>
-  <div class="pieces" style="padding-bottom:0">
-    <div class="state" style="gap:var(--e-3)">
-      <div class="pill"><button class="ic" type="button" aria-label="Fechar e parar a leitura"><svg><use href="#i-close"/></svg></button><button class="ic" type="button" aria-label="Ajustes"><svg><use href="#i-set"/></svg></button><span class="st">Falta &lt; 1 min</span><button class="ic" type="button" aria-label="Frase anterior"><svg><use href="#i-prev"/></svg></button><button class="ic" type="button" aria-label="Próxima frase"><svg><use href="#i-next"/></svg></button>
-        <span class="ring"><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="bg" cx="28" cy="28" r="26"/><circle class="fg" cx="28" cy="28" r="26" stroke-dasharray="163.4" stroke-dashoffset="110"/></svg><button class="play" type="button" aria-label="Pausar"><svg><use href="#i-pause"/></svg></button></span></div>
-      <div class="pill"><button class="ic" type="button" aria-label="Fechar e parar a leitura"><svg><use href="#i-close"/></svg></button><button class="ic" type="button" aria-label="Ajustes"><svg><use href="#i-set"/></svg></button><span class="st quiet">Sem texto</span><button class="ic" type="button" aria-disabled="true" aria-label="Frase anterior"><svg><use href="#i-prev"/></svg></button><button class="ic" type="button" aria-disabled="true" aria-label="Próxima frase"><svg><use href="#i-next"/></svg></button>
-        <span class="ring"><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="bg" cx="28" cy="28" r="26"/></svg><button class="play" type="button" aria-disabled="true" aria-label="Reproduzir"><svg><use href="#i-play"/></svg></button></span></div>
-    </div>
-    <div class="state" style="gap:var(--e-3)">
-      <div class="cartao"><p class="erro">Selecione um trecho de texto da página.</p><button class="acao" type="button">Ler a página toda</button></div>
-      <div class="cartao"><p>Perdeu uma frase? ⌥-clique nela para ler dali.</p><div class="row"><button class="acao" type="button">Entendi</button><button class="acao is-hover" type="button" tabindex="-1">Entendi</button><button class="acao is-focus" type="button" tabindex="-1">Entendi</button></div></div>
-    </div>
-    <div class="state">
-      <label class="lbl" for="voz">Voz</label><select id="voz"><option>Mostrar vozes de outros idiomas…</option></select>
-      <span class="lbl" id="vel">Velocidade</span>
-      <div class="seg" role="radiogroup" aria-labelledby="vel"><button role="radio" aria-checked="false" type="button">0,75×</button><button role="radio" aria-checked="true" type="button">1×</button><button role="radio" aria-checked="false" type="button">1,25×</button><button role="radio" aria-checked="false" type="button">1,5×</button><button role="radio" aria-checked="false" type="button">2×</button></div>
-    </div>
+  <p class="cap" style="margin-top:var(--e4)">Botões do cartão: o principal em tinta cheia, o secundário em fita 2 com contorno; "Entendi" e "Ler a página toda" são principais.</p>
+  <div class="row">
+    <div class="state"><button class="btn btn-primary" type="button">Ler a página toda</button><span class="cap">principal</span></div>
+    <div class="state"><button class="btn btn-primary is-hover" type="button" tabindex="-1">Ler a página toda</button><span class="cap">hover</span></div>
+    <div class="state"><button class="btn btn-primary is-press" type="button" tabindex="-1">Ler a página toda</button><span class="cap">pressionado</span></div>
+    <div class="state"><button class="btn btn-primary is-focus" type="button" tabindex="-1">Ler a página toda</button><span class="cap">foco</span></div>
+    <div class="state"><button class="btn btn-primary" type="button" aria-disabled="true" tabindex="-1">Ler a página toda</button><span class="cap">desativado</span></div>
+    <div class="state"><button class="btn" type="button">Tentar de novo</button><span class="cap">secundário</span></div>
+    <div class="state"><button class="btn is-hover" type="button" tabindex="-1">Tentar de novo</button><span class="cap">secundário, hover</span></div>
   </div>
+  <p class="cap" style="margin-top:var(--e4)">Campo e opções: o campo em fita 2 com contorno de 1px (3,37:1), a opção escolhida com o traço verde de 3px.</p>
+  <div class="row">
+    <div class="state"><div class="field"><span>Luciana (Aprimorada, Brasil)</span><svg><use href="#i-chev"/></svg></div><span class="cap">campo de voz</span></div>
+    <div class="state"><div class="seg" role="radiogroup" aria-label="Velocidade"><button type="button" role="radio" aria-checked="false">0,75×</button><button type="button" role="radio" aria-checked="true">1×</button><button type="button" role="radio" aria-checked="false">1,25×</button><button type="button" role="radio" aria-checked="false">1,5×</button><button type="button" role="radio" aria-checked="false">2×</button></div><span class="cap">velocidade, uma opção escolhida</span></div>
+  </div>
+  <p class="cap" style="margin-top:var(--e4)">A cápsula aberta, o cartão de aviso e o erro; o texto de erro usa o papel erro, o apoio fica em 12px.</p>
+  <div class="row" style="align-items:flex-start">
+    <div class="state"><div class="pill"><button class="ic" type="button" aria-label="Fechar e parar a leitura"><svg><use href="#i-close"/></svg></button><button class="ic" type="button" aria-label="Frase seguinte"><svg><use href="#i-next"/></svg></button><span class="tempo">Falta &lt; 1 min</span><span class="anel"><svg class="ring" viewBox="0 0 56 56"><circle class="trilho" cx="28" cy="28" r="26"/><circle class="preen" cx="28" cy="28" r="26"/></svg><button class="play" type="button" aria-label="Pausar"><svg><use href="#i-pause"/></svg></button></span></div><span class="cap">cápsula aberta</span></div>
+    <div class="state"><div class="cartao"><p>Selecione um trecho de texto da página.</p><button class="btn btn-primary" type="button">Ler a página toda</button></div><span class="cap">cartão de aviso</span></div>
+    <div class="state"><div class="cartao"><p class="erro">Não deu para ler uma frase. A leitura seguiu para a próxima.</p><button class="btn" type="button">Entendi</button></div><span class="cap">cartão de erro</span></div>
+    <div class="state"><div class="pill"><span class="tempo" style="color:var(--apoio)">Sem texto</span></div><span class="cap">estado curto, em apoio</span></div>
+  </div>
+  <p class="cap" style="margin-top:var(--e4)">O destaque na página nos dois tons do site, mais a palavra no tom do tema (verde com o texto sobre o verde).</p>
+  <div class="row" style="align-items:flex-start">
+    <div class="site claro">O sol brilhava sobre o <span class="hl">lago <b>quando</b> as primeiras famílias chegaram.</span></div>
+    <div class="site escuro">O sol brilhava sobre o <span class="hl">lago <b>quando</b> as primeiras famílias chegaram.</span></div>
+    <span class="palavra-tema">quando</span>
+  </div>
+  <p class="t-apoio" style="margin-top:var(--e3)">Perdeu uma frase? ⌥-clique nela para ler dali.</p>
 </section>
 
 <section id="voice" class="piece" data-piece="voice">
   <h2>Voz</h2>
   <ul class="voice">
-    <li><q class="say">Sem texto</q> <q class="never">Não há texto selecionado na página</q><span class="cap">pílula: o estado em até 24 caracteres; o motivo vai no cartão, uma vez</span></li>
-    <li><q class="say">Selecione um trecho de texto da página.</q> <q class="never">Erro: seleção vazia</q><span class="cap">erro: o que fazer, em frase inteira, sem código</span></li>
-    <li><q class="say">Ler a página toda</q> <q class="never">OK</q><span class="cap">ação: o verbo do que acontece, sem exclamação</span></li>
-    <li><q class="say">1,25×</q> <q class="never">1.25x</q><span class="cap">números no separador do idioma, com ×</span></li>
+    <li><q class="say">Sem texto</q> <q class="never">Nenhum texto foi encontrado nesta página</q><span class="cap">estado curto na pílula: até 24 caracteres; o motivo por extenso fica no cartão</span></li>
+    <li><q class="say">Tentar de novo</q> <q class="never">Clique aqui para tentar novamente</q><span class="cap">ações: um verbo no infinitivo e seu objeto, sem "clique"</span></li>
+    <li><q class="say">Selecione um trecho de texto da página.</q> <q class="never">Erro: seleção inválida</q><span class="cap">avisos: o motivo e o caminho de volta, na voz de quem fala com a pessoa</span></li>
+    <li><q class="say">Falta &lt; 1 min</q> <q class="never">Tempo restante estimado: menos de 1 minuto</q><span class="cap">o tempo: o que falta, em poucas palavras, sem rótulo</span></li>
   </ul>
 </section>
 
 <section id="signature" class="piece" data-piece="signature">
   <h2>Assinatura</h2>
-  <div class="assinatura">
-    <div class="pagina"><p><span class="hl-s">O sol brilhava sobre o lago quando as <span class="hl-w">primeiras</span> famílias chegaram.</span> As crianças corriam entre as árvores.</p></div>
-    <span class="ring" role="img" aria-label="Anel de progresso em marca-texto"><svg viewBox="0 0 56 56"><circle class="bg" cx="28" cy="28" r="26"/><circle class="fg" cx="28" cy="28" r="26" stroke-dasharray="163.4" stroke-dashoffset="60"/></svg></span>
+  <div class="linha-verde">
+    <div class="exemplo">
+      <svg width="56" height="56" viewBox="0 0 56 56" role="img" aria-label="O anel de progresso de 3px"><g class="ring" style="transform:rotate(-90deg);transform-origin:28px 28px"><circle class="trilho" cx="28" cy="28" r="26"/><circle class="preen" cx="28" cy="28" r="26"/></g></svg>
+      <span class="frase">Cada verso parecia combinar com o vento</span>
+      <span class="opcao">1×</span>
+    </div>
   </div>
-  <p class="cap">O dedo na linha: a faixa de marca-texto na frase, com o sublinhado medido pelo tom da página (tostado no claro, marca-texto no escuro), a palavra em âmbar com texto em tinta, e o mesmo amarelo no anel em volta do play. Alterne a página clara e escura.</p>
+  <p class="cap">A linha verde: um só traço de 3px, em verde de caneta, com pontas redondas, que aparece onde a leitura está e em nenhum outro lugar: o anel do play, o sublinhado da frase e a opção escolhida.</p>
 </section>
 
 <section id="application" class="piece" data-piece="application">
   <h2>Aplicação</h2>
-  <div class="cartao app" role="dialog" aria-labelledby="app-t">
-    <span class="t-title" id="app-t">Fala Aí</span>
-    <span>Lê em voz alta o texto da página, destacando cada palavra.</span>
-    <div class="linha"><button class="play" type="button" aria-label="Ler esta página"><svg><use href="#i-play"/></svg></button><span class="t-label">Ler esta página</span></div>
-    <div class="row"><button class="acao" type="button">Ler seleção</button><button class="acao" type="button">Ler a partir daqui</button></div>
+  <div class="dialogo" role="dialog" aria-labelledby="app-title">
+    <h3 id="app-title">Não deu para baixar a voz natural.</h3>
+    <p class="t-corpo">Baixe uma voz natural, uma vez só:</p>
+    <div class="row"><button class="btn btn-primary" type="button">Tentar de novo</button><button class="btn" type="button">Entendi</button></div>
   </div>
-  <p class="cap">Um popup do ícone da barra, que o app não tem: só valores e regras do canvas, textos do catálogo (<code>public/_locales/pt_BR</code>).</p>
+  <p class="cap">O erro do download, uma superfície que as capturas não mostram: o título em erro, a ação principal em tinta cheia.</p>
 </section>
 
 </main>

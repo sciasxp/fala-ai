@@ -264,47 +264,53 @@ O sublinhado fica deslocado 0,32em para baixo da faixa, encostado no fundo da p�
 
 ## Identity
 
-**O Dedo na Linha**, consolidado (craft-ui `identity`, aprovado em 2026-12-15). A identidade abaixo é a que o código já usa; esta seção a fixa e fecha a deriva. Canvas: [design/canvas.html](design/canvas.html).
+**A Fita**, identidade nova (craft-ui `identity new`, escolhida em 2026-12-15 entre A Fita, A Legenda e O Post-it), no lugar de "O Dedo na Linha". O player é a fita de papel que se desliza sob a linha para não perdê-la; a cor existe só para dizer onde a leitura está, e o tempo restante se escreve como num livro. Canvas: [design/canvas.html](design/canvas.html).
 
-**Feels:** alguém acompanhando o texto com o dedo enquanto lê em voz alta; calmo, ao lado da página, nunca por cima
+**Feels:** um papel deslizado sob a linha; calmo e de livro, a cor só diz onde a leitura está
 
-1. Base Tinta #1F2A44, camadas #2C3858 e #3A4769; texto Papel #EEF1F7, apoio Grafite #A9B3C7; profundidade por tom, nunca sombra
-2. Âmbar #FF9F1C só no play e na palavra lida; Marca-texto #FFD84D só na frase, no anel e no ícone
-3. Fonte do sistema: título 600 15px, rótulo 600 13px, corpo 400 13px, apoio 400 11,5px; números em tabular-nums
-4. Raios 16px no cartão, 8px no controle, pílula no resto; espaço entre elementos em 4, 8, 12 e 16px
-5. Movimento de .2s a .4s em cubic-bezier(.16, 1, .3, 1), fades em ease-out; nada se move sem pedido, salvo recolher e o fim
+1. Fita #F7F3E8 e tinta #1C1A16 no claro, #1E1C17 e #F2EEE2 no escuro; o player segue o sistema, sem vidro nem gradiente
+2. Verde #0B7A55 no claro e #4FD1A0 no escuro só onde a leitura está: play, anel, sublinhado da frase, opção escolhida
+3. Um só traço verde de 3px com pontas redondas: no anel, sob a frase e sob a opção escolhida; nenhum outro verde
+4. Tempo e títulos em `ui-serif` 600 (15, 17 e 22px); controles em `system-ui` 13px, 600 no rótulo e 400 no corpo
+5. Cantos de 12px na fita, no painel e no cartão, 8px no controle, círculo no play; só a fita tem sombra
+6. Movimento de .2s e .35s em `cubic-bezier(.2, .8, .2, 1)`; nada se move sem pedido, salvo recolher e o fim
 
-**Refuses:** um amarelo ou laranja novo, glifo Unicode ou emoji como ícone, âmbar no foco, sombra em controle interno, mexer no layout da página
+**Refuses:** gradiente, vidro fosco, roxo ou azul-elétrico, amarelo ou laranja de marca-texto, serifa baixada da web, verde fora de onde a leitura está, glifo ou emoji como ícone
 
 ### Tokens
 
-O player é Tinta em sites claros e escuros (Waivers, R20); o que muda com o tom é a página e o par de destaque da Regra do Tom Medido.
+O player segue o `prefers-color-scheme` do sistema, e a página de opções com ele. O destaque na página segue o tom medido do site (Regra do Tom Medido, `lib/tone.ts`), que é independente do sistema.
 
-| Papel | Valor | Token em `lib/tokens.ts` |
-|---|---|---|
-| tinta | #1F2A44 | `--ink` |
-| tinta elevada | #2C3858 | `--ink-2` |
-| tinta acesa | #3A4769 | `--ink-3` |
-| papel | #EEF1F7 | `--paper` |
-| grafite | #A9B3C7 | `--muted` |
-| grafite escuro | #6E7A94 | `--borda` |
-| marca-texto | #FFD84D | `--marca` |
-| âmbar da palavra | #FF9F1C (hover #FFB04A, pressionado #F08A00) | `--ambar`, `--ambar-claro`, `--ambar-fundo` |
-| âmbar tostado | #C05A00 | `--ambar-tostado` |
-| rosa de erro | #FFB4A8 | `--erro` |
-| destaque da palavra | rgba(255, 159, 28, 0.9) | `--palavra` |
-| contorno | rgba(255, 255, 255, 0.12) | `--contorno` |
-| frase, site claro | rgba(255, 216, 77, 0.35) + sublinhado #C05A00 + palavra sublinhada em #1F2A44 | `--destaque` |
-| frase, site escuro | rgba(255, 216, 77, 0.2) + sublinhado #FFD84D + palavra sem sublinhado (transparent) | `--destaque-escuro` |
-| página de amostra (canvas) | clara #FFFFFF com texto #222222; escura #0D1117 com texto #C9D1D9 | só no canvas, para medir o destaque |
+| Papel | Claro | Escuro | Token em `lib/tokens.ts` (hoje) |
+|---|---|---|---|
+| fita | #F7F3E8 | #1E1C17 | `--fita` (`--ink`) |
+| fita 2 | #EBE5D3 | #2A2721 | `--fita-2` (`--ink-2`) |
+| fita 3 | #DDD5BF | #38342C | `--fita-3` (`--ink-3`) |
+| tinta | #1C1A16 | #F2EEE2 | `--tinta` (`--paper`) |
+| apoio | #5C584C | #B3AE9F | `--apoio` (`--muted`) |
+| linha | #8A8470 | #7F7A6B | `--linha` (`--borda`) |
+| verde | #0B7A55 | #4FD1A0 | `--verde` (`--ambar`, `--marca`) |
+| verde, hover | #096B4A | #6FE0B5 | `--verde-claro` (`--ambar-claro`) |
+| verde, pressionado | #075A3E | #38B88A | `--verde-fundo` (`--ambar-fundo`) |
+| sobre o verde | #FFFFFF | #0E1B15 | `--sobre-verde` |
+| erro | #A8321C | #FF9E86 | `--erro` |
+| contorno | rgba(28, 26, 22, .22) | rgba(255, 255, 255, .14) | `--contorno` |
+| sombra da fita | 0 6px 18px rgba(28, 26, 22, .18) | 0 6px 18px rgba(0, 0, 0, .5) | `--sombra` |
+| frase, site claro | faixa rgba(11, 122, 85, .16) e sublinhado de 3px #0B7A55 | | `--destaque` |
+| palavra, site claro | bloco #0B7A55, texto #FFFFFF | | `--palavra` |
+| frase, site escuro | | faixa rgba(79, 209, 160, .2) e sublinhado de 3px #4FD1A0 | `--destaque-escuro` |
+| palavra, site escuro | | bloco #4FD1A0, texto #0E1B15 | `--palavra-escuro` |
+| página de amostra (canvas) | #FFFFFF com texto #222222 | #0D1117 com texto #C9D1D9 | só no canvas, para medir o destaque |
 
-Tipo: 15px/600 título, 13px/600 rótulo de campo, 13px/400 corpo, 11,5px/400 apoio, em `em` a partir do médio do navegador. Raios: 16px, 8px, pílula (e o círculo do play). Espaço entre elementos: 4, 8, 12, 16px; os 2, 3 e 6px dentro de um controle são geometria dele. Movimento: .2s, .3s, .4s em `cubic-bezier(.16, 1, .3, 1)`, fades em `ease-out`; a passada final de .9s anima a cor (Papel → Marca-texto) e o traço (5px → 3px).
+Contraste calculado: tinta/fita 15,66:1 (escuro 14,67:1), apoio/fita 6,40:1 (7,67:1), verde/fita 4,82:1 (8,88:1), sobre o verde 5,34:1 (9,23:1), linha/fita 3,37:1 (3,97:1), erro/fita 6,03:1 (8,50:1). O destaque tem 3,82:1 a 5,34:1 (claro) e 5,98:1 a 10,96:1 (escuro) contra a página, e 3,15:1 e 4,04:1 contra a faixa no pior site de cada tom. A cápsula recolhida ao play fica com opacidade .75, o piso em que o ícone mantém 3,34:1 contra o verde sobre páginas de #FFFFFF a #DADADA.
+
+Tipo: serifa do sistema (`ui-serif`, Iowan Old Style, Palatino, Georgia) 600 em 22/1,2 (título das opções), 17/1,25 (título) e 15/1,3 (tempo); `system-ui` 600 13/1,35 (rótulo), 400 13/1,35 (corpo, com algarismos tabulares) e 400 12/1,35 (apoio, subiu de 11,5px); em `em` a partir do médio do navegador. Forma: 12px, 8px e círculo; espaço de 4, 8, 12 e 16px. Movimento: .2s (estado) e .35s (a fita abre e recolhe); a passada do fim da leitura, de .9s, anda o verde do anel sobre a linha; `prefers-reduced-motion` troca tudo por opacidade.
+
+A voz continua a de hoje, em pt-BR: estado curto na pílula ("Sem texto", até 24 caracteres), o motivo por extenso no cartão, ações com um verbo e seu objeto ("Tentar de novo"), avisos com o caminho de volta.
 
 ### Migração
 
-Feita em 2026-12-15 (passos 1 a 6): as cores moram em `lib/tokens.ts`; o player as usa como custom properties e `lib/highlight-style.ts` gera o `highlight.css` no build (`wxt.config.ts`, hook `build:publicAssets`). `tokens.sh` depois: 0 literais de cor (eram 9); espaço com 51 de 55 usos em 4·8·12·16, e os 2, 3 e 6px que sobram são geometria interna dos controles.
-
-Passo 7, feito em 2026-12-15: o painel Ajustes cede altura para não cobrir a frase lida (`clearSentence` em `lib/viewport.ts`) e esmaece a borda de baixo enquanto ainda rola.
+Ordem do relatório (`report.html`, plano de migração): 1) definir os papéis acima em `lib/tokens.ts` ao lado dos antigos; 2) trocar a cor, o mais usado primeiro (`--paper` 15 usos, `--ink-3` 10, `--muted` 10, `--borda` 9, `--ink-2` 8, `--ink` 6), depois o play e o anel; 3) o destaque em `lib/highlight-style.ts`; 4) a serifa no tempo e nos títulos; 5) raios, a fita recolhida quadrada e o movimento; 6) a página de opções com `color-scheme: light dark`, o badge (#c2410c em `entrypoints/background/index.ts:98`) e `assets/icon.svg`; 7) rodar `tokens.sh` e remover os valores antigos quando chegarem a 0 usos. O resto deste arquivo (frontmatter, Colors, Components, Do's and Don'ts, Waivers R20) ainda descreve a paleta antiga e é reescrito junto com cada passo.
 
 ## Waivers
 
