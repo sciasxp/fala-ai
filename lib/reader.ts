@@ -11,6 +11,7 @@ import { createCard } from './card';
 import { createNeuralEngine } from './neural-engine';
 import { isOnlineVoice } from './online/catalog';
 import { onlineProblem } from './online/openrouter';
+import { onlineSettingsChanged } from './online/settings';
 import type { OnlineCharge } from './online/spend';
 import { createTtsEngine } from './speech-engine';
 import { t, uiLang } from './i18n';
@@ -353,7 +354,7 @@ export function startReader(): void {
     await loadVoices();
     // A chave ou o modelo online mudaram na página de opções: a lista se refaz sem recarregar a página.
     browser.storage.onChanged.addListener((changes, area) => {
-      if (area === 'local' && ('openrouterKey' in changes || 'openrouterModel' in changes)) {
+      if (area === 'local' && onlineSettingsChanged(Object.keys(changes))) {
         void library.loadOnline().then(loadVoices);
       }
     });
