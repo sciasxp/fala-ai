@@ -208,7 +208,7 @@ test('recolhe durante a fala: só o play no anel, esmaecido; abre ao pausar e co
   await expect(gear).toBeHidden();
   await expect(host.getByRole('button', { name: 'Pausar' })).toBeVisible();
   await expect.poll(width).toBeLessThanOrEqual(64); // ao fim da animação
-  await expect.poll(opacity).toBe('0.7');
+  await expect.poll(opacity).toBe('0.75');
   // O anel continua andando recolhido.
   const bar = host.getByRole('progressbar');
   const before = Number(await bar.getAttribute('aria-valuenow'));
