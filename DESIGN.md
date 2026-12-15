@@ -259,6 +259,54 @@ O sublinhado fica deslocado 0,32em para baixo da faixa, encostado no fundo da p�
 - **Don't** dar sombra a controles dentro do player. A profundidade interna é feita por tons de tinta.
 - **Don't** criar um amarelo ou um laranja novos para outra tela.
 
+## Identity
+
+**O Dedo na Linha**, consolidado (craft-ui `identity`, aprovado em 2026-12-15). A identidade abaixo é a que o código já usa; esta seção a fixa e fecha a deriva. Canvas: [design/canvas.html](design/canvas.html).
+
+**Feels:** alguém acompanhando o texto com o dedo enquanto lê em voz alta; calmo, ao lado da página, nunca por cima
+
+1. Base Tinta #1F2A44, camadas #2C3858 e #3A4769; texto Papel #EEF1F7, apoio Grafite #A9B3C7; profundidade por tom, nunca sombra
+2. Âmbar #FF9F1C só no play e na palavra lida; Marca-texto #FFD84D só na frase, no anel e no ícone
+3. Fonte do sistema: título 600 15px, rótulo 600 13px, corpo 400 13px, apoio 400 11,5px; números em tabular-nums
+4. Raios 16px no cartão, 8px no controle, pílula no resto; espaço entre elementos em 4, 8, 12 e 16px
+5. Movimento de .2s a .4s em cubic-bezier(.16, 1, .3, 1), fades em ease-out; nada se move sem pedido, salvo recolher e o fim
+
+**Refuses:** um amarelo ou laranja novo, glifo Unicode ou emoji como ícone, âmbar no foco, sombra em controle interno, mexer no layout da página
+
+### Tokens
+
+O player é Tinta em sites claros e escuros (Waivers, R20); o que muda com o tom é a página e o par de destaque da Regra do Tom Medido.
+
+| Papel | Valor | Token no código |
+|---|---|---|
+| tinta | #1F2A44 | `--ink` |
+| tinta elevada | #2C3858 | `--ink-2` |
+| tinta acesa | #3A4769 | `--ink-3` |
+| papel | #EEF1F7 | `--paper` |
+| grafite | #A9B3C7 | `--muted` |
+| grafite escuro | #6E7A94 | `--borda` |
+| marca-texto | #FFD84D | `--marca` |
+| âmbar da palavra | #FF9F1C (hover #FFB04A, pressionado #F08A00) | `--ambar`, `--ambar-claro`, `--ambar-fundo` |
+| âmbar tostado | #C05A00 | novo token; hoje literal em `public/highlight.css` |
+| rosa de erro | #FFB4A8 | `--erro` |
+| destaque da palavra | rgba(255, 159, 28, 0.9) | novo token; hoje literal em `public/highlight.css` |
+| contorno | rgba(255, 255, 255, 0.12) | `--contorno` |
+| frase, site claro | rgba(255, 216, 77, 0.35) + sublinhado #C05A00 + palavra sublinhada em #1F2A44 | `--destaque` |
+| frase, site escuro | rgba(255, 216, 77, 0.2) + sublinhado #FFD84D + palavra sem sublinhado (transparent) | novo token |
+| página de amostra (canvas) | clara #FFFFFF com texto #222222; escura #0D1117 com texto #C9D1D9 | só no canvas, para medir o destaque |
+
+Tipo: 15px/600 título, 13px/600 rótulo de campo, 13px/400 corpo, 11,5px/400 apoio, em `em` a partir do médio do navegador. Raios: 16px, 8px, pílula (e o círculo do play). Espaço entre elementos: 4, 8, 12, 16px; os 2, 3 e 6px dentro de um controle são geometria dele. Movimento: .2s, .3s, .4s em `cubic-bezier(.16, 1, .3, 1)`, fades em `ease-out`; a passada final de .9s anima a cor (Papel → Marca-texto) e o traço (5px → 3px).
+
+### Migração
+
+1. Uma fonte só para os valores do destaque (os tokens do player mais `ambar-tostado` e `destaque-palavra`), gerando `public/highlight.css`. Nenhuma tela muda.
+2. Cor: trocar os 9 usos literais de `highlight.css` (#1F2A44 ×3, âmbar a 90% ×2, depois os de 1 uso). Destaque na página.
+3. Tipo: `.natural` de 12px para 11,5px. Ajustes.
+4. Forma: botões de download e trilhas de opção em pílula; espaçamento entre elementos em 4·8·12·16 (6 → 4 ou 8, 10 → 12, 14 → 16); padding do cartão 16 16 12. Ajustes, depois cartões e pílula.
+5. Movimento: fades em `ease-out`. Lendo, Fim.
+6. Rodar `tokens.sh` de novo: literais de cor em 0.
+7. Estrutura, a decidir: o painel Ajustes não cobre a frase lida; sinal de que o painel ainda rola.
+
 ## Waivers
 
 Gates de estilo (Reflex) que o Craft UI dispensou nesta superfície, com o motivo.

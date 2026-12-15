@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-canvas>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canvas: Fala Aí</title>
+<script>
+  document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+</script>
+<style>
+  /* Valores por papel. O player é Tinta nos dois tons (DESIGN.md › Waivers R20); o que muda com o tom é a página de
+     terceiros e o par de destaque que a Regra do Tom Medido escolhe para ela. */
+  :root { color-scheme: light;
+    --tinta: #1F2A44; --tinta-elevada: #2C3858; --tinta-acesa: #3A4769; --papel: #EEF1F7; --grafite: #A9B3C7; --grafite-escuro: #6E7A94;
+    --marca-texto: #FFD84D; --ambar-palavra: #FF9F1C; --ambar-claro: #FFB04A; --ambar-fundo: #F08A00; --ambar-tostado: #C05A00; --rosa-erro: #FFB4A8;
+    --destaque-palavra: rgba(255, 159, 28, 0.9); --contorno: rgba(255, 255, 255, 0.12);
+    --pagina: #FFFFFF; --pagina-texto: #222222; --destaque-frase: rgba(255, 216, 77, 0.35); --sublinhado-frase: #C05A00; --sublinhado-palavra: #1F2A44;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --r-cartao: 16px; --r-controle: 8px; --r-pilula: 9999px;
+    --e-1: 4px; --e-2: 8px; --e-3: 12px; --e-4: 16px;
+    --saida: cubic-bezier(.16, 1, .3, 1); --d-curta: .2s; --d-media: .3s; --d-longa: .4s;
+    --flutuacao: 0 10px 30px rgba(15, 22, 40, 0.35), 0 0 0 1px var(--contorno); }
+  [data-theme=dark] { color-scheme: dark;
+    --tinta: #1F2A44; --tinta-elevada: #2C3858; --tinta-acesa: #3A4769; --papel: #EEF1F7; --grafite: #A9B3C7; --grafite-escuro: #6E7A94;
+    --marca-texto: #FFD84D; --ambar-palavra: #FF9F1C; --ambar-claro: #FFB04A; --ambar-fundo: #F08A00; --ambar-tostado: #C05A00; --rosa-erro: #FFB4A8;
+    --pagina: #0D1117; --pagina-texto: #C9D1D9; --destaque-frase: rgba(255, 216, 77, 0.2); --sublinhado-frase: #FFD84D; --sublinhado-palavra: transparent; }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--tinta); color: var(--papel); font: 13px/1.35 var(--font); }
+  header, main { max-width: 1120px; margin: 0 auto; padding: 0 var(--e-4); }
+  header { display: flex; flex-wrap: wrap; gap: var(--e-2) var(--e-4); align-items: baseline; justify-content: space-between; padding-top: 32px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--grafite); margin: 0 0 var(--e-3); }
+  .sub { color: var(--grafite); margin: var(--e-1) 0 0; }
+  #theme { font: inherit; color: var(--papel); background: var(--tinta-elevada); border: 1px solid var(--grafite-escuro); border-radius: var(--r-pilula); padding: 6px var(--e-3); cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--papel); outline-offset: 2px; }
+  .pieces { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--e-4); padding: var(--e-4) 0 48px; }
+  .piece { border: 1px solid var(--tinta-acesa); border-radius: var(--r-cartao); padding: var(--e-4); min-width: 0; }
+  .wide { grid-column: 1 / -1; }
+  .cap { font-size: 12px; color: var(--grafite); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--e-3); align-items: center; }
+  .state { display: grid; gap: var(--e-1); justify-items: start; }
+  #rules p { margin: 0 0 var(--e-2); max-width: 72ch; font-size: 14px; }
+  #rules ol { margin: 0 0 var(--e-2); padding-left: 24px; font-size: 14px; }
+  #rules li { margin-bottom: var(--e-1); }
+
+  .bands { display: flex; height: 56px; border-radius: var(--r-controle); overflow: hidden; border: 1px solid var(--grafite-escuro); }
+  .bands span { background: var(--c); }
+  .roles { list-style: none; padding: 0; margin: var(--e-3) 0 0; display: grid; gap: var(--e-2); }
+  .roles li { display: grid; grid-template-columns: 24px 1fr; gap: var(--e-2); align-items: start; }
+  .roles i { width: 24px; height: 24px; border-radius: 6px; background: var(--c); border: 1px solid var(--grafite-escuro); }
+
+  .family { display: grid; gap: var(--e-1); padding-bottom: var(--e-3); border-bottom: 1px solid var(--tinta-acesa); margin-bottom: var(--e-3); }
+  .family .aa { font-size: 48px; line-height: 52px; }
+  .scale { display: grid; gap: var(--e-3); }
+  .t-title { font-size: 15px; font-weight: 600; }
+  .t-label { font-size: 13px; font-weight: 600; }
+  .t-body { font-size: 13px; }
+  .t-support { font-size: 12px; color: var(--grafite); }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .tiles { display: flex; flex-wrap: wrap; gap: var(--e-3); }
+  .tile { width: 72px; height: 48px; background: var(--tinta-elevada); border: 1px solid var(--grafite-escuro); }
+  .steps { display: flex; align-items: end; gap: var(--e-3); margin-top: var(--e-2); }
+  .steps span { width: var(--s); height: var(--s); background: var(--papel); }
+
+  /* Componentes do player. */
+  button { font: inherit; color: inherit; }
+  .play { all: unset; box-sizing: border-box; width: 44px; height: 44px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--ambar-palavra); color: var(--tinta); cursor: pointer;
+    transition: background-color var(--d-curta) ease-out; }
+  .play:hover, .play.is-hover { background: var(--ambar-claro); }
+  .play:active, .play.is-press { background: var(--ambar-fundo); }
+  .play:focus-visible, .play.is-focus { outline: 2px solid var(--papel); outline-offset: 6px; }
+  .play[aria-disabled=true] { background: var(--tinta-acesa); color: var(--grafite); cursor: default; }
+  .play svg { width: 20px; height: 20px; fill: currentColor; }
+  .ic { all: unset; box-sizing: border-box; width: 32px; height: 32px; border-radius: var(--r-controle); display: inline-grid; place-items: center; color: var(--papel); cursor: pointer; }
+  .ic:hover, .ic.is-hover, .ic[aria-expanded=true] { background: var(--tinta-elevada); }
+  .ic:active, .ic.is-press { background: var(--tinta-acesa); }
+  .ic:focus-visible, .ic.is-focus { outline: 2px solid var(--papel); outline-offset: 2px; }
+  .ic[aria-disabled=true] { color: var(--grafite-escuro); background: none; cursor: default; }
+  .ic svg { width: 18px; height: 18px; fill: currentColor; }
+  .acao { all: unset; box-sizing: border-box; padding: 6px var(--e-3); border-radius: var(--r-pilula); background: var(--tinta-elevada); border: 1px solid var(--grafite-escuro); color: var(--papel); cursor: pointer; }
+  .acao:hover, .acao.is-hover { background: var(--tinta-acesa); }
+  .acao:active, .acao.is-press { background: var(--tinta-acesa); }
+  .acao:focus-visible, .acao.is-focus { outline: 2px solid var(--papel); outline-offset: 2px; }
+  .pill { display: flex; align-items: center; gap: var(--e-1); width: 316px; max-width: 100%; height: 64px; padding: var(--e-1) var(--e-1) var(--e-1) var(--e-2); border-radius: var(--r-pilula); background: var(--tinta); box-shadow: var(--flutuacao); }
+  .pill .ic:first-child { margin-right: var(--e-2); }
+  .st { flex: 1; min-width: 0; padding: 0 var(--e-2) 0 var(--e-1); text-align: right; font-variant-numeric: tabular-nums; }
+  .st.quiet { color: var(--grafite); }
+  .ring { position: relative; flex: none; width: 56px; height: 56px; display: grid; place-items: center; }
+  .ring > svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 3; }
+  .ring .bg { stroke: var(--grafite-escuro); }
+  .ring .fg { stroke: var(--marca-texto); stroke-linecap: round; }
+  .cartao { position: relative; width: 316px; max-width: 100%; padding: var(--e-4) var(--e-4) var(--e-3); border-radius: var(--r-cartao); background: var(--tinta); box-shadow: var(--flutuacao); }
+  .cartao p { margin: 0 0 var(--e-3); }
+  .cartao .erro { color: var(--rosa-erro); }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border: 1px solid var(--grafite-escuro); border-radius: var(--r-pilula); width: 284px; max-width: 100%; }
+  .seg button { all: unset; min-height: 28px; display: grid; place-items: center; border-radius: var(--r-pilula); cursor: pointer; font-variant-numeric: tabular-nums; }
+  .seg button:hover { background: var(--tinta-elevada); }
+  .seg button:focus-visible { outline: 2px solid var(--papel); outline-offset: 2px; }
+  .seg button[aria-checked=true] { background: var(--papel); color: var(--tinta); font-weight: 600; }
+  select { font: inherit; color: var(--papel); background: var(--tinta-elevada); border: 1px solid var(--grafite-escuro); border-radius: var(--r-controle); padding: 6px var(--e-2); width: 284px; max-width: 100%; color-scheme: dark; }
+  .lbl { display: block; font-weight: 600; margin: var(--e-3) 0 var(--e-1); }
+  .pagina { background: var(--pagina); color: var(--pagina-texto); border-radius: var(--r-controle); padding: var(--e-4); font: 19px/1.65 Georgia, serif; }
+  .pagina p { margin: 0; }
+  .hl-s { background: var(--destaque-frase); text-decoration: underline 3px var(--sublinhado-frase); text-underline-offset: .32em; }
+  .hl-w { background: var(--destaque-palavra); color: var(--tinta); text-decoration: underline 3px var(--sublinhado-palavra); text-underline-offset: .32em; }
+
+  .voice { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--e-3); }
+  .voice li { display: grid; gap: 2px; }
+  .voice .never { color: var(--grafite); text-decoration: line-through; }
+
+  .assinatura { display: grid; gap: var(--e-4); }
+  .app { width: 316px; max-width: 100%; display: grid; gap: var(--e-3); }
+  .app .linha { display: flex; align-items: center; gap: var(--e-3); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM19 6v12a1 1 0 0 1-1.55.83l-8.8-6a1 1 0 0 1 0-1.66l8.8-6A1 1 0 0 1 19 6z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM5 6v12a1 1 0 0 0 1.55.83l8.8-6a1 1 0 0 0 0-1.66l-8.8-6A1 1 0 0 0 5 6z"/></symbol>
+  <symbol id="i-set" viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.2 1.6 2 3.4 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></symbol>
+</svg>
+<header>
+  <div>
+    <h1>Canvas: Fala Aí</h1>
+    <p class="sub">O Dedo na Linha · consolidado · perfil web · aprovado em 2026-12-15 · construa a partir destes valores, regras e peças</p>
+  </div>
+  <button id="theme" type="button" aria-label="Alternar página clara e escura">Página clara / escura</button>
+</header>
+<main class="pieces">
+
+<section id="rules" class="piece wide" data-piece="rules">
+  <h2>Regras</h2>
+  <p class="feels"><b>Feels:</b> alguém acompanhando o texto com o dedo enquanto lê em voz alta; calmo, ao lado da página, nunca por cima</p>
+  <ol class="rules">
+    <li>Base Tinta #1F2A44, camadas #2C3858 e #3A4769; texto Papel #EEF1F7, apoio Grafite #A9B3C7; profundidade por tom, nunca sombra</li>
+    <li>Âmbar #FF9F1C só no play e na palavra lida; Marca-texto #FFD84D só na frase, no anel e no ícone</li>
+    <li>Fonte do sistema: título 600 15px, rótulo 600 13px, corpo 400 13px, apoio 400 11,5px; números em tabular-nums</li>
+    <li>Raios 16px no cartão, 8px no controle, pílula no resto; espaço entre elementos em 4, 8, 12 e 16px</li>
+    <li>Movimento de .2s a .4s em cubic-bezier(.16, 1, .3, 1), fades em ease-out; nada se move sem pedido, salvo recolher e o fim</li>
+  </ol>
+  <p class="refuses"><b>Refuses:</b> um amarelo ou laranja novo, glifo Unicode ou emoji como ícone, âmbar no foco, sombra em controle interno, mexer no layout da página</p>
+</section>
+
+<section id="palette" class="piece wide" data-piece="palette">
+  <h2>Paleta</h2>
+  <div class="bands" role="img" aria-label="Papéis de cor pela parte dos usos">
+    <span style="--c:var(--papel);flex:10"></span><span style="--c:var(--tinta);flex:8"></span><span style="--c:var(--tinta-acesa);flex:8"></span><span style="--c:var(--grafite-escuro);flex:7"></span>
+    <span style="--c:var(--grafite);flex:7"></span><span style="--c:var(--tinta-elevada);flex:6"></span><span style="--c:var(--ambar-palavra);flex:5"></span><span style="--c:var(--marca-texto);flex:6"></span>
+    <span style="--c:var(--ambar-tostado);flex:1"></span><span style="--c:var(--rosa-erro);flex:1"></span>
+  </div>
+  <p class="cap">Faixas pela parte dos usos em tokens.tsv, contando os 9 literais de highlight.css no token que eles copiam (o estado depois da migração). O âmbar soma o play, seus dois estados e a palavra; o marca-texto soma o anel e a faixa da frase.</p>
+  <ul class="roles">
+    <li data-text><i style="--c:var(--papel)"></i><span><b>papel</b> #EEF1F7 · <code>--paper</code> · texto e ícones do player, opção escolhida, foco</span></li>
+    <li data-text><i style="--c:var(--tinta)"></i><span><b>tinta</b> #1F2A44 · <code>--ink</code> · fundo do player; texto sobre âmbar e sobre papel</span></li>
+    <li><i style="--c:var(--tinta-elevada)"></i><span><b>tinta elevada</b> #2C3858 · <code>--ink-2</code> · seletores, botões do cartão, hover</span></li>
+    <li><i style="--c:var(--tinta-acesa)"></i><span><b>tinta acesa</b> #3A4769 · <code>--ink-3</code> · pressionado, fios, play desativado</span></li>
+    <li data-text><i style="--c:var(--grafite)"></i><span><b>grafite</b> #A9B3C7 · <code>--muted</code> · apoio e estados curtos, 6,76:1 sobre a tinta</span></li>
+    <li><i style="--c:var(--grafite-escuro)"></i><span><b>grafite escuro</b> #6E7A94 · <code>--borda</code> · contornos e trilho do anel, 3,30:1 sobre a tinta</span></li>
+    <li><i style="--c:var(--ambar-palavra)"></i><span><b>âmbar da palavra</b> #FF9F1C (hover #FFB04A, pressionado #F08A00) · <code>--ambar</code> · o play; a palavra a 90%</span></li>
+    <li><i style="--c:var(--marca-texto)"></i><span><b>marca-texto</b> #FFD84D · <code>--marca</code> · o anel; a frase a 35% (20% em página escura) e seu sublinhado na escura</span></li>
+    <li><i style="--c:var(--ambar-tostado)"></i><span><b>âmbar tostado</b> #C05A00 · token novo, hoje literal em highlight.css · o sublinhado da frase em página clara</span></li>
+    <li data-text><i style="--c:var(--rosa-erro)"></i><span><b>rosa de erro</b> #FFB4A8 · <code>--erro</code> · mensagens de erro no cartão, 8,38:1 sobre a tinta</span></li>
+  </ul>
+</section>
+
+<section id="type" class="piece" data-piece="type">
+  <h2>Tipo</h2>
+  <div class="family"><span class="aa">Aa</span><span>abcdefghijklmnopqrstuvwxyz 0123456789</span><span class="cap">-apple-system, BlinkMacSystemFont, Segoe UI, system-ui · tudo; tamanhos em em a partir do médio do navegador</span></div>
+  <div class="scale">
+    <div><div class="t-title">Ajustes</div><span class="cap">título · 600 · 15/20 · 0</span></div>
+    <div><div class="t-label">Velocidade</div><span class="cap">rótulo de campo · 600 · 13/18 · 0</span></div>
+    <div><div class="t-body num">Falta &lt; 1 min</div><span class="cap">corpo · 400 · 13/18 · 0 · algarismos tabulares</span></div>
+    <div><div class="t-support">Perdeu uma frase? ⌥-clique nela para ler dali.</div><span class="cap">apoio · 400 · 11,5/15,5 · 0 (mostrado a 12px no canvas)</span></div>
+  </div>
+</section>
+
+<section id="shape" class="piece" data-piece="shape">
+  <h2>Forma</h2>
+  <div class="tiles">
+    <div class="state"><div class="tile" style="border-radius:var(--r-cartao)"></div><span class="cap">16px, cartão</span></div>
+    <div class="state"><div class="tile" style="border-radius:var(--r-controle)"></div><span class="cap">8px, controle</span></div>
+    <div class="state"><div class="tile" style="border-radius:var(--r-pilula);height:32px"></div><span class="cap">pílula, cápsula e botões</span></div>
+  </div>
+  <p class="cap">Espaço entre elementos 4 · 8 · 12 · 16; os 2, 3 e 6px dentro de um controle são geometria dele (alturas de 28 e 32px).</p>
+  <div class="steps" role="img" aria-label="Escala de espaçamento">
+    <span style="--s:var(--e-1)"></span><span style="--s:var(--e-2)"></span><span style="--s:var(--e-3)"></span><span style="--s:var(--e-4)"></span>
+  </div>
+</section>
+
+<section id="components" class="piece wide" data-piece="components">
+  <h2>Componentes</h2>
+  <div class="row">
+    <div class="state"><button class="play" type="button" aria-label="Reproduzir"><svg><use href="#i-play"/></svg></button><span class="cap">play</span></div>
+    <div class="state"><button class="play is-hover" type="button" tabindex="-1" aria-label="Reproduzir"><svg><use href="#i-play"/></svg></button><span class="cap">hover</span></div>
+    <div class="state"><button class="play is-press" type="button" tabindex="-1" aria-label="Reproduzir"><svg><use href="#i-play"/></svg></button><span class="cap">pressionado</span></div>
+    <div class="state"><button class="play is-focus" type="button" tabindex="-1" aria-label="Reproduzir"><svg><use href="#i-play"/></svg></button><span class="cap">foco (6px, fora do anel)</span></div>
+    <div class="state"><button class="play" type="button" tabindex="-1" aria-disabled="true" aria-label="Reproduzir"><svg><use href="#i-play"/></svg></button><span class="cap">desativado</span></div>
+    <div class="state"><button class="ic" type="button" aria-label="Ajustes"><svg><use href="#i-set"/></svg></button><span class="cap">ícone</span></div>
+    <div class="state"><button class="ic is-hover" type="button" tabindex="-1" aria-label="Ajustes"><svg><use href="#i-set"/></svg></button><span class="cap">hover / aberto</span></div>
+    <div class="state"><button class="ic is-press" type="button" tabindex="-1" aria-label="Ajustes"><svg><use href="#i-set"/></svg></button><span class="cap">pressionado</span></div>
+    <div class="state"><button class="ic" type="button" tabindex="-1" aria-disabled="true" aria-label="Próxima frase"><svg><use href="#i-next"/></svg></button><span class="cap">desativado</span></div>
+  </div>
+  <div class="pieces" style="padding-bottom:0">
+    <div class="state" style="gap:var(--e-3)">
+      <div class="pill"><button class="ic" type="button" aria-label="Fechar e parar a leitura"><svg><use href="#i-close"/></svg></button><button class="ic" type="button" aria-label="Ajustes"><svg><use href="#i-set"/></svg></button><span class="st">Falta &lt; 1 min</span><button class="ic" type="button" aria-label="Frase anterior"><svg><use href="#i-prev"/></svg></button><button class="ic" type="button" aria-label="Próxima frase"><svg><use href="#i-next"/></svg></button>
+        <span class="ring"><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="bg" cx="28" cy="28" r="26"/><circle class="fg" cx="28" cy="28" r="26" stroke-dasharray="163.4" stroke-dashoffset="110"/></svg><button class="play" type="button" aria-label="Pausar"><svg><use href="#i-pause"/></svg></button></span></div>
+      <div class="pill"><button class="ic" type="button" aria-label="Fechar e parar a leitura"><svg><use href="#i-close"/></svg></button><button class="ic" type="button" aria-label="Ajustes"><svg><use href="#i-set"/></svg></button><span class="st quiet">Sem texto</span><button class="ic" type="button" aria-disabled="true" aria-label="Frase anterior"><svg><use href="#i-prev"/></svg></button><button class="ic" type="button" aria-disabled="true" aria-label="Próxima frase"><svg><use href="#i-next"/></svg></button>
+        <span class="ring"><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="bg" cx="28" cy="28" r="26"/></svg><button class="play" type="button" aria-disabled="true" aria-label="Reproduzir"><svg><use href="#i-play"/></svg></button></span></div>
+    </div>
+    <div class="state" style="gap:var(--e-3)">
+      <div class="cartao"><p class="erro">Selecione um trecho de texto da página.</p><button class="acao" type="button">Ler a página toda</button></div>
+      <div class="cartao"><p>Perdeu uma frase? ⌥-clique nela para ler dali.</p><div class="row"><button class="acao" type="button">Entendi</button><button class="acao is-hover" type="button" tabindex="-1">Entendi</button><button class="acao is-focus" type="button" tabindex="-1">Entendi</button></div></div>
+    </div>
+    <div class="state">
+      <label class="lbl" for="voz">Voz</label><select id="voz"><option>Mostrar vozes de outros idiomas…</option></select>
+      <span class="lbl" id="vel">Velocidade</span>
+      <div class="seg" role="radiogroup" aria-labelledby="vel"><button role="radio" aria-checked="false" type="button">0,75×</button><button role="radio" aria-checked="true" type="button">1×</button><button role="radio" aria-checked="false" type="button">1,25×</button><button role="radio" aria-checked="false" type="button">1,5×</button><button role="radio" aria-checked="false" type="button">2×</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="voice" class="piece" data-piece="voice">
+  <h2>Voz</h2>
+  <ul class="voice">
+    <li><q class="say">Sem texto</q> <q class="never">Não há texto selecionado na página</q><span class="cap">pílula: o estado em até 24 caracteres; o motivo vai no cartão, uma vez</span></li>
+    <li><q class="say">Selecione um trecho de texto da página.</q> <q class="never">Erro: seleção vazia</q><span class="cap">erro: o que fazer, em frase inteira, sem código</span></li>
+    <li><q class="say">Ler a página toda</q> <q class="never">OK</q><span class="cap">ação: o verbo do que acontece, sem exclamação</span></li>
+    <li><q class="say">1,25×</q> <q class="never">1.25x</q><span class="cap">números no separador do idioma, com ×</span></li>
+  </ul>
+</section>
+
+<section id="signature" class="piece" data-piece="signature">
+  <h2>Assinatura</h2>
+  <div class="assinatura">
+    <div class="pagina"><p><span class="hl-s">O sol brilhava sobre o lago quando as <span class="hl-w">primeiras</span> famílias chegaram.</span> As crianças corriam entre as árvores.</p></div>
+    <span class="ring" role="img" aria-label="Anel de progresso em marca-texto"><svg viewBox="0 0 56 56"><circle class="bg" cx="28" cy="28" r="26"/><circle class="fg" cx="28" cy="28" r="26" stroke-dasharray="163.4" stroke-dashoffset="60"/></svg></span>
+  </div>
+  <p class="cap">O dedo na linha: a faixa de marca-texto na frase, com o sublinhado medido pelo tom da página (tostado no claro, marca-texto no escuro), a palavra em âmbar com texto em tinta, e o mesmo amarelo no anel em volta do play. Alterne a página clara e escura.</p>
+</section>
+
+<section id="application" class="piece" data-piece="application">
+  <h2>Aplicação</h2>
+  <div class="cartao app" role="dialog" aria-labelledby="app-t">
+    <span class="t-title" id="app-t">Fala Aí</span>
+    <span>Lê em voz alta o texto da página, destacando cada palavra.</span>
+    <div class="linha"><button class="play" type="button" aria-label="Ler esta página"><svg><use href="#i-play"/></svg></button><span class="t-label">Ler esta página</span></div>
+    <div class="row"><button class="acao" type="button">Ler seleção</button><button class="acao" type="button">Ler a partir daqui</button></div>
+  </div>
+  <p class="cap">Um popup do ícone da barra, que o app não tem: só valores e regras do canvas, textos do catálogo (<code>public/_locales/pt_BR</code>).</p>
+</section>
+
+</main>
+<script>
+  document.getElementById('theme').addEventListener('click', () => {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  });
+</script>
+</body>
+</html>
