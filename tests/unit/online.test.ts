@@ -43,8 +43,10 @@ describe('catálogo online', () => {
     expect(onlineModel(GEMINI).id).toBe(GEMINI);
   });
 
-  it('só o Gemini pede PCM; os outros, mp3', () => {
-    expect(OPENROUTER_MODELS.map((m) => [m.id, m.format])).toEqual([[MAI, 'mp3'], [GEMINI, 'pcm'], [FISH, 'mp3']]);
+  it('o Gemini e o HeyGen pedem PCM; os outros, mp3', () => {
+    expect(OPENROUTER_MODELS.map((m) => [m.id, m.format])).toEqual([
+      [MAI, 'mp3'], [GEMINI, 'pcm'], [FISH, 'mp3'], ['heygen/heygen-voice-1-turbo:free', 'pcm'],
+    ]);
   });
 
   it('título: o nome da voz do MAI sem locale nem modelo; o do Gemini como é; o do modelo quando ele não tem vozes', () => {

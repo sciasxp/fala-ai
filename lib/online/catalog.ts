@@ -11,7 +11,7 @@ export const ONLINE_PREFIX = 'online:';
 export const isOnlineVoice = (voiceName: string) => voiceName.startsWith(ONLINE_PREFIX);
 
 export type OnlineProvider = 'openrouter';
-/** O áudio que o modelo devolve: mp3, ou PCM cru de 16 bits (o Gemini só fala PCM). */
+/** O áudio que o modelo devolve: mp3, ou PCM cru de 16 bits (o Gemini e o HeyGen só falam PCM). */
 export type AudioFormat = 'mp3' | 'pcm';
 
 export interface OnlineModel {
@@ -58,6 +58,16 @@ export const OPENROUTER_MODELS: OnlineModel[] = [
     free: true,
     format: 'mp3',
     voices: [{ id: '' }],
+  },
+  {
+    // Como o Gemini, só fala PCM; a taxa (44,1 kHz) vem no Content-Type.
+    id: 'heygen/heygen-voice-1-turbo:free',
+    label: 'HeyGen Voice 1 Turbo',
+    vendor: 'HeyGen',
+    free: true,
+    format: 'pcm',
+    voices: ['nadine', 'tabitha', 'bram', 'gareth', 'noelle', 'meredith', 'sabrina', 'lucian', 'weston', 'vincent']
+      .map((id) => ({ id })),
   },
 ];
 
