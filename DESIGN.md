@@ -49,7 +49,7 @@ components:
     backgroundColor: "{colors.tinta-caneta}"
     textColor: "{colors.papel}"
     rounded: "{rounded.painel}"
-    padding: "14px 16px 12px"
+    padding: "16px 16px 12px"
     width: "min(calc(218px + 7.54em), calc(100vw - 32px))"
   button-play:
     backgroundColor: "{colors.ambar-palavra}"
@@ -231,7 +231,7 @@ Este e o recolhimento da cápsula durante a fala são os únicos movimentos não
 - **Anel** em volta do play (raio 26 numa caixa de 56, traço de 3px): trilho em Grafite Escuro (3,3:1 contra a tinta), preenchimento em Marca-texto Amarelo. Para leitores de tela é uma barra de progresso com o texto "Frase N de M", irmã do play (nunca mãe dele: dentro de um progressbar o botão não seria anunciado).
 
 ### Destaque no texto
-Dois tons, escolhidos frase a frase pela Regra do Tom Medido (`public/highlight.css`). Os números foram medidos sobre branco, creme e cinzas claros, e sobre preto, #1E1E1E, #0D1117, #2B2B2B e #333A45.
+Dois tons, escolhidos frase a frase pela Regra do Tom Medido (`lib/highlight-style.ts`, que o build grava como `highlight.css`). Os números foram medidos sobre branco, creme e cinzas claros, e sobre preto, #1E1E1E, #0D1117, #2B2B2B e #333A45.
 
 | | Site claro | Site escuro |
 |---|---|---|
@@ -277,7 +277,7 @@ O sublinhado fica deslocado 0,32em para baixo da faixa, encostado no fundo da p�
 
 O player é Tinta em sites claros e escuros (Waivers, R20); o que muda com o tom é a página e o par de destaque da Regra do Tom Medido.
 
-| Papel | Valor | Token no código |
+| Papel | Valor | Token em `lib/tokens.ts` |
 |---|---|---|
 | tinta | #1F2A44 | `--ink` |
 | tinta elevada | #2C3858 | `--ink-2` |
@@ -287,25 +287,21 @@ O player é Tinta em sites claros e escuros (Waivers, R20); o que muda com o tom
 | grafite escuro | #6E7A94 | `--borda` |
 | marca-texto | #FFD84D | `--marca` |
 | âmbar da palavra | #FF9F1C (hover #FFB04A, pressionado #F08A00) | `--ambar`, `--ambar-claro`, `--ambar-fundo` |
-| âmbar tostado | #C05A00 | novo token; hoje literal em `public/highlight.css` |
+| âmbar tostado | #C05A00 | `--ambar-tostado` |
 | rosa de erro | #FFB4A8 | `--erro` |
-| destaque da palavra | rgba(255, 159, 28, 0.9) | novo token; hoje literal em `public/highlight.css` |
+| destaque da palavra | rgba(255, 159, 28, 0.9) | `--palavra` |
 | contorno | rgba(255, 255, 255, 0.12) | `--contorno` |
 | frase, site claro | rgba(255, 216, 77, 0.35) + sublinhado #C05A00 + palavra sublinhada em #1F2A44 | `--destaque` |
-| frase, site escuro | rgba(255, 216, 77, 0.2) + sublinhado #FFD84D + palavra sem sublinhado (transparent) | novo token |
+| frase, site escuro | rgba(255, 216, 77, 0.2) + sublinhado #FFD84D + palavra sem sublinhado (transparent) | `--destaque-escuro` |
 | página de amostra (canvas) | clara #FFFFFF com texto #222222; escura #0D1117 com texto #C9D1D9 | só no canvas, para medir o destaque |
 
 Tipo: 15px/600 título, 13px/600 rótulo de campo, 13px/400 corpo, 11,5px/400 apoio, em `em` a partir do médio do navegador. Raios: 16px, 8px, pílula (e o círculo do play). Espaço entre elementos: 4, 8, 12, 16px; os 2, 3 e 6px dentro de um controle são geometria dele. Movimento: .2s, .3s, .4s em `cubic-bezier(.16, 1, .3, 1)`, fades em `ease-out`; a passada final de .9s anima a cor (Papel → Marca-texto) e o traço (5px → 3px).
 
 ### Migração
 
-1. Uma fonte só para os valores do destaque (os tokens do player mais `ambar-tostado` e `destaque-palavra`), gerando `public/highlight.css`. Nenhuma tela muda.
-2. Cor: trocar os 9 usos literais de `highlight.css` (#1F2A44 ×3, âmbar a 90% ×2, depois os de 1 uso). Destaque na página.
-3. Tipo: `.natural` de 12px para 11,5px. Ajustes.
-4. Forma: botões de download e trilhas de opção em pílula; espaçamento entre elementos em 4·8·12·16 (6 → 4 ou 8, 10 → 12, 14 → 16); padding do cartão 16 16 12. Ajustes, depois cartões e pílula.
-5. Movimento: fades em `ease-out`. Lendo, Fim.
-6. Rodar `tokens.sh` de novo: literais de cor em 0.
-7. Estrutura, a decidir: o painel Ajustes não cobre a frase lida; sinal de que o painel ainda rola.
+Feita em 2026-12-15 (passos 1 a 6): as cores moram em `lib/tokens.ts`; o player as usa como custom properties e `lib/highlight-style.ts` gera o `highlight.css` no build (`wxt.config.ts`, hook `build:publicAssets`). `tokens.sh` depois: 0 literais de cor (eram 9); espaço com 51 de 55 usos em 4·8·12·16, e os 2, 3 e 6px que sobram são geometria interna dos controles.
+
+Pendente, a decidir: o painel Ajustes não cobrir a frase lida; um sinal de que o painel ainda rola.
 
 ## Waivers
 

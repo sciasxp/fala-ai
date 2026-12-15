@@ -5,6 +5,7 @@
 
 import type { CardMessage } from './card';
 import { t, uiLang } from './i18n';
+import { COLOR_TOKENS } from './tokens';
 import type { ModelId } from './neural/catalog';
 import type { DownloadState } from './voice-library';
 import { isQuality, voiceLabel, type GroupedVoices, type VoiceGroup } from './voices';
@@ -91,12 +92,7 @@ const STYLE = `
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .dock ::selection { background: var(--destaque); }
 
-  .dock {
-    --ink: #1F2A44; --ink-2: #2C3858; --ink-3: #3A4769;
-    --paper: #EEF1F7; --muted: #A9B3C7; --borda: #6E7A94; --marca: #FFD84D; --ambar: #FF9F1C; --erro: #FFB4A8;
-    --ambar-claro: #FFB04A; --ambar-fundo: #F08A00;
-    --destaque: rgba(255, 216, 77, .35); /* destaque-frase: o mesmo marca-texto da página */
-    --contorno: rgba(255, 255, 255, .12); /* o fio claro de 1px que garante a borda sobre sites escuros */
+  .dock {${COLOR_TOKENS}
     --saida: cubic-bezier(.16, 1, .3, 1); /* saída suave: chega rápido e assenta devagar */
     --float: 0 10px 30px rgba(15, 22, 40, .35), 0 0 0 1px var(--contorno);
     position: fixed; right: 16px; bottom: 16px; z-index: 2147483647;
@@ -127,14 +123,14 @@ const STYLE = `
   .ring.done .fg { animation: fala-sweep .9s var(--saida); }
   @keyframes fala-sweep { 0% { stroke: var(--paper); stroke-width: 5; } 100% { stroke: var(--marca); stroke-width: 3; } }
   /* Até duas linhas: "Preparando a leitura…" cabe ao lado dos quatro botões sem a pílula crescer. */
-  .status { flex: 1; min-width: 0; padding: 0 4px 0 6px; font-variant-numeric: tabular-nums; text-wrap: balance;
+  .status { flex: 1; min-width: 0; padding: 0 4px 0 8px; font-variant-numeric: tabular-nums; text-wrap: balance;
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .status.quiet { color: var(--muted); }
 
   /* À direita a pílula espelha: o play fica na ponta do canto, no mesmo lugar recolhida ou aberta, e um segundo clique
      depois de pausar cai de novo nele (não no ✕). O Tab segue a ordem do DOM: do canto para dentro, nos dois lados. */
   .dock:not(.left) .pill { flex-direction: row-reverse; padding: 4px 4px 4px 8px; }
-  .dock:not(.left) .status { padding: 0 6px 0 4px; text-align: right; }
+  .dock:not(.left) .status { padding: 0 8px 0 4px; text-align: right; }
   .dock:not(.left) .card.settings::after { right: auto; left: 60px; }
   .dock:not(.left) .card.message::after { left: auto; right: 26px; }
 
@@ -148,11 +144,11 @@ const STYLE = `
   .dock > * { pointer-events: auto; }
   .pill, .status, .pill > .icon {
     transition: width .4s var(--saida), padding .4s var(--saida), margin .4s var(--saida),
-      gap .4s var(--saida), flex .4s var(--saida), opacity .3s ease;
+      gap .4s var(--saida), flex .4s var(--saida), opacity .3s ease-out;
   }
   /* O ✕ encerra a leitura: um respiro o separa do ⚙ ao lado, para um clique no ajuste não fechar o player. */
-  .dock:not(.left) .pill > .close { margin-right: 6px; }
-  .dock.left .pill > .close { margin-left: 6px; }
+  .dock:not(.left) .pill > .close { margin-right: 8px; }
+  .dock.left .pill > .close { margin-left: 8px; }
   .dock.collapsed .pill { width: 64px; padding: 4px; gap: 0; opacity: .7; }
   .dock.collapsed .status, .dock.collapsed .pill > .icon { flex: 0 0 0; width: 0; padding: 0; overflow: hidden; opacity: 0; }
   .dock.collapsed .pill > .close { margin: 0; }
@@ -182,7 +178,7 @@ const STYLE = `
 
   /* Cartões que sobem da pílula: Ajustes, fim da leitura e erros. */
   .card {
-    position: relative; width: 100%; box-sizing: border-box; padding: 14px 16px 12px;
+    position: relative; width: 100%; box-sizing: border-box; padding: 16px 16px 12px;
     border-radius: 16px; background: var(--ink); box-shadow: var(--float);
   }
   /* Setinha apontando para o botão que abriu o cartão (Ajustes) ou para o play (avisos). */
@@ -197,7 +193,7 @@ const STYLE = `
   @media (prefers-reduced-motion: no-preference) {
     @starting-style { .card.settings { transform: translateY(6px) scale(.96); } }
   }
-  .scroll { box-sizing: border-box; padding: 14px 16px 12px; border-radius: inherit; overflow-y: auto;
+  .scroll { box-sizing: border-box; padding: 16px 16px 12px; border-radius: inherit; overflow-y: auto;
     overscroll-behavior: contain; max-height: calc(100vh - 44px - var(--pill-h, 64px)); max-height: calc(100dvh - 44px - var(--pill-h, 64px));
     scrollbar-width: thin; scrollbar-color: var(--borda) transparent; }
   .card::after {
@@ -207,40 +203,40 @@ const STYLE = `
   .card.settings::after { right: 60px; } /* centro a 66px da borda: o centro do ⚙ */
   .card.message::after { left: 26px; }
   h2 { all: unset; display: block; font-size: 1.154em; font-weight: 600; margin-bottom: 4px; } /* 15px no padrão */
-  .label { display: block; font-weight: 600; margin: 10px 0 6px; }
+  .label { display: block; font-weight: 600; margin: 12px 0 4px; }
   select {
     width: 100%; font: inherit; color: var(--paper); background: var(--ink-2);
     border: 1px solid var(--borda); border-radius: 8px; padding: 6px 8px; cursor: pointer;
   }
   select:hover { background: var(--ink-3); }
-  .tip { all: unset; display: block; margin-top: 6px; color: var(--muted); font-size: .885em; text-wrap: pretty; } /* 11,5px */
-  .natural { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: .923em; /* 12px */
+  .tip { all: unset; display: block; margin-top: 4px; color: var(--muted); font-size: .885em; text-wrap: pretty; } /* 11,5px */
+  .natural { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: .885em; /* 11,5px */
     font-variant-numeric: tabular-nums; }
   .natural { flex-wrap: wrap; }
   .natural span { flex: 1 1 100%; min-width: 0; }
-  .natural .models { display: flex; flex-wrap: wrap; gap: 6px; }
-  .natural button { padding: 4px 12px; border-radius: 16px; background: var(--ink-2); border: 1px solid var(--borda);
+  .natural .models { display: flex; flex-wrap: wrap; gap: 8px; }
+  .natural button { padding: 4px 12px; border-radius: 9999px; background: var(--ink-2); border: 1px solid var(--borda);
     color: var(--paper); }
   .natural button:hover { background: var(--ink-3); }
   /* As opções quebram em duas linhas quando o texto cresce ou a janela é estreita: sem isso elas se sobrepõem. */
-  .speeds { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.6em, 1fr)); gap: 2px; padding: 3px; border: 1px solid var(--borda); border-radius: 16px; }
+  .speeds { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.6em, 1fr)); gap: 2px; padding: 3px; border: 1px solid var(--borda); border-radius: 9999px; }
   .speeds button { min-height: 28px; border-radius: 9999px; font-variant-numeric: tabular-nums; }
   .speeds button:hover { background: var(--ink-2); }
   /* O escolhido é Papel: o âmbar fica só no play e na palavra lida (A Regra do Dedo na Linha). */
   .speeds button[aria-checked="true"] { background: var(--paper); color: var(--ink); font-weight: 600; }
-  h3 { all: unset; display: block; margin: 14px -16px 0; padding: 10px 16px 0; border-top: 1px solid var(--ink-3);
+  h3 { all: unset; display: block; margin: 16px -16px 0; padding: 12px 16px 0; border-top: 1px solid var(--ink-3);
     font-weight: 600; color: var(--muted); }
   .volume { display: block; width: 100%; margin: 0; accent-color: var(--paper); cursor: pointer; }
-  .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; cursor: pointer; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; cursor: pointer; }
   .check input { margin: 0; flex: none; width: 1.23em; height: 1.23em; accent-color: var(--paper); cursor: pointer; }
   .text-btn { display: block; margin: 12px auto 0; padding: 4px 8px; border-radius: 8px; color: var(--muted); }
   .text-btn:hover { color: var(--paper); background: var(--ink-2); }
-  .keys { all: unset; display: block; margin: 10px -16px -12px; padding: 8px 16px 10px; border-top: 1px solid var(--ink-3);
+  .keys { all: unset; display: block; margin: 12px -16px -12px; padding: 8px 16px 12px; border-top: 1px solid var(--ink-3);
     color: var(--muted); font-size: .885em; text-wrap: balance; } /* 11,5px */
   .keys span { white-space: nowrap; } /* cada atalho inteiro numa linha: a quebra só cai entre um e outro */
   .message p { all: unset; display: block; }
   .message.error p { color: var(--erro); }
-  .message .action { margin-top: 10px; padding: 6px 12px; border-radius: 9999px; background: var(--ink-2);
+  .message .action { margin-top: 12px; padding: 6px 12px; border-radius: 9999px; background: var(--ink-2);
     border: 1px solid var(--borda); }
   .message .action:hover { background: var(--ink-3); }
   .message .action:not([hidden]) ~ .action { margin-left: 8px; }

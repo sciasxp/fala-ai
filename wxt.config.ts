@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'wxt';
+import { HIGHLIGHT_CSS } from './lib/highlight-style';
 
 /**
  * O espeak-phonemizer, se não acha os dados no caminho dado como texto, busca tudo (inclusive o .wasm) no jsDelivr.
@@ -63,4 +64,11 @@ export default defineConfig({
   // O worker do ORT precisa ser módulo: o ORT acha o .wasm por import.meta.url. O Vite empacota esse .wasm e os do
   // espeak como assets da extensão: nada vem de CDN, que a Chrome Web Store proíbe para código.
   vite: () => ({ worker: { format: 'es' }, plugins: [noEspeakCdn()] }),
+  // O highlight.css sai dos tokens (lib/highlight-style.ts): as cores do destaque e do player têm uma fonte só. Fica um
+  // arquivo, e não um insertCSS com texto, porque o background e o projeto do Safari o referenciam pelo nome.
+  hooks: {
+    'build:publicAssets': (_wxt, files) => {
+      files.push({ relativeDest: 'highlight.css', contents: HIGHLIGHT_CSS });
+    },
+  },
 });
