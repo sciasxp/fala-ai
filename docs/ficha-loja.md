@@ -125,7 +125,7 @@ Speaks the extracted text with the voices installed on the user's system, and re
 
 **storage**
 ```text
-Saves the user's settings (voice, speed, volume, pauses, player side), which natural voice has been downloaded and, only if the user adds one on the options page, their OpenRouter key and model for online voices. Nothing is synced; the key is only sent to OpenRouter when an online voice speaks.
+Saves the user's settings (voice, speed, volume, pauses, player side), which natural voice has been downloaded and, only if the user adds one on the options page, their OpenRouter key and model for online voices, and the spending history of online voices (date, page title and site, model, characters, amount), shown on the options page. Nothing is synced; the key is only sent to OpenRouter when an online voice speaks or to confirm what a sentence cost.
 ```
 
 **contextMenus**

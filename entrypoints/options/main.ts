@@ -1,9 +1,12 @@
 // Página de opções: a chave do OpenRouter e o modelo das vozes online. A chave fica aqui, numa página da extensão, e não
 // nos Ajustes do player: lá ela estaria no DOM do site lido, ao alcance dos scripts dele. Depois de salva, só o Motor a
-// recebe (pelo background); o Leitor sabe apenas que ela existe e qual é o modelo.
+// recebe (pelo background); o Leitor sabe apenas que ela existe e qual é o modelo. Embaixo, o gasto total com as vozes
+// online e o histórico por leitura (spend.ts), que o background grava.
 import { browser } from 'wxt/browser';
 import { t, uiLang } from '@/lib/i18n';
+import type { BackgroundMessage } from '@/lib/messages';
 import { DEFAULT_ONLINE_MODEL, onlineModel, OPENROUTER_MODELS } from '@/lib/online/catalog';
+import { asLedger, fmtUsd, SPEND_KEY, totalUsd, type SpendLedger } from '@/lib/online/spend';
 import { COLOR_TOKENS } from '@/lib/tokens';
 
 const KEYS_URL = 'https://openrouter.ai/keys';
@@ -30,6 +33,14 @@ const CSS = `
   button:disabled { opacity: .5; cursor: default; }
   :focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
   [role="status"] { min-height: 1.5em; margin-top: 12px; }
+  h2 { font-size: 1.1em; font-weight: 600; margin: 48px 0 8px; }
+  .total { font-size: 1.25em; font-variant-numeric: tabular-nums; margin: 0 0 4px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .9em; }
+  th { text-align: left; font-weight: 600; color: var(--muted); }
+  th, td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--ink-3); vertical-align: top; }
+  td.num, th.num { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td .muted { display: block; font-size: .9em; }
+  .page { overflow-wrap: anywhere; }
 `;
 
 function h<K extends keyof HTMLElementTagNameMap>(
@@ -76,6 +87,7 @@ async function main() {
     h('label', { htmlFor: 'model', textContent: t('optionsModel') }),
     model,
     status,
+    ...spendSection(),
   ));
 
   const stored = await browser.storage.local.get({ openrouterKey: '', openrouterModel: DEFAULT_ONLINE_MODEL });
@@ -109,6 +121,60 @@ async function main() {
     status.textContent = t('optionsRemoved');
   };
   model.onchange = () => void browser.storage.local.set({ openrouterModel: model.value });
+}
+
+const modelLabel = (id: string) => OPENROUTER_MODELS.find((m) => m.id === id)?.label ?? id;
+
+/** O gasto total e o histórico, mais recente primeiro; acompanha as leituras abertas em outras abas. */
+function spendSection(): HTMLElement[] {
+  const lang = uiLang();
+  const when = new Intl.DateTimeFormat(lang, { dateStyle: 'short', timeStyle: 'short' });
+  const count = new Intl.NumberFormat(lang);
+  const total = h('p', { className: 'total' });
+  const empty = h('p', { className: 'muted', textContent: t('spendEmpty') });
+  const rows = h('tbody');
+  const th = (text: string, num = false) => h('th', { scope: 'col', textContent: text, className: num ? 'num' : '' });
+  const table = h('table', {},
+    h('thead', {}, h('tr', {}, th(t('spendDate')), th(t('spendPage')), th(t('spendModel')), th(t('spendCost'), true))),
+    rows);
+  const clear = h('button', { type: 'button', textContent: t('spendClear') });
+  const done = h('p', { role: 'status' });
+
+  function show(l: SpendLedger) {
+    total.textContent = t('spendTotal', fmtUsd(totalUsd(l), lang));
+    const entries = [...l.entries].sort((a, b) => b.at - a.at);
+    empty.hidden = entries.length > 0;
+    clear.disabled = !entries.length && !l.olderUsd;
+    table.hidden = !entries.length;
+    rows.replaceChildren(...entries.map((e) => h('tr', {},
+      h('td', { textContent: when.format(e.at) }),
+      h('td', { className: 'page' }, e.title, h('span', { className: 'muted', textContent: e.site })),
+      h('td', {}, modelLabel(e.model), h('span', { className: 'muted', textContent: t('spendChars', count.format(e.chars)) })),
+      // ≈: parte do valor ainda é a estimativa, à espera do que o OpenRouter cobrou.
+      h('td', { className: 'num', textContent: e.usd === 0 ? t('optionsFree') : `${e.pending.length ? '≈ ' : ''}${fmtUsd(e.usd, lang)}` }),
+    )));
+  }
+
+  const load = async () => show(asLedger((await browser.storage.local.get(SPEND_KEY))[SPEND_KEY]));
+  void load();
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && SPEND_KEY in changes) show(asLedger(changes[SPEND_KEY]!.newValue));
+  });
+  clear.onclick = async () => {
+    if (!confirm(t('spendClearConfirm'))) return;
+    const ok = await browser.runtime.sendMessage({ type: 'spend-clear' } satisfies BackgroundMessage).catch(() => false);
+    done.textContent = ok ? t('spendCleared') : '';
+  };
+
+  return [
+    h('h2', { textContent: t('spendTitle') }),
+    total,
+    h('p', { className: 'muted', textContent: t('spendNote') }),
+    empty,
+    table,
+    h('div', { className: 'row' }, clear),
+    done,
+  ];
 }
 
 void main();

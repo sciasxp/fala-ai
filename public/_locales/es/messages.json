@@ -382,5 +382,51 @@
   },
   "optionsEmpty": {
     "message": "Pega la clave antes de guardar."
+  },
+  "spendTitle": {
+    "message": "Gastos en voces en línea"
+  },
+  "spendTotal": {
+    "message": "Total: $USD$",
+    "placeholders": {
+      "usd": {
+        "content": "$1"
+      }
+    }
+  },
+  "spendNote": {
+    "message": "Cada frase entra con el precio de lista del modelo y, segundos después, con lo que cobró OpenRouter; ≈ marca lo que todavía es una estimación. El historial queda solo en este navegador."
+  },
+  "spendEmpty": {
+    "message": "Todavía no hay gastos."
+  },
+  "spendDate": {
+    "message": "Fecha"
+  },
+  "spendPage": {
+    "message": "Página"
+  },
+  "spendModel": {
+    "message": "Modelo"
+  },
+  "spendCost": {
+    "message": "Costo"
+  },
+  "spendChars": {
+    "message": "$COUNT$ caracteres",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "spendClear": {
+    "message": "Borrar historial"
+  },
+  "spendClearConfirm": {
+    "message": "¿Borrar el historial de gastos? El total vuelve a cero."
+  },
+  "spendCleared": {
+    "message": "Historial borrado."
   }
 }

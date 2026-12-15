@@ -382,5 +382,51 @@
   },
   "optionsEmpty": {
     "message": "Paste the key before saving."
+  },
+  "spendTitle": {
+    "message": "Online voice spending"
+  },
+  "spendTotal": {
+    "message": "Total: $USD$",
+    "placeholders": {
+      "usd": {
+        "content": "$1"
+      }
+    }
+  },
+  "spendNote": {
+    "message": "Each sentence is counted at the model's list price and, seconds later, at what OpenRouter charged; ≈ marks what is still an estimate. The history stays in this browser only."
+  },
+  "spendEmpty": {
+    "message": "No spending yet."
+  },
+  "spendDate": {
+    "message": "Date"
+  },
+  "spendPage": {
+    "message": "Page"
+  },
+  "spendModel": {
+    "message": "Model"
+  },
+  "spendCost": {
+    "message": "Cost"
+  },
+  "spendChars": {
+    "message": "$COUNT$ characters",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "spendClear": {
+    "message": "Clear history"
+  },
+  "spendClearConfirm": {
+    "message": "Clear the spending history? The total goes back to zero."
+  },
+  "spendCleared": {
+    "message": "History cleared."
   }
 }

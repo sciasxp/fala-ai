@@ -187,7 +187,7 @@ As formas são arredondadas e macias: o painel tem cantos de 16px, os controles 
 ## Components
 
 ### Cápsula
-Calma e acolhedora. Uma pílula em Tinta de Caneta com o play de 44px dentro de um anel de progresso de 56px: o trilho em Grafite Escuro e o preenchimento em Marca-texto Amarelo, que anima só o `stroke-dashoffset`, em 0,2s com saída suave (`cubic-bezier(.16, 1, .3, 1)`), desligado para quem pede menos movimento. No meio vai o tempo restante ("≈ 14 min", "< 1 min"), estimado pela fala real das frases já ouvidas, em até duas linhas. "Anterior" e "próxima" são botões de ícone; na última frase, "próxima" fica apagada (`aria-disabled`, para o foco não se perder). Abaixo de 360px de janela, os botões encostam e passam a 28px.
+Calma e acolhedora. Uma pílula em Tinta de Caneta com o play de 44px dentro de um anel de progresso de 56px: o trilho em Grafite Escuro e o preenchimento em Marca-texto Amarelo, que anima só o `stroke-dashoffset`, em 0,2s com saída suave (`cubic-bezier(.16, 1, .3, 1)`), desligado para quem pede menos movimento. No meio vai o tempo restante ("≈ 14 min", "< 1 min"), estimado pela fala real das frases já ouvidas, em até duas linhas. Com uma voz online paga, o gasto da leitura vem depois dele ("Faltam ≈ 14 min · US$ 0,0123"). "Anterior" e "próxima" são botões de ícone; na última frase, "próxima" fica apagada (`aria-disabled`, para o foco não se perder). Abaixo de 360px de janela, os botões encostam e passam a 28px.
 
 **Preparando a voz.** Se a frase foi pedida e o som não começa em 0,4s, a cápsula diz "Preparando a voz…" em Grafite, é anunciada e não recolhe.
 
@@ -210,7 +210,7 @@ A pílula repete o estado em poucas palavras ("Sem texto", "Sem vozes", "Fim da 
 A dica ("Perdeu uma frase? ⌥-clique nela para ler dali.") só aparece enquanto a leitura anda e o cartão está livre. Sai de cena para sempre quando a pessoa a dispensa, usa o ⌥-clique ou outro aviso (fim, erro) ou o ✕ toma o lugar dela; o "visto" fica em `storage.local` (`hintAltClick`). É a forma de voltar uma frase sem teclado e vale em qualquer foco da página.
 
 ### Página de opções
-A chave do OpenRouter e o modelo das vozes online. Fica numa página da extensão, e não no painel, para a chave nunca entrar no DOM do site lido. Usa as mesmas superfícies do player: fundo em Tinta de Caneta, campos como o seletor de voz (Tinta Elevada, contorno em Grafite Escuro, cantos de 8px), botões em pílula como os do cartão, textos de apoio em Grafite e foco em Papel. Sem âmbar. O campo da chave nunca mostra a chave salva: só "Chave salva, terminada em 1234".
+A chave do OpenRouter e o modelo das vozes online. Fica numa página da extensão, e não no painel, para a chave nunca entrar no DOM do site lido. Usa as mesmas superfícies do player: fundo em Tinta de Caneta, campos como o seletor de voz (Tinta Elevada, contorno em Grafite Escuro, cantos de 8px), botões em pílula como os do cartão, textos de apoio em Grafite e foco em Papel. Sem âmbar. O campo da chave nunca mostra a chave salva: só "Chave salva, terminada em 1234". Embaixo, "Gastos com vozes online": o total em destaque, uma nota em Grafite sobre a estimativa, e o histórico numa tabela (data, página com o site em Grafite, modelo com os caracteres em Grafite, custo alinhado à direita em algarismos tabulares, com "≈" enquanto falta o valor exato e "grátis" nos modelos sem custo), separada por fios em Tinta Acesa, e "Apagar histórico" em pílula, que pede confirmação.
 
 ### Fim da leitura
 A leitura termina com um fecho, não com um sumiço:

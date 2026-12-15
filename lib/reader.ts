@@ -11,6 +11,7 @@ import { createCard } from './card';
 import { createNeuralEngine } from './neural-engine';
 import { isOnlineVoice } from './online/catalog';
 import { onlineProblem } from './online/openrouter';
+import type { OnlineCharge } from './online/spend';
 import { createTtsEngine } from './speech-engine';
 import { t, uiLang } from './i18n';
 import { createVoiceLibrary, type ChooseResult } from './voice-library';
@@ -59,7 +60,18 @@ export function startReader(): void {
   let doc: ReadableDoc | null = null;
   let player: PlayerView | null = null;
   let reading: ReadingPrefs = { ...READING_DEFAULTS };
-  const neural = createNeuralEngine((id, e) => narration.speechEvent(id, e), browserLink());
+  const neural = createNeuralEngine((id, e) => narration.speechEvent(id, e), browserLink(), (c) => void charged(c));
+  /** Esta página nesta aba: cada carregamento (e cada rota de uma SPA) é uma leitura no histórico de gastos. */
+  const instance = `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`; // randomUUID falta em http://
+  /** Uma frase online custou isto: vai para o histórico, e o player mostra o gasto da leitura até aqui. */
+  async function charged(charge: OnlineCharge) {
+    const url = location.href.split('#')[0]!;
+    const reading = { id: `${instance}|${url}`, title: document.title.trim() || url, site: location.hostname };
+    const usd: unknown = await send({ type: 'online-charge', reading, charge }).catch(() => null);
+    if (typeof usd !== 'number') return;
+    st.cost = usd;
+    render();
+  }
   const narration = createNarration({
     tts: createTtsEngine((id, e) => narration.speechEvent(id, e)),
     neural,
@@ -102,7 +114,7 @@ export function startReader(): void {
     narration,
     lang: () => lang,
   }, location.hostname);
-  const st = { loading: true, noVoices: false };
+  const st = { loading: true, noVoices: false, cost: 0 };
   const card = createCard({ narration, total: () => doc?.sentences.length ?? 0, loading: () => st.loading });
 
   const sentence = () => doc?.sentences[narration.state.i];
@@ -393,6 +405,8 @@ export function startReader(): void {
       index: n.i, total, playing: n.playing, paused: n.paused, loading: st.loading, card: message,
       waiting: n.playing && !n.paused && !n.started,
       remainingMs: narration.remainingMs(),
+      // O gasto só aparece com a voz online, e quando ela custa: as grátis não mostram US$ 0,00.
+      costUsd: isOnlineVoice(n.voiceName) && st.cost > 0 ? st.cost : null,
       download: { phase: library.state.download, pct: library.state.downloadPct, offers: library.offers() },
     });
     if (import.meta.env.MODE === 'e2e') {
@@ -401,7 +415,7 @@ export function startReader(): void {
       const notice = message?.tone === 'warning' ? message.kind : null;
       player.host.dataset.state = JSON.stringify({
         i, n: total, uttId, playing, paused, wordEvents, latencyMs, stalls, error, loading: st.loading, voiceName, tone,
-        download: library.state.download, notice,
+        download: library.state.download, notice, cost: st.cost,
       });
     }
   }

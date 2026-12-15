@@ -34,6 +34,9 @@ export interface MotorDeps {
 }
 
 export function createMotor({ models, online, cache, files: filesOf, step }: MotorDeps) {
+  /** Custos já avisados, da página toda: a frase que duas abas pedem é paga uma vez. */
+  const billed = new WeakSet<object>();
+
   /** O modelo da voz (`pf_dora`, `kt_beatriz`, ou a voz online inteira). */
   function modelFor(voiceName: string): NaturalModel {
     if (isOnlineVoice(voiceName)) {
@@ -105,7 +108,15 @@ export function createMotor({ models, online, cache, files: filesOf, step }: Mot
    * vozes e o pool de workers são da página toda.
    */
   function createEngineHost(send: (msg: EngineMessage) => void): (m: EngineRequest) => void {
-    const playback = createPlayback(parts, (id, event) => {
+    // O trecho online pronto avisa o custo ao Leitor. Uma vez só: o mesmo áudio volta quando a velocidade muda.
+    const charged = async (...a: Parameters<typeof parts>) => (await parts(...a)).map((p) => p.then((c) => {
+      if (c.charge && !billed.has(c.charge)) {
+        billed.add(c.charge);
+        send({ from: 'fala-engine', type: 'charge', charge: c.charge });
+      }
+      return c;
+    }));
+    const playback = createPlayback(charged, (id, event) => {
       step?.(`${id}: ${event.type}${event.errorMessage ? ` (${event.errorMessage})` : ''}`);
       send({ from: 'fala-engine', type: 'event', id, event });
     }, step);

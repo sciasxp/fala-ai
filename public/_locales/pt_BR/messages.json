@@ -390,5 +390,51 @@
   },
   "optionsEmpty": {
     "message": "Cole a chave antes de salvar."
+  },
+  "spendTitle": {
+    "message": "Gastos com vozes online"
+  },
+  "spendTotal": {
+    "message": "Total: $USD$",
+    "placeholders": {
+      "usd": {
+        "content": "$1"
+      }
+    }
+  },
+  "spendNote": {
+    "message": "Cada frase entra pelo preço de tabela do modelo e, segundos depois, pelo valor que o OpenRouter cobrou; ≈ marca o que ainda é estimativa. O histórico fica só neste navegador."
+  },
+  "spendEmpty": {
+    "message": "Nenhum gasto ainda."
+  },
+  "spendDate": {
+    "message": "Data"
+  },
+  "spendPage": {
+    "message": "Página"
+  },
+  "spendModel": {
+    "message": "Modelo"
+  },
+  "spendCost": {
+    "message": "Custo"
+  },
+  "spendChars": {
+    "message": "$COUNT$ caracteres",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "spendClear": {
+    "message": "Apagar histórico"
+  },
+  "spendClearConfirm": {
+    "message": "Apagar o histórico de gastos? O total volta a zero."
+  },
+  "spendCleared": {
+    "message": "Histórico apagado."
   }
 }

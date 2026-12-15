@@ -7,6 +7,7 @@ import type { CardMessage } from './card';
 import { t, uiLang } from './i18n';
 import { COLOR_TOKENS } from './tokens';
 import type { ModelId } from './neural/catalog';
+import { fmtUsd } from './online/spend';
 import type { DownloadState } from './voice-library';
 import { isQuality, voiceLabel, type GroupedVoices, type VoiceGroup } from './voices';
 
@@ -22,6 +23,8 @@ export interface PlayerState {
   card: CardMessage | null;
   /** Estimativa do tempo de fala que falta, ou null quando não há o que estimar. */
   remainingMs: number | null;
+  /** Gasto da leitura com a voz online (US$), ou null quando ela não custa nada. */
+  costUsd: number | null;
   download: DownloadState;
 }
 
@@ -851,7 +854,8 @@ export function createPlayer(
     const downloading = s.download.phase === 'downloading';
     status.textContent = flash ?? (slow ? t('statusPreparingVoice') : s.loading ? t('statusLoading') : noVoices ? t('statusNoVoices')
       : downloading ? t('statusNatural', fmtPct(s.download.pct)) : s.total === 0 ? t('noText')
-      : finished ? t('statusEnded') : s.remainingMs !== null ? fmtRemaining(s.remainingMs) : '');
+      : finished ? t('statusEnded') : s.remainingMs !== null ? fmtRemaining(s.remainingMs) : '')
+      + (flash === null && s.costUsd !== null ? ` · ${fmtUsd(s.costUsd, LANG)}` : '');
     status.classList.toggle('quiet', flash === null && (slow || s.loading || s.total === 0));
 
     // Cartão: a mensagem vem decidida; sem ela, a dica de primeiro uso pode ocupar o lugar durante a leitura.

@@ -46,6 +46,10 @@ _Avoid_: registro, assets
 Uma voz de um modelo de fala na nuvem (hoje pelo OpenRouter), sintetizada a cada frase com a chave que a pessoa salva na página de opções. Destaca só a frase.
 _Avoid_: voz na nuvem, voz por API (na interface), voz remota (essa é a voz do sistema que precisa de internet)
 
+**Gasto online**:
+O que as frases lidas por voz online custaram, em dólares: estimado pelo preço de tabela quando a frase fica pronta e trocado pelo valor que o OpenRouter cobrou segundos depois. Soma-se por leitura (uma página numa aba, com um modelo) no histórico da página de opções.
+_Avoid_: crédito (é o saldo no OpenRouter), consumo
+
 **Motor**:
 O lugar onde as vozes naturais e online rodam fora da página: o offscreen document no Chrome ou um iframe da extensão no Zigzag.
 _Avoid_: engine host, backend

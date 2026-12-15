@@ -70,6 +70,17 @@ describe('motor natural: fala e controles', () => {
     expect(t.sent[0]).toMatchObject({ type: 'speak', voice: online });
   });
 
+  it('o custo de uma frase online chega a quem pediu', async () => {
+    const f = fakeLink();
+    const charges: unknown[] = [];
+    createNeuralEngine(() => {}, f.link, (c) => void charges.push(c)).speak(speak(1));
+    f.ready();
+    await flush();
+    const charge = { model: 'microsoft/mai-voice-2.1', chars: 4, seconds: 1, usd: 0.000088, generationId: 'gen-1' };
+    f.emit({ type: 'charge', charge });
+    expect(charges).toEqual([charge]);
+  });
+
   it('pausa, retomada e parada sem motor aberto não abrem a ligação', async () => {
     const t = setup();
     t.engine.pause();

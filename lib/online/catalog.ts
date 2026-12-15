@@ -23,6 +23,11 @@ export interface OnlineModel {
   free?: boolean;
   format: AudioFormat;
   /**
+   * Preço de tabela no OpenRouter (US$), para estimar o custo de cada frase na hora (spend.ts): por caractere lido e por
+   * segundo de áudio gerado. Sem preço, o modelo é grátis.
+   */
+  price?: { perChar?: number; perSecond?: number };
+  /**
    * Vozes do modelo. `lang` diz o idioma de uma voz de um idioma só (as do MAI); sem ele, a voz fala qualquer idioma e
    * aparece em todos. Voz vazia: o modelo não tem lista de vozes e o pedido vai sem `voice` (o Fish).
    */
@@ -37,6 +42,7 @@ export const OPENROUTER_MODELS: OnlineModel[] = [
     label: 'MAI-Voice 2.1',
     vendor: 'Microsoft',
     format: 'mp3',
+    price: { perChar: 22 / 1e6 }, // US$ 22 por 1M de caracteres
     voices: [
       ...mai('pt-BR', ['Luana', 'Caio', 'Pedro', 'Rafael', 'Harper', 'Grant']),
       ...mai('es-MX', ['Valeria', 'Alejo', 'Harper', 'Grant']),
@@ -49,6 +55,8 @@ export const OPENROUTER_MODELS: OnlineModel[] = [
     label: 'Gemini 3.8 Flash TTS',
     vendor: 'Google',
     format: 'pcm',
+    // US$ 0,50 por 1M de tokens de entrada (≈ 4 caracteres cada) e US$ 9 por 1M de saída, a 25 tokens por segundo de áudio.
+    price: { perChar: 0.5 / 4 / 1e6, perSecond: (25 * 9) / 1e6 },
     voices: ['Zephyr', 'Puck', 'Charon', 'Kore', 'Fenrir', 'Leda', 'Orus', 'Aoede'].map((id) => ({ id })),
   },
   {

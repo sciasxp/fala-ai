@@ -1,6 +1,7 @@
 // Contrato das mensagens entre o service worker e o content script.
 
 import type { ModelId } from './neural/catalog';
+import type { OnlineCharge, Reading } from './online/spend';
 import type { VoiceInfo } from './voice-info';
 
 export type { VoiceInfo };
@@ -32,7 +33,11 @@ export type BackgroundMessage =
   /** O Motor pede a chave do OpenRouter para uma voz online. Só páginas da extensão recebem a resposta. */
   | { type: 'online-key' }
   /** O link "Vozes online" dos Ajustes: abre a página de opções, onde fica a chave. */
-  | { type: 'open-options' };
+  | { type: 'open-options' }
+  /** O Leitor soma ao histórico o custo de uma frase online; a resposta é o gasto da leitura até aqui (US$). */
+  | { type: 'online-charge'; reading: Reading; charge: OnlineCharge }
+  /** A página de opções apaga o histórico de gastos. */
+  | { type: 'spend-clear' };
 
 /** Do background para o offscreen document. `trace` só existe no e2e. */
 export type OffscreenRequest =
@@ -67,4 +72,6 @@ export type EngineMessage =
   /** Fração baixada (0 a 1), de 1% em 1%. */
   | { from: 'fala-engine'; type: 'progress'; pct: number }
   | { from: 'fala-engine'; type: 'downloaded' }
+  /** Uma frase online ficou pronta e custou isto (estimado). */
+  | { from: 'fala-engine'; type: 'charge'; charge: OnlineCharge }
   | { from: 'fala-engine'; type: 'download-failed'; error: string };

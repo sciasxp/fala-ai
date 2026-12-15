@@ -2,6 +2,7 @@ import { browserBus } from '@/lib/browser-bus';
 import { t } from '@/lib/i18n';
 import type { BackgroundMessage, ContentMessage, SelectionMode } from '@/lib/messages';
 import { relayInBackground } from '@/lib/offscreen-relay';
+import { createSpendKeeper, isCharge, SPEND_KEY } from '@/lib/online/spend';
 import { chromeTts, createSystemVoice } from './system-voice';
 
 // Sem "/" inicial, como no spike que funcionou no Zigzag; o tipo do WXT exige a barra.
@@ -40,6 +41,16 @@ export default defineBackground(() => {
   const relay = relayInBackground(browserBus, ensureOffscreen);
   const toTab = (tabId: number, msg: ContentMessage) => browser.tabs.sendMessage(tabId, msg);
   const voice = createSystemVoice({ tts: chromeTts(browser.tts), toTab });
+  /** O histórico de gastos com vozes online: só o background grava, uma mudança por vez. */
+  const spend = createSpendKeeper({
+    load: async () => (await browser.storage.local.get(SPEND_KEY))[SPEND_KEY],
+    save: (ledger) => browser.storage.local.set({ [SPEND_KEY]: ledger }),
+    key: async () => String((await browser.storage.local.get({ openrouterKey: '' })).openrouterKey),
+    fetch: (url, init) => fetch(url, init),
+    later: (run, ms) => void setTimeout(run, ms),
+    now: () => Date.now(),
+  });
+  void spend.resume().catch((e: unknown) => console.warn('Fala Aí: gastos pendentes', e));
 
   /** Garante o leitor na aba e entrega a mensagem. */
   async function run(tabId: number, msg: ContentMessage) {
@@ -98,6 +109,8 @@ export default defineBackground(() => {
 
   browser.runtime.onMessage.addListener((msg: BackgroundMessage, sender, sendResponse) => {
     const tabId = sender.tab?.id;
+    /** A mensagem veio de uma página da extensão (o Motor, as opções), não do Leitor no site. */
+    const fromExtension = !!sender.url && new URL(sender.url).origin === location.origin;
     switch (msg.type) {
       case 'voices':
         // O Safari não tem chrome.tts: só as vozes naturais. Sem resposta, o leitor ficaria esperando para sempre.
@@ -124,7 +137,7 @@ export default defineBackground(() => {
         return;
       case 'online-key':
         // Só o Motor (offscreen ou iframe da extensão) recebe a chave; o Leitor, que roda na página, não.
-        if (!sender.url || new URL(sender.url).origin !== location.origin) {
+        if (!fromExtension) {
           sendResponse('');
           return;
         }
@@ -133,6 +146,18 @@ export default defineBackground(() => {
       case 'open-options':
         void browser.runtime.openOptionsPage();
         return;
+      case 'online-charge':
+        if (!isCharge(msg.charge) || typeof msg.reading?.id !== 'string') {
+          sendResponse(null);
+          return;
+        }
+        void spend.record({ id: msg.reading.id, title: String(msg.reading.title).slice(0, 300), site: String(msg.reading.site) }, msg.charge)
+          .then(sendResponse, () => sendResponse(null));
+        return true;
+      case 'spend-clear':
+        if (!fromExtension) return;
+        void spend.clear().then(() => sendResponse(true), () => sendResponse(false));
+        return true;
     }
   });
 });

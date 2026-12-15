@@ -2,6 +2,7 @@
 // ele por uma ligação (`EngineLink`), que passa pelo offscreen document ou por um iframe.
 
 import type { EngineMessage, EngineRequest, SpeechEvent } from './messages';
+import type { OnlineCharge } from './online/spend';
 import { isNeuralVoice, NEURAL_PREFIX, type ModelId } from './neural/catalog';
 import type { SpeechEngine } from './speech-engine';
 
@@ -32,7 +33,12 @@ export interface NeuralEngine extends SpeechEngine {
   reset(): void;
 }
 
-export function createNeuralEngine(onEvent: (id: number, event: SpeechEvent) => void, link: EngineLink): NeuralEngine {
+/** `onCharge`: uma frase lida por voz online custou isto (estimado pelo Motor). */
+export function createNeuralEngine(
+  onEvent: (id: number, event: SpeechEvent) => void,
+  link: EngineLink,
+  onCharge: (charge: OnlineCharge) => void = () => {},
+): NeuralEngine {
   let frame: Promise<Send> | null = null;
   /** Download em andamento. */
   let pending: { resolve(): void; reject(e: Error): void; onProgress(pct: number): void } | null = null;
@@ -56,6 +62,7 @@ export function createNeuralEngine(onEvent: (id: number, event: SpeechEvent) => 
       pending?.onProgress(m.pct);
     } else if (m.type === 'downloaded') settle()?.resolve();
     else if (m.type === 'download-failed') failPending(m.error);
+    else if (m.type === 'charge') onCharge(m.charge);
   };
   const open = () => {
     const opening: Promise<Send> = link.open(receive).catch((e: Error) => {

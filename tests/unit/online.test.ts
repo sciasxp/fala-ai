@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createMotor } from '../../entrypoints/engine/core';
+import type { EngineMessage } from '../../lib/messages';
 import type { NaturalModel } from '../../entrypoints/engine/models/model';
 import { createOnline, type OnlinePorts } from '../../entrypoints/engine/models/online';
 import {
@@ -24,7 +25,8 @@ function pcm(samples: number[]): ArrayBuffer {
   return view.buffer;
 }
 
-const audioResponse = (body: ArrayBuffer, type = 'audio/mpeg') => new Response(body, { status: 200, headers: { 'Content-Type': type } });
+const audioResponse = (body: ArrayBuffer, type = 'audio/mpeg') =>
+  new Response(body, { status: 200, headers: { 'Content-Type': type, 'X-Generation-Id': 'gen-tts-1' } });
 
 describe('catálogo online', () => {
   it('o nome da voz leva provedor, modelo e voz, e volta inteiro', () => {
@@ -150,6 +152,15 @@ describe('voz online no Motor', () => {
     expect(requests).toEqual([{ url: OPENROUTER_SPEECH_URL, body: { model: MAI, input: 'Olá.', response_format: 'mp3', voice: 'pt-BR-Luana:MAI-Voice-2.1' } }]);
   });
 
+  it('o trecho leva o custo estimado: caracteres, segundos de áudio e o id da geração', async () => {
+    const { p } = ports();
+    const online = createOnline(p);
+    const mai = await (await online.parts('Olá, tudo bem?', 'pt-BR', LUANA, 1))[0]!;
+    expect(mai.charge).toEqual({ model: MAI, chars: 14, seconds: 0.1, usd: expect.closeTo(0.000308, 9), generationId: 'gen-tts-1' });
+    const fish = await (await online.parts('Olá.', 'pt-BR', FISH_VOICE, 1))[0]!;
+    expect(fish.charge).toMatchObject({ model: FISH, usd: 0 });
+  });
+
   it('sem chave: erro "key" sem pedido', async () => {
     const { p, requests } = ports({ key: '' });
     const [part] = await createOnline(p).parts('Olá.', 'pt-BR', LUANA, 1);
@@ -198,6 +209,32 @@ describe('voz online no Motor', () => {
     const [chunk] = await motor.synth('Olá.', 'pt-BR', LUANA, 2);
     expect(spy).toHaveBeenCalledWith('Olá.', 'pt-BR', LUANA, 1);
     expect(chunk!.audio.length).toBe(2400); // 4800 amostras a 2×
+  });
+
+  it('o Motor avisa o custo de cada frase ao Leitor uma vez só, mesmo que a velocidade mude', async () => {
+    let played = 0;
+    vi.stubGlobal('AudioContext', class {
+      state = 'running';
+      currentTime = 0;
+      destination = {};
+      createGain = () => ({ gain: { value: 1 }, connect() {} });
+      createBuffer = (_c: number, length: number) => ({ getChannelData: () => new Float32Array(length) });
+      createBufferSource = () => ({ connect() {}, disconnect() {}, start: () => void played++, stop() {} });
+      resume = async () => {};
+    });
+    const { p } = ports();
+    const motor = createMotor({ models: { kokoro: unused(), kitten: unused(), gepard: unused() }, online: createOnline(p), cache: { store: async () => {} } });
+    const out: EngineMessage[] = [];
+    const host = motor.createEngineHost((m) => void out.push(m));
+    const speakAt = (id: number, speed: number) =>
+      host({ to: 'fala-engine', type: 'speak', id, text: 'Olá.', lang: 'pt-BR', voice: LUANA, speed, volume: 1, next: ['Tchau.'] });
+    speakAt(1, 1);
+    await vi.waitFor(() => expect(out.filter((m) => m.type === 'charge')).toHaveLength(2)); // a frase e a antecipada
+    speakAt(2, 1.5);
+    await vi.waitFor(() => expect(played).toBe(2)); // a frase de novo, a 1,5×
+    host({ to: 'fala-engine', type: 'stop' });
+    expect(out.filter((m) => m.type === 'charge').map((m) => m.type === 'charge' && m.charge.chars)).toEqual([4, 6]);
+    vi.unstubAllGlobals();
   });
 
   it('Motor sem vozes online: a voz online falha com motivo claro', async () => {
