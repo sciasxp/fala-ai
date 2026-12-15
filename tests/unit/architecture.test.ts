@@ -161,3 +161,32 @@ describe('arquitetura: o varrimento não confunde código com texto', () => {
     expect(imports("const s = \"from 'wxt/browser'\";")).toEqual([]);
   });
 });
+
+// Fase 16 (docs/fase-16-arquitetura.md): as configurações online (a chave e o modelo do OpenRouter) têm um dono só,
+// lib/online/settings.ts. Os nomes guardados no storage não aparecem em outro arquivo de lib/ nem de entrypoints/.
+// Ratchet: os arquivos de antes da migração ficam na lista até migrarem; a lista só encolhe.
+const SETTINGS_OWNER = 'lib/online/settings.ts';
+const SETTINGS_NAME = /\bopenrouter(?:Key|Model)\b/g;
+const SETTINGS_BASELINE = [
+  'entrypoints/background/index.ts',
+  'entrypoints/options/main.ts',
+  'lib/reader.ts',
+  'lib/voice-library.ts',
+];
+
+describe('arquitetura: a chave e o modelo do OpenRouter só em lib/online/settings.ts', () => {
+  const files = [...tsFiles('lib'), ...tsFiles('entrypoints')].filter((f) => f !== SETTINGS_OWNER);
+  const offenders = files.flatMap((file) => {
+    const src = readFileSync(ROOT + file, 'utf8');
+    return hits(file, src, [...src.matchAll(SETTINGS_NAME)]);
+  });
+  const offending = [...new Set(offenders.map((h) => h.slice(0, h.indexOf(':'))))].sort();
+
+  it('nenhum arquivo novo escreve os nomes guardados', () => {
+    expect(offenders.filter((h) => !SETTINGS_BASELINE.includes(h.slice(0, h.indexOf(':'))))).toEqual([]);
+  });
+
+  it('a lista de exceções só tem arquivos que ainda violam (tire o que migrou)', () => {
+    expect(SETTINGS_BASELINE.filter((f) => !offending.includes(f))).toEqual([]);
+  });
+});
