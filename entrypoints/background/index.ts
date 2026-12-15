@@ -122,6 +122,17 @@ export default defineBackground(() => {
       case 'engine-kind':
         sendResponse(hasOffscreen() ? 'offscreen' : 'iframe');
         return;
+      case 'online-key':
+        // Só o Motor (offscreen ou iframe da extensão) recebe a chave; o Leitor, que roda na página, não.
+        if (!sender.url || new URL(sender.url).origin !== location.origin) {
+          sendResponse('');
+          return;
+        }
+        void browser.storage.local.get({ openrouterKey: '' }).then((v) => sendResponse(String(v.openrouterKey)), () => sendResponse(''));
+        return true;
+      case 'open-options':
+        void browser.runtime.openOptionsPage();
+        return;
     }
   });
 });

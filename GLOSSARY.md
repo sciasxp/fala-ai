@@ -42,6 +42,10 @@ _Avoid_: engine, motor (o motor é onde o modelo roda)
 A lista dos Modelos de voz natural com os arquivos, o tamanho do download e as vozes de cada um; é o que diz de qual modelo é uma voz.
 _Avoid_: registro, assets
 
+**Voz online**:
+Uma voz de um modelo de fala na nuvem (hoje pelo OpenRouter), sintetizada a cada frase com a chave que a pessoa salva na página de opções. Destaca só a frase.
+_Avoid_: voz na nuvem, voz por API (na interface), voz remota (essa é a voz do sistema que precisa de internet)
+
 **Motor**:
-O lugar onde as vozes naturais rodam fora da página: o offscreen document no Chrome ou um iframe da extensão no Zigzag.
+O lugar onde as vozes naturais e online rodam fora da página: o offscreen document no Chrome ou um iframe da extensão no Zigzag.
 _Avoid_: engine host, backend

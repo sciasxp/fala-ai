@@ -40,7 +40,7 @@ VOZES
 Use as vozes do seu sistema ou, se quiser, baixe uma voz natural nos Ajustes. O download acontece uma única vez, depois de você confirmar, e a voz roda no seu próprio navegador.
 
 PRIVACIDADE
-O texto das páginas é lido e falado no seu navegador e nunca é enviado a servidor algum. Não há coleta de dados, análise de uso nem anúncios. A extensão só acessa a aba em que você a aciona.
+O texto das páginas é lido e falado no seu navegador e não é enviado a servidor algum, a menos que você ative uma voz online com a sua própria chave do OpenRouter (opcional). Não há coleta de dados, análise de uso nem anúncios. A extensão só acessa a aba em que você a aciona.
 
 Código aberto (GPL-3.0): https://github.com/sciasxp/fala-ai
 ```
@@ -68,7 +68,7 @@ VOICES
 Use your system's voices or, if you like, download a natural voice in Settings. The download happens once, after you confirm, and the voice runs inside your own browser.
 
 PRIVACY
-Page text is read and spoken in your browser and is never sent to any server. No data collection, no analytics, no ads. The extension only accesses the tab where you trigger it.
+Page text is read and spoken in your browser and is not sent to any server, unless you turn on an online voice with your own OpenRouter key (optional). No data collection, no analytics, no ads. The extension only accesses the tab where you trigger it.
 
 Open source (GPL-3.0): https://github.com/sciasxp/fala-ai
 ```
@@ -96,7 +96,7 @@ VOCES
 Usa las voces de tu sistema o, si quieres, descarga una voz natural en Ajustes. La descarga ocurre una sola vez, tras tu confirmación, y la voz funciona dentro de tu propio navegador.
 
 PRIVACIDAD
-El texto de las páginas se lee y se reproduce en tu navegador y nunca se envía a ningún servidor. Sin recopilación de datos, sin analítica, sin anuncios. La extensión solo accede a la pestaña donde la activas.
+El texto de las páginas se lee y se reproduce en tu navegador y no se envía a ningún servidor, salvo que actives una voz en línea con tu propia clave de OpenRouter (opcional). Sin recopilación de datos, sin analítica, sin anuncios. La extensión solo accede a la pestaña donde la activas.
 
 Código abierto (GPL-3.0): https://github.com/sciasxp/fala-ai
 ```
@@ -125,7 +125,7 @@ Speaks the extracted text with the voices installed on the user's system, and re
 
 **storage**
 ```text
-Saves the user's settings (voice, speed, volume, pauses, player side) and which natural voice has been downloaded. Nothing is synced or sent anywhere.
+Saves the user's settings (voice, speed, volume, pauses, player side), which natural voice has been downloaded and, only if the user adds one on the options page, their OpenRouter key and model for online voices. Nothing is synced; the key is only sent to OpenRouter when an online voice speaks.
 ```
 
 **contextMenus**

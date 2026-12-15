@@ -3,6 +3,7 @@
 // recebe o texto das frases e avisa o Leitor por três sinais (frase, palavra, estado mudou).
 
 import { isNeuralVoice } from './neural/catalog';
+import { isOnlineVoice } from './online/catalog';
 import { AUTOPLAY_BLOCKED, type SpeechEvent } from './messages';
 import type { SpeakRequest, SpeechEngine } from './speech-engine';
 import { wordLengthAt } from './text';
@@ -54,8 +55,11 @@ export interface NarrationDeps {
   onWord(word: { at: number; length: number } | null): void;
   /** Qualquer mudança do estado. */
   onChange(): void;
-  /** A voz natural falhou: devolve o nome da melhor voz do sistema, ou `undefined` se não há. */
-  useSystemVoice(): string | undefined;
+  /**
+   * A voz natural ou online falhou (`reason`, a mensagem do Motor): devolve o nome da melhor voz do sistema, ou
+   * `undefined` se não há.
+   */
+  useSystemVoice(reason: string): string | undefined;
 }
 
 export interface Narration {
@@ -176,7 +180,8 @@ export function createNarration(deps: NarrationDeps): Narration {
     deps.onSentence(st.i);
     const id = ++st.uttId;
     startedAt = performance.now();
-    const next = isNeuralVoice(st.voiceName) ? neural : tts;
+    // A voz online roda no mesmo Motor das naturais.
+    const next = isNeuralVoice(st.voiceName) || isOnlineVoice(st.voiceName) ? neural : tts;
     if (engine && engine !== next) engine.stop(); // trocou de voz no meio da leitura
     engine = next;
     const req: SpeakRequest = {
@@ -198,14 +203,14 @@ export function createNarration(deps: NarrationDeps): Narration {
   }
 
   /**
-   * A voz natural falhou (iframe, download, workers, áudio bloqueado ou sem resposta): a frase recomeça com a melhor
-   * voz do sistema. Vale só nesta aba: a preferência guardada continua sendo a natural.
+   * A voz natural falhou (iframe, download, workers, áudio bloqueado ou sem resposta), ou a online (chave, créditos,
+   * rede): a frase recomeça com a melhor voz do sistema. Vale só nesta aba: a preferência guardada continua a mesma.
    */
   function fallBack(reason: string) {
     console.warn('Fala Aí: a voz natural falhou', reason);
     clearTimeout(watchdog);
     neural.reset();
-    const voice = deps.useSystemVoice();
+    const voice = deps.useSystemVoice(reason);
     if (!voice && reason === AUTOPLAY_BLOCKED) {
       // Sem voz do sistema para cair (Safari), pular frases não adianta: o áudio só toca depois de um clique na página.
       st.paused = true;

@@ -28,7 +28,11 @@ export type BackgroundMessage =
   /** O leitor descartou o motor depois de uma falha: o offscreen esquece a reprodução desta aba. */
   | { type: 'engine-reset' }
   /** Evento do offscreen para o leitor de uma aba; o background entrega. */
-  | { type: 'offscreen-out'; tabId: number; msg: EngineMessage };
+  | { type: 'offscreen-out'; tabId: number; msg: EngineMessage }
+  /** O Motor pede a chave do OpenRouter para uma voz online. Só páginas da extensão recebem a resposta. */
+  | { type: 'online-key' }
+  /** O link "Vozes online" dos Ajustes: abre a página de opções, onde fica a chave. */
+  | { type: 'open-options' };
 
 /** Do background para o offscreen document. `trace` só existe no e2e. */
 export type OffscreenRequest =

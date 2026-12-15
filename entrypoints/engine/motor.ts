@@ -1,9 +1,11 @@
 // Monta o motor neural real (core.ts) para o iframe (main.ts) e o offscreen document: os arquivos da
-// extensão (espeak), os workers WASM, o cache do navegador e os dois modelos.
+// extensão (espeak), os workers WASM, o cache do navegador, os modelos e as vozes online.
 import { getPhonemes, initialize, setVoice } from 'espeak-phonemizer';
 import espeakData from 'espeak-phonemizer/dist/data/data.data?url'; // sem o ru.data (8,6 MB)
 import espeakManifest from 'espeak-phonemizer/dist/data/manifest.json?url';
 import espeakWasm from 'espeak-phonemizer/dist/wasm/espeak-ng.wasm?url';
+import { browser } from 'wxt/browser';
+import type { BackgroundMessage } from '@/lib/messages';
 import { GEPARD_DEV, gepardFiles, MODELS, type ModelId } from '@/lib/neural/catalog';
 import kittenData from '@/lib/neural/kitten-espeak/data.data?url';
 import kittenManifest from '@/lib/neural/kitten-espeak/manifest.json';
@@ -18,6 +20,7 @@ import { createGepard } from './models/gepard';
 import { createKitten } from './models/kitten';
 import { createModelCache } from './model-cache';
 import { createKokoro } from './models/kokoro';
+import { createOnline } from './models/online';
 import type { NaturalModel, Session } from './models/model';
 import { createWorkerPool, reopening, withFallback } from './worker-pool';
 
@@ -147,5 +150,19 @@ const models: Record<ModelId, NaturalModel> = {
   }),
 };
 
+/**
+ * Voz online: a chave vem do background a cada frase. O offscreen document não tem `storage` (só `runtime`), e assim a
+ * chave nunca passa pela página nem pelo Leitor.
+ */
+const online = createOnline({
+  key: async () => String((await browser.runtime.sendMessage({ type: 'online-key' } satisfies BackgroundMessage)) ?? ''),
+  fetch: (href, init) => fetch(href, init),
+  async decode(bytes) {
+    // O contexto só abre o mp3; a taxa de saída é a dele (o mp3 é convertido para ela).
+    const buffer = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes);
+    return { audio: buffer.getChannelData(0), sampleRate: buffer.sampleRate };
+  },
+});
+
 const files = (model: ModelId) => (model === 'gepard' ? gepardFiles(STEP_ON_WASM) : MODELS[model].files);
-export const { synth, createEngineHost } = createMotor({ models, cache, files, step });
+export const { synth, createEngineHost } = createMotor({ models, online, cache, files, step });

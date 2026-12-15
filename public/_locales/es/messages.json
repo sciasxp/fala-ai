@@ -308,5 +308,79 @@
   },
   "wordHighlight": {
     "message": "Resaltar la palabra leída"
+  },
+  "voiceGroupOnline": {
+    "message": "En línea, con OpenRouter (resalta solo la frase)"
+  },
+  "onlineVoicesLink": {
+    "message": "Voces en línea…"
+  },
+  "onlineFallback": {
+    "message": "La voz en línea falló. La lectura siguió con $VOICE$.",
+    "placeholders": {
+      "voice": {
+        "content": "$1"
+      }
+    }
+  },
+  "onlineFallbackKey": {
+    "message": "OpenRouter rechazó la clave. La lectura siguió con $VOICE$.",
+    "placeholders": {
+      "voice": {
+        "content": "$1"
+      }
+    }
+  },
+  "onlineFallbackCredits": {
+    "message": "Se acabaron los créditos de OpenRouter. La lectura siguió con $VOICE$.",
+    "placeholders": {
+      "voice": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsTitle": {
+    "message": "Voces en línea"
+  },
+  "optionsIntro": {
+    "message": "Con una clave de OpenRouter, Fala Aí también lee con voces de IA en la nube. Resaltan la frase, no cada palabra."
+  },
+  "optionsPrivacy": {
+    "message": "Con una voz en línea, el texto leído va a OpenRouter y al fabricante del modelo, y el uso se cobra en tu cuenta de OpenRouter. Las voces del sistema y las naturales siguen en tu computadora."
+  },
+  "optionsKey": {
+    "message": "Clave de OpenRouter"
+  },
+  "optionsKeyHelp": {
+    "message": "Crea una en openrouter.ai/keys. Se queda solo en este navegador."
+  },
+  "optionsKeyStored": {
+    "message": "Clave guardada, termina en $END$",
+    "placeholders": {
+      "end": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsModel": {
+    "message": "Modelo"
+  },
+  "optionsFree": {
+    "message": "gratis"
+  },
+  "optionsSave": {
+    "message": "Guardar clave"
+  },
+  "optionsRemove": {
+    "message": "Quitar clave"
+  },
+  "optionsSaved": {
+    "message": "Clave guardada. Las voces en línea aparecen en el selector de voz del reproductor."
+  },
+  "optionsRemoved": {
+    "message": "Clave quitada. Las voces en línea salieron del selector."
+  },
+  "optionsEmpty": {
+    "message": "Pega la clave antes de guardar."
   }
 }

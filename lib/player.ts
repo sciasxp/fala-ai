@@ -63,6 +63,8 @@ export interface PlayerActions {
   settingsOpened(): void;
   /** A pessoa pediu para baixar a voz natural com este modelo. */
   downloadNeural(model: ModelId): void;
+  /** O link "Vozes online": abre a página de opções, onde fica a chave do OpenRouter. */
+  openOptions(): void;
   /** A pessoa dispensou o aviso do cartão. */
   dismissNotice(): void;
 }
@@ -241,6 +243,7 @@ const STYLE = `
   .check input { margin: 0; flex: none; width: 1.23em; height: 1.23em; accent-color: var(--paper); cursor: pointer; }
   .text-btn { display: block; margin: 12px auto 0; padding: 4px 8px; border-radius: 8px; color: var(--muted); }
   .text-btn:hover { color: var(--paper); background: var(--ink-2); }
+  .text-btn.inline { margin: 8px 0 0 -8px; } /* alinhado ao texto do painel, logo abaixo da voz */
   .keys { all: unset; display: block; margin: 12px -16px -12px; padding: 8px 16px 12px; border-top: 1px solid var(--ink-3);
     color: var(--muted); font-size: .885em; text-wrap: balance; } /* 11,5px */
   .keys span { white-space: nowrap; } /* cada atalho inteiro numa linha: a quebra só cai entre um e outro */
@@ -333,13 +336,16 @@ function fmtRemaining(ms: number): string {
   return t('timeLeft', fmtDuration(ms).replace(/\s/g, '\u00A0')); // "14 min" não quebra entre o número e a unidade
 }
 
+/** O aviso de quando a voz online falhou, pelo motivo. */
+const ONLINE_FALLBACK = { key: 'onlineFallbackKey', credits: 'onlineFallbackCredits', other: 'onlineFallback' } as const;
+
 /** Texto da mensagem do cartão, no idioma da interface. */
 function cardText(m: CardMessage): string {
   switch (m.kind) {
     case 'noVoices': return t(IS_MAC ? 'noVoicesMac' : 'noVoices');
     case 'nothingSelected': return t('selectText');
     case 'downloadFailed': return t('naturalFailed');
-    case 'fallback': return t('naturalFallback', m.voice);
+    case 'fallback': return t(m.online ? ONLINE_FALLBACK[m.online] : 'naturalFallback', m.voice);
     case 'speechError': return t('speechError');
     case 'autoplayBlocked': return t('autoplayBlocked');
     case 'summary': return m.sentences === 1 ? t('statusEndedSummaryOne', fmtDuration(m.ms))
@@ -464,6 +470,9 @@ export function createPlayer(
   const natural = h('div', { className: 'natural' }, naturalText, naturalBtns);
   /** Os botões só são refeitos quando a oferta muda, para o foco não se perder a cada render. */
   let naturalOffers = '';
+  // Vozes online: a chave fica na página de opções da extensão, fora do alcance da página lida.
+  const onlineLink = h('button', { className: 'text-btn inline', type: 'button', textContent: t('onlineVoicesLink') });
+  onlineLink.onclick = () => actions.openOptions();
   const speeds = h('div', { className: 'speeds' });
   speeds.setAttribute('role', 'radiogroup');
   const speedsLabel = h('span', { className: 'label', id: 'fala-vel', textContent: t('speed') });
@@ -507,7 +516,7 @@ export function createPlayer(
     .forEach((s, i) => keys.append(...(i ? [' · '] : []), h('span', { textContent: s })));
   const scroller = h('div', { className: 'scroll' },
     h('h2', { textContent: t('settings'), id: 'fala-ajustes' }),
-    voiceLabelEl, voice, voiceTip, natural, speedsLabel, speeds,
+    voiceLabelEl, voice, voiceTip, natural, onlineLink, speedsLabel, speeds,
     h('h3', { textContent: t('reading') }), sentenceLabel, sentencePauses, paragraphLabel, paragraphPauses,
     volumeLabel, volume, autoScroll, wordHighlight, side, keys);
   const settings = h('div', { className: 'card settings', hidden: true }, scroller);

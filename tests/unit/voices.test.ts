@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { VoiceInfo } from '../../lib/messages';
 import { downloadBytes, MODELS, modelForLang, modelOf, NEURAL_DEFAULT, NEURAL_VOICES } from '../../lib/neural/catalog';
+import { onlineVoiceName, onlineVoices } from '../../lib/online/catalog';
 import { groupVoices, isQuality, pickVoice, textLang, voiceLabel } from '../../lib/voices';
 
 const v = (voiceName: string, lang: string, word = true, remote = false): VoiceInfo => ({
@@ -135,6 +136,33 @@ describe('vozes naturais', () => {
     expect(NEURAL_VOICES.map((v) => modelOf(v.voiceName.slice('neural:'.length)))).toEqual([...Array(4).fill('kitten'), ...Array(3).fill('kokoro'), 'kitten', 'kokoro', 'kokoro', 'kitten']);
   });
 
+});
+
+describe('vozes online', () => {
+  const MAI = 'microsoft/mai-voice-2.1';
+  const LUANA = onlineVoiceName(MAI, 'pt-BR-Luana:MAI-Voice-2.1');
+  const withOnline = [...voices, ...onlineVoices(MAI, 'pt-BR'), ...onlineVoices('google/gemini-3.8-flash-tts', 'pt-BR')];
+
+  it('rótulo: o nome da voz, a região quando ela é de um idioma só, e "online"', () => {
+    const [luana] = onlineVoices(MAI, 'pt-BR');
+    expect(voiceLabel(luana!, 'pt-BR')).toBe('Luana (Brasil, online)');
+    const [zephyr] = onlineVoices('google/gemini-3.8-flash-tts', 'pt-BR');
+    expect(voiceLabel(zephyr!, 'pt-BR')).toBe('Zephyr (online)');
+  });
+
+  it('grupo próprio no fim do idioma da página, na ordem do catálogo; fora dos outros grupos', () => {
+    const { primary, more } = groupVoices(withOnline, 'pt-BR');
+    expect(primary.map((g) => g.label)).toEqual(['Português (destaca cada palavra)', 'Online, pelo OpenRouter (destaca só a frase)']);
+    expect(primary[1]!.voices.slice(0, 2).map((x) => x.voiceName)).toEqual([LUANA, onlineVoiceName(MAI, 'pt-BR-Caio:MAI-Voice-2.1')]);
+    expect(primary[1]!.voices).toHaveLength(6 + 8);
+    expect(names(more).flat().some((n) => n.startsWith('online:'))).toBe(false);
+  });
+
+  it('nunca é a escolha automática; só a lembrada', () => {
+    expect(pickVoice(withOnline, 'pt-BR', {})).toBe('Luciana (Aprimorada)');
+    expect(pickVoice(onlineVoices(MAI, 'pt-BR'), 'pt-BR', {})).toBe('');
+    expect(pickVoice(withOnline, 'pt-BR', { lang: LUANA })).toBe(LUANA);
+  });
 });
 
 describe('textLang', () => {

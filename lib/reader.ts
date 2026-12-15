@@ -1,4 +1,5 @@
-// Estado da leitura na página: frase atual, destaque e comunicação com o motor de fala (chrome.tts ou neural).
+// Estado da leitura na página: frase atual, destaque e comunicação com o motor de fala (chrome.tts, ou o Motor para as
+// vozes naturais e online).
 
 import { browser } from 'wxt/browser';
 import { detectLang } from './detect-lang';
@@ -8,6 +9,8 @@ import { createNarration } from './narration';
 import { browserLink } from './engine-link';
 import { createCard } from './card';
 import { createNeuralEngine } from './neural-engine';
+import { isOnlineVoice } from './online/catalog';
+import { onlineProblem } from './online/openrouter';
 import { createTtsEngine } from './speech-engine';
 import { t, uiLang } from './i18n';
 import { createVoiceLibrary, type ChooseResult } from './voice-library';
@@ -76,11 +79,12 @@ export function startReader(): void {
       if (r && reading.wordHighlight) hlWord.add(r);
     },
     onChange: () => render(),
-    // A voz natural falhou: a Narração aplica a melhor do sistema e o cartão avisa.
-    useSystemVoice() {
-      const fallback = library.fallback(narration.state.voiceName);
+    // A voz natural ou online falhou: a Narração aplica a melhor do sistema e o cartão avisa (com o motivo, se online).
+    useSystemVoice(reason) {
+      const failed = narration.state.voiceName;
+      const fallback = library.fallback(failed);
       if (!fallback) return undefined;
-      card.fellBack(voiceLabel(fallback, uiLang(), t('voiceOnline')));
+      card.fellBack(voiceLabel(fallback, uiLang(), t('voiceOnline')), isOnlineVoice(failed) ? onlineProblem(reason) ?? 'other' : undefined);
       showVoices(fallback.voiceName);
       return fallback.voiceName;
     },
@@ -107,6 +111,7 @@ export function startReader(): void {
     const groups = groupVoices(library.state.voices, lang, uiLang(), {
       word: (name) => t('voiceGroupWord', name),
       sentence: (name) => t('voiceGroupSentence', name),
+      online: () => t('voiceGroupOnline'),
     });
     player?.setVoices(groups, selected);
     return groups;
@@ -314,6 +319,7 @@ export function startReader(): void {
       retry: () => (card.message()?.kind === 'downloadFailed' ? redownload?.() : void retryVoices()),
       readPage: () => readDoc(pageDoc()),
       downloadNeural: (model) => void chosen(() => library.adoptOffer(model)),
+      openOptions: () => void send({ type: 'open-options' }),
       dismissNotice: () => {
         // O erro de fala vem por cima dos avisos: o "Entendi" dispensa só o que está à vista.
         if (card.message()?.kind === 'speechError') narration.dismissError();
@@ -333,6 +339,12 @@ export function startReader(): void {
     window.addEventListener('scroll', scrolled, { passive: true }); // só a da janela: a de outros elementos não sobe
     render();
     await loadVoices();
+    // A chave ou o modelo online mudaram na página de opções: a lista se refaz sem recarregar a página.
+    browser.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && ('openrouterKey' in changes || 'openrouterModel' in changes)) {
+        void library.loadOnline().then(loadVoices);
+      }
+    });
 
     async function loadVoices() {
       narration.setVoice(await library.loadVoices(), false);

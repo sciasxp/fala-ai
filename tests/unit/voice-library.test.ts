@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VoiceInfo } from '../../lib/messages';
 import { NEURAL_VOICES, type ModelId } from '../../lib/neural/catalog';
+import { onlineVoiceName } from '../../lib/online/catalog';
 import { createVoiceLibrary } from '../../lib/voice-library';
 
 const voice = (voiceName: string, lang: string): VoiceInfo => ({ voiceName, lang, remote: false, eventTypes: ['word'] });
@@ -127,6 +128,48 @@ describe('biblioteca: vozes', () => {
     await library.loadVoices();
     expect(library.fallback('neural:am_michael')?.voiceName).toBe('Samantha');
     expect(library.fallback('neural:pf_dora')?.voiceName).toBe('Luciana');
+  });
+});
+
+describe('biblioteca: vozes online', () => {
+  const LUANA = onlineVoiceName('microsoft/mai-voice-2.1', 'pt-BR-Luana:MAI-Voice-2.1');
+  const online = (voices: { voiceName: string }[]) => voices.filter((v) => v.voiceName.startsWith('online:')).map((v) => v.voiceName);
+
+  it('sem chave, nenhuma voz online', async () => {
+    const { library } = setup({ prefs: { openrouterModel: 'microsoft/mai-voice-2.1' } });
+    await library.loadPrefs();
+    await library.loadVoices();
+    expect(online(library.state.voices)).toEqual([]);
+  });
+
+  it('com a chave, as do modelo no idioma da página; sem modelo salvo, o padrão (MAI)', async () => {
+    const { library } = setup({ prefs: { openrouterKey: 'sk-or-abc' }, lang: 'pt-BR' });
+    await library.loadPrefs();
+    expect(await library.loadVoices()).toBe('Luciana'); // a inicial continua a do sistema
+    expect(online(library.state.voices)).toHaveLength(6);
+    expect(online(library.state.voices)[0]).toBe(LUANA);
+  });
+
+  it('a voz online lembrada volta como inicial; a reserva dela é a melhor do sistema', async () => {
+    const { library } = setup({ prefs: { openrouterKey: 'sk-or-abc', 'voice:pt': LUANA } });
+    await library.loadPrefs();
+    expect(await library.loadVoices()).toBe(LUANA);
+    expect(library.needsDownload(LUANA)).toBe(false);
+    expect(library.fallback(LUANA)?.voiceName).toBe('Luciana');
+  });
+
+  it('loadOnline relê a chave e o modelo: o loadVoices seguinte já os usa', async () => {
+    const { library, stored } = setup({ prefs: { 'voice:pt': LUANA } });
+    await library.loadPrefs();
+    expect(await library.loadVoices()).toBe('Luciana');
+    Object.assign(stored, { openrouterKey: 'sk-or-abc', openrouterModel: 'google/gemini-3.8-flash-tts' });
+    await library.loadOnline();
+    await library.loadVoices();
+    expect(online(library.state.voices)).toHaveLength(8);
+    delete stored.openrouterKey;
+    await library.loadOnline();
+    await library.loadVoices();
+    expect(online(library.state.voices)).toEqual([]);
   });
 });
 

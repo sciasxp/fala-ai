@@ -24,6 +24,8 @@ No Zigzag, remova a versão anterior antes de instalar uma nova: ele guarda uma 
 
 Nos **Ajustes** do player ficam a voz, a velocidade, o lado da tela e a seção **Leitura**: pausa extra entre frases e entre parágrafos, volume, rolagem automática e realce da palavra lida. A lista mostra só as vozes de melhor qualidade de cada idioma. Para uma voz mais natural no macOS, baixe uma voz Premium ou Aprimorada em Ajustes do Sistema › Acessibilidade › Conteúdo Falado › Voz do sistema, ou baixe a voz natural oferecida nos Ajustes do player.
 
+**Vozes online (opcional):** com uma chave do [OpenRouter](https://openrouter.ai/keys) salva na página de opções da extensão (o link "Vozes online…" nos Ajustes leva até ela), o seletor ganha o grupo "Online" com as vozes do modelo escolhido: MAI-Voice 2.1, Gemini 3.8 Flash TTS ou Fish Audio S3 Pro (grátis). Elas destacam só a frase, e cada frase lida vai para o OpenRouter e é cobrada na sua conta. Se a chave for recusada ou os créditos acabarem, a leitura segue com a voz do sistema e o cartão diz o motivo.
+
 ## Desenvolver
 
 ```bash

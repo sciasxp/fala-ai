@@ -308,5 +308,87 @@
   },
   "wordHighlight": {
     "message": "Realçar a palavra lida"
+  },
+  "voiceGroupOnline": {
+    "message": "Online, pelo OpenRouter (destaca só a frase)",
+    "description": "Grupo das vozes online no seletor de voz"
+  },
+  "onlineVoicesLink": {
+    "message": "Vozes online…",
+    "description": "Link nos Ajustes que abre a página de opções das vozes online"
+  },
+  "onlineFallback": {
+    "message": "A voz online falhou. A leitura seguiu com $VOICE$.",
+    "description": "Cartão quando a voz online falha por rede ou outro motivo",
+    "placeholders": {
+      "voice": {
+        "content": "$1"
+      }
+    }
+  },
+  "onlineFallbackKey": {
+    "message": "O OpenRouter recusou a chave. A leitura seguiu com $VOICE$.",
+    "description": "Cartão quando a chave do OpenRouter falta ou é recusada",
+    "placeholders": {
+      "voice": {
+        "content": "$1"
+      }
+    }
+  },
+  "onlineFallbackCredits": {
+    "message": "Os créditos do OpenRouter acabaram. A leitura seguiu com $VOICE$.",
+    "description": "Cartão quando a conta do OpenRouter fica sem créditos",
+    "placeholders": {
+      "voice": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsTitle": {
+    "message": "Vozes online",
+    "description": "Título da página de opções"
+  },
+  "optionsIntro": {
+    "message": "Com uma chave do OpenRouter, o Fala Aí também lê com vozes de IA na nuvem. Elas destacam a frase, não cada palavra."
+  },
+  "optionsPrivacy": {
+    "message": "Com uma voz online, o texto lido vai para o OpenRouter e para o fabricante do modelo, e o uso é cobrado na sua conta do OpenRouter. As vozes do sistema e as naturais continuam no seu computador."
+  },
+  "optionsKey": {
+    "message": "Chave do OpenRouter"
+  },
+  "optionsKeyHelp": {
+    "message": "Crie uma em openrouter.ai/keys. Ela fica só neste navegador."
+  },
+  "optionsKeyStored": {
+    "message": "Chave salva, terminada em $END$",
+    "description": "Placeholder do campo da chave quando já há uma salva",
+    "placeholders": {
+      "end": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsModel": {
+    "message": "Modelo"
+  },
+  "optionsFree": {
+    "message": "grátis",
+    "description": "Marca de modelo sem custo no seletor de modelo"
+  },
+  "optionsSave": {
+    "message": "Salvar chave"
+  },
+  "optionsRemove": {
+    "message": "Remover chave"
+  },
+  "optionsSaved": {
+    "message": "Chave salva. As vozes online aparecem no seletor de voz do player."
+  },
+  "optionsRemoved": {
+    "message": "Chave removida. As vozes online saíram do seletor."
+  },
+  "optionsEmpty": {
+    "message": "Cole a chave antes de salvar."
   }
 }

@@ -7,12 +7,13 @@
 // | 1º download falhou (erro,    | falha sem modelo baixado              | dispensar, texto novo, play, outro download    |
 // |   "tentar" e "entendi")      |                                       |                                                |
 // | download falhou (aviso)      | falha com outro modelo já baixado     | dispensar, voz escolhida, texto novo, fechar   |
-// | voz do sistema (aviso)       | a voz natural falhou                  | dispensar, voz escolhida, texto novo, fechar   |
+// | voz do sistema (aviso)       | a voz natural ou online falhou        | dispensar, voz escolhida, texto novo, fechar   |
 // | erro de fala ("entendi")     | vem da Narração                       | regra da Narração                              |
 //
 // Precedência: erro do Leitor › erro de fala › aviso › resumo do fim › página sem texto.
 
 import type { NarrationState } from './narration';
+import type { OnlineProblem } from './online/openrouter';
 
 export type CardTone = 'error' | 'warning' | 'info';
 /** "Tentar de novo", "Ler a página toda", "Entendi" (dispensar), ou "Tentar de novo" ao lado do "Entendi". */
@@ -22,7 +23,8 @@ type Content =
   | { kind: 'noVoices' }
   | { kind: 'nothingSelected' }
   | { kind: 'downloadFailed'; first: boolean }
-  | { kind: 'fallback'; voice: string }
+  /** `online`: a voz que falhou era online, e o motivo (chave recusada, sem créditos, outro). */
+  | { kind: 'fallback'; voice: string; online?: OnlineProblem }
   | { kind: 'speechError' }
   | { kind: 'autoplayBlocked' }
   | { kind: 'summary'; sentences: number; ms: number }
@@ -48,8 +50,8 @@ export interface Card {
   downloadFailed(first: boolean): void;
   /** Um download começou (ou a pessoa escolheu outra voz): a falha anterior sai da tela. */
   downloadStarted(): void;
-  /** A voz natural falhou e a leitura seguiu com `voice` (o nome já formatado). */
-  fellBack(voice: string): void;
+  /** A voz natural ou online falhou e a leitura seguiu com `voice` (o nome já formatado). */
+  fellBack(voice: string, online?: OnlineProblem): void;
   voiceChosen(): void;
   dismissed(): void;
   closed(): void;
@@ -94,7 +96,7 @@ export function createCard(src: CardSource): Card {
     downloadStarted() {
       if (error?.kind === 'downloadFailed') error = null;
     },
-    fellBack: (voice) => void (notice = { kind: 'fallback', voice }),
+    fellBack: (voice, online) => void (notice = online ? { kind: 'fallback', voice, online } : { kind: 'fallback', voice }),
     voiceChosen: clearNotice,
     dismissed() {
       // Só o que está à vista: o erro de download vem por cima dos avisos.

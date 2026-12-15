@@ -61,6 +61,15 @@ describe('motor natural: fala e controles', () => {
     expect(t.sent[0]).toEqual({ to: 'fala-engine', type: 'speak', id: 1, text: 'frase 1', lang: 'pt-BR', voice: 'kt_beatriz', speed: 1.2, volume: 0.8, next: ['depois'] });
   });
 
+  it('a voz online vai inteira: o Motor a reconhece pelo prefixo', async () => {
+    const t = setup();
+    const online = 'online:openrouter:google/gemini-3.8-flash-tts#Kore';
+    t.engine.speak({ ...speak(1), voiceName: online });
+    t.ready();
+    await flush();
+    expect(t.sent[0]).toMatchObject({ type: 'speak', voice: online });
+  });
+
   it('pausa, retomada e parada sem motor aberto não abrem a ligação', async () => {
     const t = setup();
     t.engine.pause();

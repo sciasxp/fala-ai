@@ -2,7 +2,7 @@
 // ele por uma ligação (`EngineLink`), que passa pelo offscreen document ou por um iframe.
 
 import type { EngineMessage, EngineRequest, SpeechEvent } from './messages';
-import { NEURAL_PREFIX, type ModelId } from './neural/catalog';
+import { isNeuralVoice, NEURAL_PREFIX, type ModelId } from './neural/catalog';
 import type { SpeechEngine } from './speech-engine';
 
 /** Entrega um pedido ao motor; rejeita se ele não chegar. */
@@ -76,9 +76,9 @@ export function createNeuralEngine(onEvent: (id: number, event: SpeechEvent) => 
   return {
     slowStart: true,
     speak({ id, text, rate, volume, voiceName, lang, next, paragraphEnd }) {
-      const msg: EngineRequest = {
-        to: 'fala-engine', type: 'speak', id, text, lang, voice: voiceName.slice(NEURAL_PREFIX.length), speed: rate, volume, next, paragraphEnd,
-      };
+      // A voz natural vai sem o `neural:` (`pf_dora`); a online, inteira (o Motor a reconhece pelo `online:`).
+      const voice = isNeuralVoice(voiceName) ? voiceName.slice(NEURAL_PREFIX.length) : voiceName;
+      const msg: EngineRequest = { to: 'fala-engine', type: 'speak', id, text, lang, voice, speed: rate, volume, next, paragraphEnd };
       post(msg, (e) => onEvent(id, { type: 'error', errorMessage: e.message }));
     },
     pause: () => control('pause'),

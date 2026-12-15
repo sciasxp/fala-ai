@@ -21,7 +21,7 @@ const SENTENCES = ['Primeira frase.', 'Segunda frase.', 'Terceira frase.', 'Quar
 const NATURAL = 'neural:kt_beatriz';
 const SYSTEM = 'Luciana';
 
-function setup(opts: { fallback?: string } = {}) {
+function setup(opts: { fallback?: string; reasons?: string[] } = {}) {
   const tts = fakeEngine(false);
   const neural = fakeEngine(true);
   const signals = { sentence: [] as (number | null)[], word: [] as ({ at: number; length: number } | null)[], changes: 0 };
@@ -31,7 +31,10 @@ function setup(opts: { fallback?: string } = {}) {
     onSentence: (i) => void signals.sentence.push(i),
     onWord: (w) => void signals.word.push(w),
     onChange: () => void signals.changes++,
-    useSystemVoice: () => opts.fallback,
+    useSystemVoice: (reason) => {
+      opts.reasons?.push(reason);
+      return opts.fallback;
+    },
   });
   narration.setVoice(SYSTEM, false);
   return { narration, tts, neural, signals };
@@ -183,6 +186,28 @@ describe('narração: pular e ajustar', () => {
     expect(tts.calls).toEqual(['stop']);
     expect(neural.spoken).toHaveLength(1);
     expect(neural.spoken[0]!.voiceName).toBe(NATURAL);
+  });
+});
+
+describe('narração: voz online', () => {
+  const ONLINE = 'online:openrouter:microsoft/mai-voice-2.1#pt-BR-Luana:MAI-Voice-2.1';
+
+  it('vai para o Motor, como a natural, com o nome inteiro', () => {
+    const { narration, tts, neural } = setup();
+    narration.load(SENTENCES, 'pt-BR');
+    narration.setVoice(ONLINE, true);
+    expect(tts.calls).toEqual(['stop']);
+    expect(neural.spoken.at(-1)!.voiceName).toBe(ONLINE);
+  });
+
+  it('falha: o motivo do Motor chega a quem escolhe a voz do sistema', () => {
+    const reasons: string[] = [];
+    const { narration, tts, neural } = setup({ fallback: SYSTEM, reasons });
+    narration.setVoice(ONLINE, false);
+    narration.load(SENTENCES, 'pt-BR');
+    narration.speechEvent(lastId(neural), { type: 'error', errorMessage: 'online-credits: HTTP 402' });
+    expect(reasons).toEqual(['online-credits: HTTP 402']);
+    expect(tts.spoken.at(-1)).toMatchObject({ text: 'Primeira frase.', voiceName: SYSTEM });
   });
 });
 

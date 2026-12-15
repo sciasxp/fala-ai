@@ -90,6 +90,12 @@ describe('cartão: mensagens e o que as limpa', () => {
     }
   });
 
+  it('voz online que falhou: o aviso leva o motivo', () => {
+    const { card } = setup();
+    card.fellBack('Luciana', 'credits');
+    expect(card.message()).toEqual({ kind: 'fallback', tone: 'warning', action: 'dismiss', voice: 'Luciana', online: 'credits' });
+  });
+
   it('download que recomeça não apaga os outros erros', () => {
     const { card } = setup();
     card.nothingSelected();

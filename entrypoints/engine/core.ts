@@ -1,8 +1,9 @@
 // Núcleo do motor neural, comum ao iframe e ao offscreen document: escolhe o Modelo de voz natural
-// da voz, baixa os arquivos de um modelo avisando o progresso e dá a cada leitor a sua reprodução. Os modelos e o
-// cache chegam montados (motor.ts); a reprodução fica em playback.ts.
+// da voz (ou a voz online), baixa os arquivos de um modelo avisando o progresso e dá a cada leitor a sua reprodução. Os
+// modelos e o cache chegam montados (motor.ts); a reprodução fica em playback.ts.
 import type { EngineMessage, EngineRequest } from '../../lib/messages';
 import { modelOf, MODELS, type ModelId } from '../../lib/neural/catalog';
+import { isOnlineVoice } from '../../lib/online/catalog';
 import type { ModelCache } from './model-cache';
 import type { NaturalModel, SynthChunk } from './models/model';
 import { PAUSES, trimPause } from './pause';
@@ -23,6 +24,8 @@ function faster(chunk: SynthChunk, factor: number): SynthChunk {
 
 export interface MotorDeps {
   models: Record<ModelId, NaturalModel>;
+  /** As vozes online (models/online.ts): sem ele, uma voz online falha. */
+  online?: NaturalModel;
   cache: Pick<ModelCache, 'store'>;
   /** Os arquivos de um modelo neste navegador, quando diferem do catálogo (o passo do gepard no WebKit). */
   files?: (model: ModelId) => (typeof MODELS)[ModelId]['files'];
@@ -30,19 +33,23 @@ export interface MotorDeps {
   step?: (s: string) => void;
 }
 
-export function createMotor({ models, cache, files: filesOf, step }: MotorDeps) {
-  /** O modelo da voz (`pf_dora`, `kt_beatriz`). */
+export function createMotor({ models, online, cache, files: filesOf, step }: MotorDeps) {
+  /** O modelo da voz (`pf_dora`, `kt_beatriz`, ou a voz online inteira). */
   function modelFor(voiceName: string): NaturalModel {
+    if (isOnlineVoice(voiceName)) {
+      if (!online) throw new Error('vozes online indisponíveis neste motor');
+      return online;
+    }
     if (!/^[a-z]{2}_[a-z]+$/.test(voiceName)) throw new Error(`voz inválida: ${voiceName}`);
     return models[modelOf(voiceName)];
   }
 
   /**
    * A velocidade que vai ao modelo. O gepard não usa velocidade e a lista de `parts` dele cresce durante a geração
-   * (não dá para mapeá-la de uma vez): fica fora do limite.
+   * (não dá para mapeá-la de uma vez): fica fora do limite. A voz online vem sempre a 1× e a velocidade sai toda daqui.
    */
   const modelSpeedOf = (voiceName: string, speed: number) =>
-    modelOf(voiceName) === 'gepard' ? speed : Math.min(speed, MAX_MODEL_SPEED);
+    isOnlineVoice(voiceName) ? 1 : modelOf(voiceName) === 'gepard' ? speed : Math.min(speed, MAX_MODEL_SPEED);
 
   /** Sintetiza uma frase inteira com o modelo da voz. */
   async function synth(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
@@ -62,7 +69,7 @@ export function createMotor({ models, cache, files: filesOf, step }: MotorDeps) 
     const made = await modelFor(voiceName).parts(text, lang, voiceName, modelSpeed);
     const factor = speed / modelSpeed;
     const timed = factor === 1 ? made : made.map((p) => p.then((c) => faster(c, factor)));
-    const pause = PAUSES[modelOf(voiceName)];
+    const pause = isOnlineVoice(voiceName) ? undefined : PAUSES[modelOf(voiceName)];
     if (!pause) return timed;
     return timed.map((p, i) => p.then((c) => trimPause(c, pause, speed, i === 0, i === timed.length - 1)));
   }

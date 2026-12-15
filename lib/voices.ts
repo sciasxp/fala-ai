@@ -1,10 +1,12 @@
 // Organização das vozes para o seletor: a pessoa escolhe uma voz natural no idioma da página, uma vez.
 // Só entram vozes naturais, Premium e Aprimoradas; sem nenhuma no idioma, fica a voz padrão e o player ensina a baixar melhores.
 // Por isso o seletor mostra primeiro só esse idioma, pelo efeito no destaque (palavra ou só frase), com as
-// melhores vozes no topo; os outros idiomas do produto ficam atrás de "Mais vozes".
+// melhores vozes no topo; os outros idiomas do produto ficam atrás de "Mais vozes". As vozes online (com a chave do
+// OpenRouter nas opções) têm um grupo só delas, no fim do idioma da página, e nunca são escolhidas sozinhas.
 
 import type { VoiceInfo } from './messages';
 import { isNeuralVoice, NEURAL_VOICES } from './neural/catalog';
+import { isOnlineVoice, onlineVoiceTitle } from './online/catalog';
 
 /** Idiomas do produto. Vozes de outros idiomas ficam fora, para a lista não virar um catálogo de 180 vozes. */
 export const PRODUCT_LANGS = ['pt', 'es', 'en'] as const;
@@ -40,6 +42,7 @@ const CHARACTER = new Set(['eddy', 'flo', 'grandma', 'grandpa', 'reed', 'rocko',
 
 /** Nome sem o sufixo de idioma que o sistema acrescenta, como "Grandma (inglês (Estados Unidos))". */
 function baseName(voiceName: string): string {
+  if (isOnlineVoice(voiceName)) return onlineVoiceTitle(voiceName);
   // Voz natural: "neural:pf_dora" → "Dora (Natural)". "Natural" é igual em pt, es e en.
   if (isNeuralVoice(voiceName)) {
     const name = voiceName.slice(voiceName.indexOf('_') + 1);
@@ -93,11 +96,13 @@ export interface VoiceGroup {
 export interface GroupLabels {
   word(language: string): string;
   sentence(language: string): string;
+  online(): string;
 }
 
 const PT_LABELS: GroupLabels = {
   word: (l) => `${l} (destaca cada palavra)`,
   sentence: (l) => `${l} (destaca só a frase)`,
+  online: () => 'Online, pelo OpenRouter (destaca só a frase)',
 };
 
 export interface GroupedVoices {
@@ -115,7 +120,7 @@ export function groupVoices(voices: VoiceInfo[], pageLang: string, uiLang = 'pt-
   };
   const sorted = (list: VoiceInfo[]) =>
     [...list].sort((a, b) => rank(a) - rank(b) || voiceLabel(a, uiLang).localeCompare(voiceLabel(b, uiLang), uiLang));
-  const usable = voices.filter((v) => !isNovelty(v));
+  const usable = voices.filter((v) => !isNovelty(v) && !isOnlineVoice(v.voiceName));
   // Só vozes de qualidade (natural, Premium, Aprimorada). Idioma sem nenhuma: fica só a melhor voz disponível.
   const curated = (list: VoiceInfo[]) => {
     const good = list.filter(isQuality);
@@ -129,6 +134,8 @@ export function groupVoices(voices: VoiceInfo[], pageLang: string, uiLang = 'pt-
     primary: nonEmpty([
       { label: labels.word(title(page)), voices: sorted(same.filter(hasWordEvents)) },
       { label: labels.sentence(title(page)), voices: sorted(same.filter((v) => !hasWordEvents(v))) },
+      // Na ordem do catálogo, que já põe as melhores primeiro.
+      { label: labels.online(), voices: voices.filter((v) => isOnlineVoice(v.voiceName) && langBase(v.lang) === page) },
     ]),
     // Para páginas com o idioma marcado errado ou com trechos em outra língua.
     more: nonEmpty(PRODUCT_LANGS.filter((b) => b !== page).map((b) => ({
@@ -145,13 +152,16 @@ export interface SavedVoices {
   lang?: string;
 }
 
-/** Voz inicial: a escolha do site, depois a preferida do idioma, depois a melhor do idioma da página. */
+/**
+ * Voz inicial: a escolha do site, depois a preferida do idioma, depois a melhor do idioma da página. Uma voz online só
+ * vem de uma escolha da pessoa: ela gasta créditos.
+ */
 export function pickVoice(voices: VoiceInfo[], pageLang: string, saved: SavedVoices): string {
   const find = (name?: string) => (name ? voices.find((v) => v.voiceName === name && !isNovelty(v)) : undefined);
   const site = find(saved.site);
   if (site) return site.voiceName;
   const preferred = find(saved.lang);
   if (preferred && langBase(preferred.lang) === langBase(pageLang)) return preferred.voiceName;
-  const { primary, more } = groupVoices(voices, pageLang);
+  const { primary, more } = groupVoices(voices.filter((v) => !isOnlineVoice(v.voiceName)), pageLang);
   return (primary[0] ?? more[0])?.voices[0]?.voiceName ?? '';
 }

@@ -308,5 +308,79 @@
   },
   "wordHighlight": {
     "message": "Highlight the spoken word"
+  },
+  "voiceGroupOnline": {
+    "message": "Online, via OpenRouter (highlights the sentence only)"
+  },
+  "onlineVoicesLink": {
+    "message": "Online voices…"
+  },
+  "onlineFallback": {
+    "message": "The online voice failed. Reading continued with $VOICE$.",
+    "placeholders": {
+      "voice": {
+        "content": "$1"
+      }
+    }
+  },
+  "onlineFallbackKey": {
+    "message": "OpenRouter rejected the key. Reading continued with $VOICE$.",
+    "placeholders": {
+      "voice": {
+        "content": "$1"
+      }
+    }
+  },
+  "onlineFallbackCredits": {
+    "message": "Your OpenRouter credits ran out. Reading continued with $VOICE$.",
+    "placeholders": {
+      "voice": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsTitle": {
+    "message": "Online voices"
+  },
+  "optionsIntro": {
+    "message": "With an OpenRouter key, Fala Aí can also read with cloud AI voices. They highlight the sentence, not each word."
+  },
+  "optionsPrivacy": {
+    "message": "With an online voice, the text being read goes to OpenRouter and to the model maker, and usage is billed to your OpenRouter account. System and natural voices stay on your computer."
+  },
+  "optionsKey": {
+    "message": "OpenRouter key"
+  },
+  "optionsKeyHelp": {
+    "message": "Create one at openrouter.ai/keys. It stays in this browser only."
+  },
+  "optionsKeyStored": {
+    "message": "Key saved, ending in $END$",
+    "placeholders": {
+      "end": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsModel": {
+    "message": "Model"
+  },
+  "optionsFree": {
+    "message": "free"
+  },
+  "optionsSave": {
+    "message": "Save key"
+  },
+  "optionsRemove": {
+    "message": "Remove key"
+  },
+  "optionsSaved": {
+    "message": "Key saved. Online voices show up in the player’s voice picker."
+  },
+  "optionsRemoved": {
+    "message": "Key removed. Online voices left the picker."
+  },
+  "optionsEmpty": {
+    "message": "Paste the key before saving."
   }
 }

@@ -1,9 +1,11 @@
-// Biblioteca de vozes: que vozes valem agora, quais modelos naturais estão baixados, o que oferecer, qual voz lembrar
-// e o que gravar depois de um download. Também faz a escolha de voz inteira (baixa se faltar o modelo, troca pela
-// Narração e lembra). Não desenha nada: o Leitor lê `state` e redesenha quando `onChange` avisa.
+// Biblioteca de vozes: que vozes valem agora (do sistema, naturais e online), quais modelos naturais estão baixados, o
+// que oferecer, qual voz lembrar e o que gravar depois de um download. Também faz a escolha de voz inteira (baixa se
+// faltar o modelo, troca pela Narração e lembra). Não desenha nada: o Leitor lê `state` e redesenha quando `onChange`
+// avisa.
 
 import type { VoiceInfo } from './messages';
 import { downloadBytes, isNeuralVoice, modelForLang, modelOfVoice, MODELS, NEURAL_VOICES, voicesOf, type ModelId } from './neural/catalog';
+import { onlineModel, onlineVoices } from './online/catalog';
 import { langBase, pickVoice, PRODUCT_LANGS } from './voices';
 
 /**
@@ -46,7 +48,7 @@ export type DownloadResult = 'ok' | 'busy' | 'failed' | 'failed-first';
 export type ChooseResult = 'switched' | 'unchanged' | Exclude<DownloadResult, 'ok'>;
 
 export interface VoiceLibraryState {
-  /** Vozes da lista: as do sistema e, com algum modelo baixado, todas as naturais. */
+  /** Vozes da lista: as do sistema, com algum modelo baixado todas as naturais e, com a chave, as online do idioma. */
   readonly voices: VoiceInfo[];
   readonly models: ModelId[];
   readonly download: DownloadState['phase'];
@@ -57,8 +59,10 @@ export interface VoiceLibraryState {
 
 export interface VoiceLibrary {
   readonly state: VoiceLibraryState;
-  /** Lê as vozes lembradas e os modelos baixados (com a migração de quem só tinha o Kokoro). */
+  /** Lê as vozes lembradas, os modelos baixados (com a migração de quem só tinha o Kokoro) e as vozes online. */
   loadPrefs(): Promise<void>;
+  /** Relê a chave e o modelo online, que mudam na página de opções; o `loadVoices` seguinte já os usa. */
+  loadOnline(): Promise<void>;
   /** Busca as vozes do sistema e devolve a voz inicial (nunca de um modelo ainda não baixado). */
   loadVoices(): Promise<string>;
   /** A voz é de um modelo ainda não baixado? */
@@ -95,6 +99,12 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
   const st = {
     voices: [] as VoiceInfo[], models: [] as ModelId[],
     download: 'offer' as DownloadState['phase'], downloadPct: 0, downloadModel: null as ModelId | null,
+  };
+  /** O modelo online, com a chave salva nas opções; `null` sem chave. A chave em si não fica aqui. */
+  let online: string | null = null;
+  const ONLINE_PREFS = { openrouterKey: '', openrouterModel: '' };
+  const readOnline = (prefs: Record<string, unknown>) => {
+    online = String(prefs.openrouterKey ?? '').trim() ? onlineModel(prefs.openrouterModel).id : null;
   };
 
   const hasModel = (voiceName: string) => st.models.includes(modelOfVoice(voiceName));
@@ -167,7 +177,8 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
     async loadPrefs() {
       langVoiceKey = `voice:${langBase(lang())}`;
       siteVoiceKey = `siteVoice:${hostname}`;
-      const prefs = await deps.storage.get({ [langVoiceKey]: '', [siteVoiceKey]: '', neuralModel: '', neuralModels: [] });
+      const prefs = await deps.storage.get({ [langVoiceKey]: '', [siteVoiceKey]: '', neuralModel: '', neuralModels: [], ...ONLINE_PREFS });
+      readOnline(prefs);
       saved.lang = String(prefs[langVoiceKey]);
       saved.site = String(prefs[siteVoiceKey]);
       // Quem baixou antes dos dois modelos só tem o Kokoro.
@@ -175,9 +186,12 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
       st.models = models.length ? models : prefs.neuralModel === 'ready' ? ['kokoro'] : [];
       st.download = st.models.length ? 'ready' : 'offer';
     },
+    async loadOnline() {
+      readOnline(await deps.storage.get(ONLINE_PREFS));
+    },
     async loadVoices() {
       const system = (await deps.systemVoices()) ?? [];
-      st.voices = st.models.length ? [...system, ...NEURAL_VOICES] : system;
+      st.voices = [...system, ...(st.models.length ? NEURAL_VOICES : []), ...(online ? onlineVoices(online, lang()) : [])];
       // A voz inicial só vem de um modelo já baixado; as dos outros ficam na lista, para a pessoa escolher.
       const usable = st.voices.filter((v) => !isNeuralVoice(v.voiceName) || hasModel(v.voiceName));
       return pickVoice(usable, lang(), saved);
