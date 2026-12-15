@@ -129,7 +129,7 @@ describe('arquitetura: o núcleo em lib/ não conhece a página nem o WXT', () =
   });
 
   it('o varrimento acha o núcleo (uma pasta renomeada falha aqui, não passa com zero arquivos)', () => {
-    expect(CORE).toEqual(expect.arrayContaining(['lib/narration.ts', 'lib/card.ts', 'lib/voice-library.ts', 'lib/neural/catalog.ts']));
+    expect(CORE).toEqual(expect.arrayContaining(['lib/narration.ts', 'lib/card.ts', 'lib/voice-library.ts', 'lib/follow.ts', 'lib/neural/catalog.ts']));
   });
 
   it('nenhum módulo do núcleo importa wxt ou wxt/* (nem import type)', () => {
@@ -178,5 +178,35 @@ describe('arquitetura: a chave e o modelo do OpenRouter só em lib/online/settin
       const src = readFileSync(ROOT + file, 'utf8');
       return hits(file, src, [...src.matchAll(SETTINGS_NAME)]);
     })).toEqual([]);
+  });
+});
+
+// Fase 17 (docs/fase-17-arquitetura.md): a decisão de seguir a frase lida e de quanto rolar tem um dono só,
+// lib/follow.ts, sobre a geometria de lib/viewport.ts. Nenhum outro arquivo de lib/ nem de entrypoints/ chama a
+// geometria nem guarda a janela de rolagem da pessoa.
+// Ratchet: os arquivos de antes da migração ficam na lista até migrarem; a lista só encolhe.
+const FOLLOW_OWNERS = ['lib/follow.ts', 'lib/viewport.ts'];
+const FOLLOW_NAME = /\b(?:needsScroll|clearSentence|USER_SCROLL_MS)\b/g;
+const FOLLOW_BASELINE = ['lib/reader.ts'];
+
+describe('arquitetura: seguir a frase lida só em lib/follow.ts', () => {
+  const files = [...tsFiles('lib'), ...tsFiles('entrypoints')].filter((f) => !FOLLOW_OWNERS.includes(f));
+  const offenders = files.flatMap((file) => {
+    const src = readFileSync(ROOT + file, 'utf8');
+    return hits(file, src, [...src.matchAll(FOLLOW_NAME)]);
+  });
+  const offending = [...new Set(offenders.map((h) => h.slice(0, h.indexOf(':'))))].sort();
+
+  it('o dono existe e usa a geometria e a janela de rolagem', () => {
+    const names = readFileSync(ROOT + 'lib/follow.ts', 'utf8').match(FOLLOW_NAME) ?? [];
+    expect([...new Set(names)].sort()).toEqual(['USER_SCROLL_MS', 'clearSentence', 'needsScroll']);
+  });
+
+  it('nenhum arquivo novo chama a geometria nem guarda a janela de rolagem', () => {
+    expect(offenders.filter((h) => !FOLLOW_BASELINE.includes(h.slice(0, h.indexOf(':'))))).toEqual([]);
+  });
+
+  it('a lista de exceções só tem arquivos que ainda violam (tire o que migrou)', () => {
+    expect(FOLLOW_BASELINE.filter((f) => !offending.includes(f))).toEqual([]);
   });
 });
