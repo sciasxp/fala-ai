@@ -168,7 +168,6 @@ describe('arquitetura: o varrimento não confunde código com texto', () => {
 const SETTINGS_OWNER = 'lib/online/settings.ts';
 const SETTINGS_NAME = /\bopenrouter(?:Key|Model)\b/g;
 const SETTINGS_BASELINE = [
-  'entrypoints/background/index.ts',
   'lib/reader.ts',
   'lib/voice-library.ts',
 ];

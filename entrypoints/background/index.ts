@@ -3,6 +3,7 @@ import { t } from '@/lib/i18n';
 import type { BackgroundMessage, ContentMessage, SelectionMode } from '@/lib/messages';
 import { relayInBackground } from '@/lib/offscreen-relay';
 import { createKeyGate } from '@/lib/online/key-gate';
+import { createOnlineSettings } from '@/lib/online/settings';
 import { createSpendKeeper, isCharge, SPEND_KEY } from '@/lib/online/spend';
 import { chromeTts, createSystemVoice } from './system-voice';
 
@@ -61,11 +62,12 @@ export default defineBackground(() => {
   const relay = relayInBackground(browserBus, ensureOffscreen);
   const toTab = (tabId: number, msg: ContentMessage) => browser.tabs.sendMessage(tabId, msg);
   const voice = createSystemVoice({ tts: chromeTts(browser.tts), toTab });
+  const settings = createOnlineSettings(browser.storage.local);
   /** O histórico de gastos com vozes online: só o background grava, uma mudança por vez. */
   const spend = createSpendKeeper({
     load: async () => (await browser.storage.local.get(SPEND_KEY))[SPEND_KEY],
     save: (ledger) => browser.storage.local.set({ [SPEND_KEY]: ledger }),
-    key: async () => String((await browser.storage.local.get({ openrouterKey: '' })).openrouterKey),
+    key: async () => (await settings.read()).key,
     fetch: (url, init) => fetch(url, init),
     later: (run, ms) => void setTimeout(run, ms),
     now: () => Date.now(),
@@ -168,7 +170,7 @@ export default defineBackground(() => {
         // Só o Motor recebe a chave: o offscreen, ou o iframe com o token do Leitor. O Leitor, que roda na página, não;
         // nem um iframe do Motor que um site embutiu (lib/online/key-gate.ts).
         void gate.mayReadKey({ url: sender.url, tab: !!sender.tab }, msg.token)
-          .then(async (ok) => (ok ? String((await browser.storage.local.get({ openrouterKey: '' })).openrouterKey) : ''))
+          .then(async (ok) => (ok ? (await settings.read()).key : ''))
           .then(sendResponse, () => sendResponse(''));
         return true;
       case 'engine-token':
