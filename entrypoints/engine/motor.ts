@@ -150,12 +150,17 @@ const models: Record<ModelId, NaturalModel> = {
   }),
 };
 
+/** No iframe, o token que o Leitor passou para o Motor pedir a chave (lib/online/key-gate.ts); o offscreen não precisa. */
+let engineToken: string | undefined;
+export const setEngineToken = (token: string) => void (engineToken = token);
+
 /**
  * Voz online: a chave vem do background a cada frase. O offscreen document não tem `storage` (só `runtime`), e assim a
  * chave nunca passa pela página nem pelo Leitor.
  */
 const online = createOnline({
-  key: async () => String((await browser.runtime.sendMessage({ type: 'online-key' } satisfies BackgroundMessage)) ?? ''),
+  key: async () =>
+    String((await browser.runtime.sendMessage({ type: 'online-key', token: engineToken } satisfies BackgroundMessage)) ?? ''),
   fetch: (href, init) => fetch(href, init),
   async decode(bytes) {
     // O contexto só abre o mp3; a taxa de saída é a dele (o mp3 é convertido para ela).

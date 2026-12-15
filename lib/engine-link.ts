@@ -3,7 +3,7 @@
 
 import { browser } from 'wxt/browser';
 import { browserBus } from './browser-bus';
-import type { BackgroundMessage, EngineMessage } from './messages';
+import type { BackgroundMessage, EngineFrameRequest, EngineMessage } from './messages';
 import type { EngineLink, Send } from './neural-engine';
 import { offscreenLink } from './offscreen-relay';
 
@@ -36,6 +36,11 @@ export function iframeLink(): EngineLink {
   let close: (() => void) | null = null;
   return {
     open(receive) {
+      // O token da chave do OpenRouter vai só para este iframe: um que o site embutir não o recebe (key-gate.ts).
+      const token = browser.runtime.sendMessage({ type: 'engine-token' } satisfies BackgroundMessage).then(
+        (t) => String(t ?? ''),
+        () => '',
+      );
       const el = document.createElement('iframe');
       el.src = url;
       el.title = 'Fala Aí';
@@ -62,7 +67,11 @@ export function iframeLink(): EngineLink {
           if (m.type === 'ready') {
             clearTimeout(timer);
             const w = el.contentWindow!;
-            resolve((msg) => w.postMessage(msg, origin));
+            // O token vai antes do primeiro pedido: a mesma janela entrega as mensagens na ordem.
+            void token.then((t) => {
+              if (t) w.postMessage({ to: 'fala-engine', type: 'token', token: t } satisfies EngineFrameRequest, origin);
+              resolve((msg) => w.postMessage(msg, origin));
+            });
           } else receive(m);
         };
         window.addEventListener('message', onMessage);

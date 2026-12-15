@@ -416,3 +416,69 @@ test.describe('motor neural', () => {
     return { page, host, state, diagnose };
   }
 });
+
+// Um site qualquer pode embutir engine.html (recurso acessível a todas as páginas, como o iframe do Motor precisa). Ele
+// não pode fazer o Motor ler com a chave do OpenRouter que a pessoa salvou: a chave só serve a leituras da extensão.
+test.describe('chave do OpenRouter', () => {
+  const KEY = 'sk-or-e2e-falsa';
+  const VOICE = 'online:openrouter:microsoft/mai-voice-2.1#pt-BR-Luana:MAI-Voice-2.1';
+  let h: Harness;
+  /** O Authorization de cada pedido ao OpenRouter. */
+  const auth: string[] = [];
+
+  test.beforeAll(async () => {
+    h = await launch('pt-BR');
+    await h.sw.evaluate((k) => chrome.storage.local.set({ openrouterKey: k }), KEY);
+    await h.ctx.route('https://openrouter.ai/**', (route) => {
+      auth.push(route.request().headers()['authorization'] ?? '');
+      return route.fulfill({ status: 401, body: '{"error":"e2e"}' });
+    });
+  });
+
+  test.afterAll(async () => {
+    await h?.close();
+  });
+
+  /** Embute o Motor numa página comum e pede uma frase com voz online; com `token`, faz o papel do Leitor. */
+  async function speakInFrame(token?: string): Promise<unknown> {
+    const page = await h.ctx.newPage();
+    await page.goto(`${h.base}artigo.html`);
+    const id = new URL(h.sw.url()).host;
+    const reply = await page.evaluate(([src, voice, t]) => new Promise<unknown>((resolve) => {
+      const f = document.createElement('iframe');
+      f.src = src;
+      addEventListener('message', (e) => {
+        const m = e.data as { from?: string; type?: string; event?: { type: string } } | undefined;
+        if (m?.from !== 'fala-engine') return;
+        if (m.type === 'ready') {
+          if (t) f.contentWindow!.postMessage({ to: 'fala-engine', type: 'token', token: t }, '*');
+          f.contentWindow!.postMessage({
+            to: 'fala-engine', type: 'speak', id: 1, text: 'Olá.', lang: 'pt-BR', voice, speed: 1, volume: 0, next: [],
+          }, '*');
+        } else if (m.type === 'event' && m.event?.type !== 'start') resolve(m.event);
+      });
+      document.body.append(f);
+    }), [`chrome-extension://${id}/engine.html`, VOICE, token ?? ''] as const);
+    await page.close();
+    return reply;
+  }
+
+  test('um site que embute o Motor não gasta a chave', async () => {
+    auth.length = 0;
+    // O que um site faria: embute o Motor, espera o "ready" e pede uma frase com voz online, sem token.
+    expect(await speakInFrame()).toMatchObject({ type: 'error' });
+    expect(auth).toEqual([]);
+    // Nem com um token inventado.
+    expect(await speakInFrame('abc.def')).toMatchObject({ type: 'error' });
+    expect(auth).toEqual([]);
+  });
+
+  test('o iframe com o token do Leitor usa a chave', async () => {
+    auth.length = 0;
+    const token = await h.sw.evaluate(() => (globalThis as unknown as { falaEngineToken(): Promise<string> }).falaEngineToken());
+    expect(token).not.toBe('');
+    // O OpenRouter falso recusa (401): a frase falha, mas o pedido saiu com a chave da pessoa.
+    expect(await speakInFrame(token)).toMatchObject({ type: 'error' });
+    expect(auth).toEqual([`Bearer ${KEY}`]);
+  });
+});

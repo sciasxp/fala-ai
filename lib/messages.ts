@@ -30,8 +30,13 @@ export type BackgroundMessage =
   | { type: 'engine-reset' }
   /** Evento do offscreen para o leitor de uma aba; o background entrega. */
   | { type: 'offscreen-out'; tabId: number; msg: EngineMessage }
-  /** O Motor pede a chave do OpenRouter para uma voz online. Só páginas da extensão recebem a resposta. */
-  | { type: 'online-key' }
+  /**
+   * O Motor pede a chave do OpenRouter para uma voz online. O offscreen a recebe; o iframe, só com o token que o
+   * Leitor passou a ele (lib/online/key-gate.ts). Os outros recebem vazio.
+   */
+  | { type: 'online-key'; token?: string }
+  /** O Leitor pede o token que dá ao iframe do Motor o direito de ler a chave do OpenRouter. */
+  | { type: 'engine-token' }
   /** O link "Vozes online" dos Ajustes: abre a página de opções, onde fica a chave. */
   | { type: 'open-options' }
   /** O Leitor soma ao histórico o custo de uma frase online; a resposta é o gasto da leitura até aqui (US$). */
@@ -65,6 +70,9 @@ export type EngineRequest =
   | { to: 'fala-engine'; type: 'pause' | 'resume' | 'stop' }
   /** Baixa o modelo e as vozes dele para o cache e já abre a sessão, para a primeira frase natural não esperar. */
   | { to: 'fala-engine'; type: 'download'; model: ModelId; lang: string };
+
+/** O que o Leitor manda ao iframe do Motor: os pedidos e, logo depois do `ready`, o token da chave do OpenRouter. */
+export type EngineFrameRequest = EngineRequest | { to: 'fala-engine'; type: 'token'; token: string };
 
 export type EngineMessage =
   | { from: 'fala-engine'; type: 'ready' }

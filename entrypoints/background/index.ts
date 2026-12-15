@@ -2,6 +2,7 @@ import { browserBus } from '@/lib/browser-bus';
 import { t } from '@/lib/i18n';
 import type { BackgroundMessage, ContentMessage, SelectionMode } from '@/lib/messages';
 import { relayInBackground } from '@/lib/offscreen-relay';
+import { createKeyGate } from '@/lib/online/key-gate';
 import { createSpendKeeper, isCharge, SPEND_KEY } from '@/lib/online/spend';
 import { chromeTts, createSystemVoice } from './system-voice';
 
@@ -37,6 +38,25 @@ async function ensureOffscreen() {
   await creatingOffscreen;
 }
 
+const hex = (bytes: ArrayBuffer | Uint8Array) =>
+  Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
+
+/** A chave HMAC dos tokens do Motor, de um segredo criado uma vez e guardado (vale depois que o worker dorme). */
+let hmacKey: Promise<CryptoKey> | null = null;
+function engineKey(): Promise<CryptoKey> {
+  hmacKey ??= (async () => {
+    let { engineSecret } = await browser.storage.local.get('engineSecret');
+    if (typeof engineSecret !== 'string' || !engineSecret) {
+      engineSecret = hex(crypto.getRandomValues(new Uint8Array(32)));
+      await browser.storage.local.set({ engineSecret });
+    }
+    const raw = new Uint8Array(String(engineSecret).match(/../g)!.map((h) => parseInt(h, 16)));
+    return crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  })();
+  hmacKey.catch(() => (hmacKey = null));
+  return hmacKey;
+}
+
 export default defineBackground(() => {
   const relay = relayInBackground(browserBus, ensureOffscreen);
   const toTab = (tabId: number, msg: ContentMessage) => browser.tabs.sendMessage(tabId, msg);
@@ -51,6 +71,13 @@ export default defineBackground(() => {
     now: () => Date.now(),
   });
   void spend.resume().catch((e: unknown) => console.warn('Fala Aí: gastos pendentes', e));
+  /** Quem recebe a chave do OpenRouter: o offscreen, ou o iframe do Motor com o token que o Leitor lhe passou. */
+  const gate = createKeyGate({
+    extensionOrigin: location.origin,
+    offscreenPath: '/offscreen.html',
+    nonce: () => hex(crypto.getRandomValues(new Uint8Array(16))),
+    sign: async (text) => hex(await crypto.subtle.sign('HMAC', await engineKey(), new TextEncoder().encode(text))),
+  });
 
   /** Garante o leitor na aba e entrega a mensagem. */
   async function run(tabId: number, msg: ContentMessage) {
@@ -95,7 +122,9 @@ export default defineBackground(() => {
 
   if (import.meta.env.MODE === 'e2e') {
     const falaTrace = () => relay.trace().catch(() => ['sem offscreen']);
-    Object.assign(globalThis, { falaRun: run, falaTrace });
+    /** Um token como o que o Leitor recebe, para o e2e fazer o papel dele com o iframe do Motor. */
+    const falaEngineToken = () => gate.token({ url: 'https://e2e.invalid/', tab: true });
+    Object.assign(globalThis, { falaRun: run, falaTrace, falaEngineToken });
   }
 
   function stopIfTab(tabId: number) {
@@ -136,12 +165,14 @@ export default defineBackground(() => {
         sendResponse(hasOffscreen() ? 'offscreen' : 'iframe');
         return;
       case 'online-key':
-        // Só o Motor (offscreen ou iframe da extensão) recebe a chave; o Leitor, que roda na página, não.
-        if (!fromExtension) {
-          sendResponse('');
-          return;
-        }
-        void browser.storage.local.get({ openrouterKey: '' }).then((v) => sendResponse(String(v.openrouterKey)), () => sendResponse(''));
+        // Só o Motor recebe a chave: o offscreen, ou o iframe com o token do Leitor. O Leitor, que roda na página, não;
+        // nem um iframe do Motor que um site embutiu (lib/online/key-gate.ts).
+        void gate.mayReadKey({ url: sender.url, tab: !!sender.tab }, msg.token)
+          .then(async (ok) => (ok ? String((await browser.storage.local.get({ openrouterKey: '' })).openrouterKey) : ''))
+          .then(sendResponse, () => sendResponse(''));
+        return true;
+      case 'engine-token':
+        void gate.token({ url: sender.url, tab: !!sender.tab }).then(sendResponse, () => sendResponse(''));
         return true;
       case 'open-options':
         void browser.runtime.openOptionsPage();
