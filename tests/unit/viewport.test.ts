@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { needsScroll, scrollsPage, type Box } from '../../lib/viewport';
+import { clearSentence, needsScroll, scrollsPage, type Box } from '../../lib/viewport';
 
 const box = (left: number, top: number, right: number, bottom: number): Box => ({ left, top, right, bottom });
 const H = 800;
@@ -31,6 +31,29 @@ describe('needsScroll', () => {
 
   it('frase sem retângulos (texto escondido) não rola', () => {
     expect(needsScroll([], dock, H)).toBe(false);
+  });
+});
+
+describe('clearSentence', () => {
+  const tall = box(660, 16, 976, 784); // Ajustes quase da altura da janela
+  const free = { up: 2000, down: 2000 };
+
+  it('não faz nada quando o painel não cobre a frase', () => {
+    expect(clearSentence([box(40, 400, 600, 430)], tall, free)).toBeNull();
+    expect(clearSentence([], tall, free)).toBeNull();
+  });
+
+  it('a frase sobe até a margem do topo, e o painel para no fim dela', () => {
+    expect(clearSentence([box(100, 500, 900, 530), box(100, 530, 700, 560)], tall, free)).toEqual({ scroll: 440, bottom: 120 });
+  });
+
+  it('no topo da página não há para onde subir: só o painel cede', () => {
+    expect(clearSentence([box(100, 180, 900, 210)], tall, { up: 0, down: 0 })).toEqual({ scroll: 0, bottom: 210 });
+  });
+
+  it('a rolagem respeita o que a página tem', () => {
+    expect(clearSentence([box(100, 500, 900, 530)], tall, { up: 0, down: 100 })).toEqual({ scroll: 100, bottom: 430 });
+    expect(clearSentence([box(100, 20, 900, 50)], tall, { up: 10, down: 0 })).toEqual({ scroll: -10, bottom: 60 });
   });
 });
 

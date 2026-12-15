@@ -536,6 +536,37 @@ test('Ajustes: abre da pílula, muda de lado (lembrado por site) e fecha com Esc
   await page.close();
 });
 
+test('Ajustes não cobre a frase lida, nem no topo da página: o painel cede e rola por dentro', async () => {
+  await sw.evaluate(() => chrome.storage.local.set({ hintAltClick: true })); // sem o cartão da dica
+  const { page, state } = await openAndToggle('demo.html');
+  await page.setViewportSize({ width: 900, height: 700 }); // o painel inteiro teria quase a altura da janela
+  const host = page.locator('#fala-ai-host');
+  await expect.poll(async () => (await state()).i, { timeout: 20_000 }).toBe(1);
+  await host.getByRole('button', { name: 'Pausar' }).click();
+  await host.getByRole('button', { name: 'Ajustes' }).click();
+  const dialog = host.getByRole('dialog', { name: 'Ajustes' });
+  await expect(dialog).toBeVisible();
+
+  const covered = () => page.evaluate(() => {
+    const panel = document.querySelector('#fala-ai-host')!.shadowRoot!.querySelector('.card.settings')!.getBoundingClientRect();
+    const hl = CSS.highlights.get('fala-sentence') ?? CSS.highlights.get('fala-sentence-dark');
+    const lines = [...(hl as unknown as Iterable<Range>)].flatMap((r) => [...r.getClientRects()]);
+    return lines.length === 0 || lines.some((l) => l.right > panel.left && l.left < panel.right && l.bottom > panel.top && l.top < panel.bottom);
+  });
+  await expect.poll(covered).toBe(false);
+  // O que não coube fica abaixo da borda esmaecida, e rolar até o fim mostra os atalhos.
+  const scroller = dialog.locator('.scroll');
+  await expect(scroller).toHaveClass(/more/);
+  await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect(scroller).not.toHaveClass(/more/);
+  await expect(dialog.locator('.keys')).toBeInViewport();
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await close(page);
+  await page.close();
+});
+
 test('teclado e leitor de tela: região, teclas, velocidade e anúncios só de estado', async () => {
   const { page, state } = await openAndToggle('artigo.html');
   const host = page.locator('#fala-ai-host');

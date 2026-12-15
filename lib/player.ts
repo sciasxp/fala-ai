@@ -73,6 +73,10 @@ export interface PlayerView {
   focus(): void;
   /** Área que o player ocupa na janela agora (pílula mais o painel ou cartão aberto). */
   dockRect(): DOMRect;
+  /** O painel Ajustes está aberto. */
+  settingsOpen(): boolean;
+  /** A frase lida termina em `bottom` (px da janela): o painel Ajustes não sobe acima dela e rola por dentro. */
+  fitSettings(bottom: number): void;
   update(state: PlayerState): void;
   /** A pessoa já usou o recurso da dica (⌥-clique): tira a dica. */
   hideHint(): void;
@@ -80,6 +84,8 @@ export interface PlayerView {
 }
 
 export const RATES = [0.75, 1, 1.25, 1.5, 2];
+/** Altura mínima do painel Ajustes quando ele cede espaço à frase lida: título, voz e velocidade à vista. */
+const SETTINGS_MIN_H = 240;
 /** Pausa extra, em ms: depois de cada frase e depois de cada parágrafo (ou título). */
 export const SENTENCE_PAUSES = [0, 300, 600, 1000];
 export const PARAGRAPH_PAUSES = [0, 500, 1000, 2000];
@@ -194,8 +200,12 @@ const STYLE = `
     @starting-style { .card.settings { transform: translateY(6px) scale(.96); } }
   }
   .scroll { box-sizing: border-box; padding: 16px 16px 12px; border-radius: inherit; overflow-y: auto;
-    overscroll-behavior: contain; max-height: calc(100vh - 44px - var(--pill-h, 64px)); max-height: calc(100dvh - 44px - var(--pill-h, 64px));
+    overscroll-behavior: contain; max-height: calc(100vh - 44px - var(--pill-h, 64px));
+    /* --limite: o painel para logo abaixo da frase lida, para não cobri-la (fitSettings). */
+    max-height: min(calc(100dvh - 44px - var(--pill-h, 64px)), var(--limite, 100dvh));
     scrollbar-width: thin; scrollbar-color: var(--borda) transparent; }
+  /* Ainda há conteúdo abaixo: a borda de baixo esmaece, como papel que continua. */
+  .scroll.more { mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent); }
   .card::after {
     content: ''; position: absolute; bottom: -6px; width: 12px; height: 12px; background: var(--ink);
     transform: rotate(45deg); box-shadow: 1px 1px 0 var(--contorno);
@@ -488,12 +498,12 @@ export function createPlayer(
   const keys = h('p', { className: 'keys' });
   t(IS_MAC ? 'shortcutsMac' : 'shortcutsOther').split(' · ')
     .forEach((s, i) => keys.append(...(i ? [' · '] : []), h('span', { textContent: s })));
-  const settings = h('div', { className: 'card settings', hidden: true },
-    h('div', { className: 'scroll' },
-      h('h2', { textContent: t('settings'), id: 'fala-ajustes' }),
-      voiceLabelEl, voice, voiceTip, natural, speedsLabel, speeds,
-      h('h3', { textContent: t('reading') }), sentenceLabel, sentencePauses, paragraphLabel, paragraphPauses,
-      volumeLabel, volume, autoScroll, wordHighlight, side, keys));
+  const scroller = h('div', { className: 'scroll' },
+    h('h2', { textContent: t('settings'), id: 'fala-ajustes' }),
+    voiceLabelEl, voice, voiceTip, natural, speedsLabel, speeds,
+    h('h3', { textContent: t('reading') }), sentenceLabel, sentencePauses, paragraphLabel, paragraphPauses,
+    volumeLabel, volume, autoScroll, wordHighlight, side, keys);
+  const settings = h('div', { className: 'card settings', hidden: true }, scroller);
   settings.setAttribute('role', 'dialog');
   settings.setAttribute('aria-labelledby', 'fala-ajustes');
 
@@ -595,12 +605,20 @@ export function createPlayer(
   function toggleSettings(open = settings.hidden) {
     const viaKeyboard = gear.matches(':focus-visible');
     settings.hidden = !open;
+    if (!open) dock.style.removeProperty('--limite'); // a próxima abertura mede de novo
     gear.setAttribute('aria-expanded', String(open));
     message.hidden = open || !messageWanted; // um cartão por vez
     syncCollapse();
     if (open) actions.settingsOpened();
     if (open && viaKeyboard) voice.focus();
+    syncScrollEdge();
   }
+  // Degradê na borda de baixo enquanto o painel ainda tem conteúdo abaixo: sem ele, os atalhos somem sem aviso.
+  function syncScrollEdge() {
+    scroller.classList.toggle('more', scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1);
+  }
+  scroller.addEventListener('scroll', syncScrollEdge, { passive: true });
+  new ResizeObserver(syncScrollEdge).observe(scroller);
   // Clique fora fecha os Ajustes.
   document.addEventListener('pointerdown', (e) => {
     if (!settings.hidden && !e.composedPath().includes(host)) toggleSettings(false);
@@ -883,6 +901,13 @@ export function createPlayer(
     host,
     // Recolhida, o dock mantém a largura: a área ocupada é só a pílula (os cartões estão fechados).
     dockRect: () => (dock.classList.contains('collapsed') ? pill : dock).getBoundingClientRect(),
+    settingsOpen: () => !settings.hidden,
+    fitSettings(bottom) {
+      // O painel acaba 12px acima da pílula; começa 8px abaixo da frase, com no mínimo 240px para os controles.
+      const room = pill.getBoundingClientRect().top - 12 - (bottom + 8);
+      dock.style.setProperty('--limite', `${Math.max(SETTINGS_MIN_H, Math.round(room))}px`);
+      syncScrollEdge();
+    },
     focus() {
       host.hidden = false;
       primary().focus();

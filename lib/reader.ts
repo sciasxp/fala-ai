@@ -12,7 +12,7 @@ import { createTtsEngine } from './speech-engine';
 import { t, uiLang } from './i18n';
 import { createVoiceLibrary, type ChooseResult } from './voice-library';
 import { groupVoices, textLang, voiceLabel } from './voices';
-import { needsScroll, scrollsPage } from './viewport';
+import { clearSentence, needsScroll, scrollsPage } from './viewport';
 import { createPlayer, READING_DEFAULTS, type PlayerLayout, type PlayerView, type ReadingPrefs } from './player';
 import { clipSpans, lastAtOrBefore, paragraphEnds } from './text';
 import { toneOfText, type Tone } from './tone';
@@ -156,13 +156,25 @@ export function startReader(): void {
   }
 
   function scrollToRange(r: Range) {
-    if (!reading.autoScroll) return;
     const lines = Array.from(r.getClientRects());
-    if (!following && !needsScroll(lines, null, innerHeight)) following = true; // a frase está à vista de novo
-    if (!following) return;
+    if (reading.autoScroll && !following && !needsScroll(lines, null, innerHeight)) following = true; // à vista de novo
+    const move = reading.autoScroll && following;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (player?.settingsOpen()) {
+      // Ajustes abertos sobre a frase: ela sobe até a margem do topo (se a página deixar) e o painel cede o resto.
+      // Rolar não basta: o painel pode ter quase a altura da janela, e no topo da página não há para onde subir.
+      const fit = clearSentence(lines, player.dockRect(), move
+        ? { up: scrollY, down: document.documentElement.scrollHeight - innerHeight - scrollY }
+        : { up: 0, down: 0 });
+      if (fit) {
+        if (fit.scroll) window.scrollBy({ top: fit.scroll, behavior: reduce ? 'auto' : 'smooth' });
+        player.fitSettings(fit.bottom);
+        return;
+      }
+    }
+    if (!move) return;
     const rect = r.getBoundingClientRect();
     if (needsScroll(lines, player?.dockRect() ?? null, innerHeight)) {
-      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
       window.scrollBy({ top: rect.top - innerHeight / 3, behavior: reduce ? 'auto' : 'smooth' });
     }
   }
