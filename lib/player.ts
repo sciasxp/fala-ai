@@ -254,6 +254,13 @@ const STYLE = `
   .speeds button:not([aria-checked="true"]):active, .natural button:active, .text-btn:active, .message .action:active {
     background: var(--ink-3); }
 
+  /* Cores forçadas (Alto Contraste): o fundo some, então a pílula e os cartões ganham contorno, e a opção escolhida
+     usa Highlight, que o sistema garante contrastar. */
+  @media (forced-colors: active) {
+    .pill, .card { border: 1px solid CanvasText; }
+    .speeds button[aria-checked="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  }
+
   @media (prefers-reduced-motion: reduce) { .ring .fg, .pill, .status, .pill > .icon { transition: none; } .ring.done .fg { animation: none; } }
 `;
 

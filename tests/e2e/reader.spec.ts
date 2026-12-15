@@ -536,6 +536,24 @@ test('Ajustes: abre da pílula, muda de lado (lembrado por site) e fecha com Esc
   await page.close();
 });
 
+test('cores forçadas: pílula e Ajustes com contorno, e a opção escolhida em Highlight', async () => {
+  const { page } = await openAndToggle('artigo.html', { beforeRun: (p) => p.emulateMedia({ forcedColors: 'active' }) });
+  const host = page.locator('#fala-ai-host');
+  await host.getByRole('button', { name: 'Ajustes' }).focus();
+  await page.keyboard.press('Enter');
+  const dialog = host.getByRole('dialog', { name: 'Ajustes' });
+  await expect(dialog).toBeVisible();
+  const border = (sel: string) => host.locator(sel).first().evaluate((e) => getComputedStyle(e).borderTopStyle);
+  expect(await border('.pill')).toBe('solid');
+  expect(await border('.card.settings')).toBe('solid');
+  const [on, off] = await Promise.all(['true', 'false'].map((v) => host.locator(`.speeds button[aria-checked="${v}"]`).first()
+    .evaluate((e) => getComputedStyle(e).backgroundColor)));
+  expect(on).not.toBe(off); // a escolhida se distingue das outras
+  await page.keyboard.press('Escape');
+  await close(page);
+  await page.close();
+});
+
 test('Ajustes não cobre a frase lida, nem no topo da página: o painel cede e rola por dentro', async () => {
   await sw.evaluate(() => chrome.storage.local.set({ hintAltClick: true })); // sem o cartão da dica
   const { page, state } = await openAndToggle('demo.html');
