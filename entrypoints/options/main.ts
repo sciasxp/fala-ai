@@ -5,7 +5,8 @@
 import { browser } from 'wxt/browser';
 import { t, uiLang } from '@/lib/i18n';
 import type { BackgroundMessage } from '@/lib/messages';
-import { DEFAULT_ONLINE_MODEL, onlineModel, OPENROUTER_MODELS } from '@/lib/online/catalog';
+import { OPENROUTER_MODELS } from '@/lib/online/catalog';
+import { createOnlineSettings } from '@/lib/online/settings';
 import { asLedger, fmtUsd, SPEND_KEY, totalUsd, type SpendLedger } from '@/lib/online/spend';
 import { COLOR_TOKENS } from '@/lib/tokens';
 
@@ -90,15 +91,16 @@ async function main() {
     ...spendSection(),
   ));
 
-  const stored = await browser.storage.local.get({ openrouterKey: '', openrouterModel: DEFAULT_ONLINE_MODEL });
-  model.value = onlineModel(stored.openrouterModel).id;
+  const settings = createOnlineSettings(browser.storage.local);
+  const stored = await settings.read();
+  model.value = stored.model;
   /** O campo fica vazio: a chave salva aparece só pelos últimos 4 caracteres. */
   const showStored = (saved: string) => {
     key.value = '';
     key.placeholder = saved ? t('optionsKeyStored', saved.slice(-4)) : 'sk-or-…';
     remove.disabled = !saved;
   };
-  showStored(String(stored.openrouterKey));
+  showStored(stored.key);
 
   async function saveKey() {
     const value = key.value.trim();
@@ -107,7 +109,7 @@ async function main() {
       key.focus();
       return;
     }
-    await browser.storage.local.set({ openrouterKey: value, openrouterModel: model.value });
+    await settings.saveKey(value, model.value);
     showStored(value);
     status.textContent = t('optionsSaved');
   }
@@ -116,11 +118,11 @@ async function main() {
     if (e.key === 'Enter') void saveKey();
   };
   remove.onclick = async () => {
-    await browser.storage.local.remove('openrouterKey');
+    await settings.removeKey();
     showStored('');
     status.textContent = t('optionsRemoved');
   };
-  model.onchange = () => void browser.storage.local.set({ openrouterModel: model.value });
+  model.onchange = () => void settings.setModel(model.value);
 }
 
 const modelLabel = (id: string) => OPENROUTER_MODELS.find((m) => m.id === id)?.label ?? id;
