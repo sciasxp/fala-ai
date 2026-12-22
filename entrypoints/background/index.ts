@@ -34,6 +34,9 @@ async function ensureOffscreen() {
       // WORKERS junto: só com AUDIO_PLAYBACK, o documento fecha depois de 30 s sem som, no meio de um download.
       reasons: ['AUDIO_PLAYBACK' as chrome.offscreen.Reason, 'WORKERS' as chrome.offscreen.Reason],
       justification: 'Voz natural: sintetiza a fala com o modelo local e toca o áudio da leitura.',
+    }).catch((e: unknown) => {
+      // O getContexts do Zigzag 1.0.0 pode não listar o offscreen aberto: se o navegador diz que já há um, ele serve.
+      if (!/single offscreen/i.test(String((e as Error)?.message ?? e))) throw e;
     });
   })().finally(() => (creatingOffscreen = null));
   await creatingOffscreen;

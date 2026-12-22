@@ -308,6 +308,26 @@ test.describe('motor neural', () => {
     await page.close();
   });
 
+  // O Zigzag 1.0.0 não lista o offscreen aberto no getContexts, e criar outro falha: a leitura segue no que já existe.
+  test('com o offscreen aberto mas fora do getContexts, a voz natural continua', async () => {
+    await h.sw.evaluate(() => {
+      const g = globalThis as unknown as { realContexts: unknown };
+      g.realContexts = chrome.runtime.getContexts;
+      chrome.runtime.getContexts = (async () => []) as unknown as typeof chrome.runtime.getContexts;
+    });
+    try {
+      const { page, host, state, diagnose } = await readNeural(false);
+      await expect.poll(async () => (await state()).wordEvents, { timeout: 60_000 }).toBeGreaterThan(2).catch(diagnose);
+      await expect(host.getByText(/voz natural falhou/i)).toHaveCount(0);
+      expect((await state()).voiceName).toMatch(/^neural:/);
+      await page.close();
+    } finally {
+      await h.sw.evaluate(() => {
+        chrome.runtime.getContexts = (globalThis as unknown as { realContexts: typeof chrome.runtime.getContexts }).realContexts;
+      });
+    }
+  });
+
   // Com AUDIO_PLAYBACK como único motivo, o Chrome fecha o offscreen depois de 30 s sem som, o que cortaria um
   // download lento. Com WORKERS junto, ele deve continuar aberto.
   test('o offscreen continua aberto depois de 35 s sem som', async () => {
