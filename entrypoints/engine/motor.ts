@@ -21,7 +21,7 @@ import { createKitten } from './models/kitten';
 import { createModelCache } from './model-cache';
 import { createKokoro } from './models/kokoro';
 import { createOnline } from './models/online';
-import type { NaturalModel, Session } from './models/model';
+import { retrying, type NaturalModel, type Session } from './models/model';
 import { createWorkerPool, reopening, withFallback } from './worker-pool';
 
 // No e2e, o rastro de cada fala fica em `trace`, com o tempo em ms desde a abertura da página do motor.
@@ -116,13 +116,16 @@ async function openPool(id: ModelId, onBroken: () => void): Promise<Session> {
   );
 }
 
-let espeakReady: Promise<void> | null = null;
+// Os dados são lidos antes: o `initialize` se dá por pronto antes de ler os dele, e uma falha ali não teria nova tentativa.
+const startEspeak = retrying(async () => {
+  const data = await (await fetch(espeakData)).blob();
+  await initialize({ wasm: espeakWasm, manifest: espeakManifest, data });
+});
 let espeakVoice = '';
 
 /** O espeak do espeak-phonemizer, um por página, com a voz do último pedido (o do Kokoro). */
 async function phonemizerEspeak(voice: string): Promise<Phonemize> {
-  espeakReady ??= initialize({ wasm: espeakWasm, manifest: espeakManifest, data: espeakData });
-  await espeakReady;
+  await startEspeak();
   if (voice !== espeakVoice) {
     await setVoice(voice);
     espeakVoice = voice;

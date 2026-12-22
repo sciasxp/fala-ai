@@ -62,6 +62,15 @@ async function open(size: number) {
 }
 
 describe('pool de workers: abertura', () => {
+  it('se um worker não abre, encerra todos, também o que já abriu', async () => {
+    const { workers, spawn } = spawner();
+    const opening = createWorkerPool({ spawn, size: 2, threads: 1, model: MODEL });
+    workers[0]!.reply({ type: 'ready' });
+    workers[1]!.reply({ type: 'error', error: 'sem memória' });
+    await expect(opening).rejects.toThrow('sem memória');
+    expect(workers.map((w) => w.terminated)).toEqual([true, true]);
+  });
+
   it('abre os workers com o modelo e as threads, e fica pronto só quando todos respondem', async () => {
     const { workers, spawn } = spawner();
     const opening = createWorkerPool({ spawn, size: 2, threads: 3, model: MODEL });

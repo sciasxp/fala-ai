@@ -26,16 +26,22 @@ export interface WorkerPoolOptions {
  * depois, o pool inteiro é descartado: os trechos em andamento e na fila rejeitam na hora, e os seguintes também.
  */
 export async function createWorkerPool({ spawn, size, threads, model, onBroken }: WorkerPoolOptions): Promise<Session> {
+  const spawned: WorkerLike[] = [];
   const workers = await Promise.all(
     Array.from({ length: size }, () => new Promise<WorkerLike>((resolve, reject) => {
       const w = spawn();
+      spawned.push(w);
       w.onmessage = ({ data }) => (data.type === 'ready' ? resolve(w) : reject(new Error(
         data.type === 'error' ? data.error : 'resposta inesperada do worker',
       )));
       w.onerror = (e) => reject(new Error(`worker: ${e.message}`));
       w.postMessage({ type: 'init', model, threads }, []);
     })),
-  );
+  ).catch((e: unknown) => {
+    // Os que abriram (ou ainda abrem) têm uma cópia do modelo: a próxima tentativa abre outros.
+    for (const w of spawned) w.terminate();
+    throw e;
+  });
 
   const idle = [...workers];
   const waiting: { send(w: WorkerLike): void; reject(e: Error): void }[] = [];
