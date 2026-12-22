@@ -128,7 +128,7 @@
           "$(inherited)",
           "@executable_path/../Frameworks",
         ],
-        "MARKETING_VERSION": "0.3.6",
+        "MARKETING_VERSION": "0.3.7",
         "OTHER_LDFLAGS": [
           "-framework",
           "SafariServices",
@@ -169,7 +169,7 @@
           "@executable_path/../Frameworks",
           "@executable_path/../../../../Frameworks",
         ],
-        "MARKETING_VERSION": "0.3.6",
+        "MARKETING_VERSION": "0.3.7",
         "OTHER_LDFLAGS": [
           "-framework",
           "SafariServices",
