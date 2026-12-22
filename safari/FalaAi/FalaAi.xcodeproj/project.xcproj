@@ -64,6 +64,7 @@
           "children": [
             { "path": "../../../.output/safari-mv3/highlight.css", "target-membership": [ "FalaAi Extension/resources" ] },
             { "path": "../../../.output/safari-mv3/offscreen.html", "target-membership": [ "FalaAi Extension/resources" ] },
+            { "path": "../../../.output/safari-mv3/options.html", "target-membership": [ "FalaAi Extension/resources" ] },
             { "path": "../../../.output/safari-mv3/background.js", "target-membership": [ "FalaAi Extension/resources" ] },
             { "path": "../../../.output/safari-mv3/chunks", "target-membership": [ "FalaAi Extension/resources" ] },
             { "path": "../../../.output/safari-mv3/engine.html", "target-membership": [ "FalaAi Extension/resources" ] },
@@ -75,6 +76,7 @@
           ],
         },
         { "path": "SafariWebExtensionHandler.swift", "target-membership": [ "FalaAi Extension/compile-sources" ] },
+        { "path": "SystemSpeech.swift", "target-membership": [ "FalaAi Extension/compile-sources" ] },
         { "path": "Info.plist" },
       ],
     }, {
@@ -126,7 +128,7 @@
           "$(inherited)",
           "@executable_path/../Frameworks",
         ],
-        "MARKETING_VERSION": "0.3.0",
+        "MARKETING_VERSION": "0.3.6",
         "OTHER_LDFLAGS": [
           "-framework",
           "SafariServices",
@@ -167,7 +169,7 @@
           "@executable_path/../Frameworks",
           "@executable_path/../../../../Frameworks",
         ],
-        "MARKETING_VERSION": "0.3.0",
+        "MARKETING_VERSION": "0.3.6",
         "OTHER_LDFLAGS": [
           "-framework",
           "SafariServices",

@@ -36,10 +36,9 @@ export default defineConfig({
     description: '__MSG_extDescription__',
     default_locale: 'pt_BR',
     // activeTab: o acesso à página vem do clique no ícone ou do atalho, sem pedir "ler todos os sites".
-    // O Safari não tem chrome.tts nem chrome.offscreen: lá só a voz natural, no iframe.
-    permissions: ['activeTab', 'scripting', 'tts', 'storage', 'contextMenus', 'offscreen'].filter(
-      (p) => browser !== 'safari' || (p !== 'tts' && p !== 'offscreen'),
-    ),
+    // O Safari não tem chrome.tts nem chrome.offscreen: lá as vozes do Mac vêm do app (nativeMessaging) e a natural roda
+    // no iframe.
+    permissions: ['activeTab', 'scripting', 'storage', 'contextMenus', ...(browser === 'safari' ? ['nativeMessaging'] : ['tts', 'offscreen'])],
     action: {
       default_title: '__MSG_actionTitle__',
       default_icon: { 16: 'icon/16.png', 32: 'icon/32.png', 48: 'icon/48.png', 128: 'icon/128.png' },

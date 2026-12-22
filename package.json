@@ -16,7 +16,8 @@
     "screenshot": "wxt build --mode e2e && SCREENSHOT=1 playwright test screenshot",
     "icons": "node scripts/icons.mjs",
     "loja": "wxt build --mode e2e && LOJA=1 playwright test store",
-    "build:safari": "wxt build -b safari --mv3"
+    "build:safari": "wxt build -b safari --mv3",
+    "safari:app": "npm run build:safari && xcodebuild -quiet -project safari/FalaAi/FalaAi.xcodeproj -scheme FalaAi -derivedDataPath safari/build MARKETING_VERSION=$npm_package_version CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual build"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

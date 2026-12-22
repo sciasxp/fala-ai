@@ -3,9 +3,11 @@
 
 import { browser } from 'wxt/browser';
 import { browserBus } from './browser-bus';
+import { macLink } from './mac-speech';
 import type { BackgroundMessage, EngineFrameRequest, EngineMessage } from './messages';
 import type { EngineLink, Send } from './neural-engine';
 import { offscreenLink } from './offscreen-relay';
+import { playInPage } from './page-playback';
 
 /** Se a página do motor não avisar que carregou nesse prazo, ela foi bloqueada (CSP da página) ou não abriu. */
 const FRAME_TIMEOUT_MS = 15_000;
@@ -17,14 +19,28 @@ export function browserLink(): EngineLink {
   return {
     async open(receive) {
       kind ??= browser.runtime.sendMessage({ type: 'engine-kind' } satisfies BackgroundMessage).then(
-        (k) => (k === 'offscreen' ? offscreenLink(browserBus) : iframeLink()),
-        () => iframeLink(),
+        (k) => (k === 'offscreen' ? offscreenLink(browserBus) : pageLink()),
+        () => pageLink(),
       );
       current = await kind;
       return current.open(receive);
     },
     close: () => current?.close(),
   };
+}
+
+/** As vozes do Mac no Safari: o app sintetiza, pelo background e já na velocidade pedida, e a página toca. */
+export const macPageLink = () => pageLink(macLink((req) => browser.runtime.sendMessage({ type: 'mac-synth', req } satisfies BackgroundMessage)), true);
+
+/**
+ * O Motor (o iframe, ou o app no Safari) sintetiza e a página toca. O WebKit só libera o áudio do documento em que a
+ * pessoa clicou, e ninguém clica no iframe, que fica fora da vista: qualquer clique ou tecla na página, o play
+ * inclusive, libera o som aqui.
+ */
+function pageLink(synth: EngineLink = iframeLink(), ownSpeed = false): EngineLink {
+  const link = playInPage(synth, ownSpeed);
+  for (const type of ['click', 'keydown'] as const) document.addEventListener(type, link.unlock, true);
+  return link;
 }
 
 /**
@@ -45,9 +61,6 @@ export function iframeLink(): EngineLink {
       el.src = url;
       el.title = 'Fala Aí';
       el.tabIndex = -1;
-      // Sem isto o iframe (outra origem) não herda o clique que a pessoa já deu na página, e o Chrome não deixa o
-      // AudioContext dele tocar.
-      el.allow = 'autoplay';
       el.setAttribute('aria-hidden', 'true');
       el.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:0;height:0;border:0;opacity:0;pointer-events:none';
       return new Promise<Send>((resolve, reject) => {

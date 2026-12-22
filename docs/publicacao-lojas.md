@@ -45,12 +45,19 @@ Estado de partida: v0.2.30. Chrome está perto de pronto; Safari é um projeto �
    - Pacote de 51 MB: o build leva os dois `.wasm` do ORT (threaded 15 MB e asyncify 29 MB). Ver se o asyncify é usado.
 2. App contêiner no Xcode com tela útil que ensina a ativar a extensão nos Ajustes do Safari (guideline 4.2).
    **Feito (2026-11-30):** projeto em `safari/FalaAi/`.
-   - Targets `FalaAi` e `FalaAi Extension` (sem acento); nome de exibição "Fala Aí"; bundle ids `com.sciasxp.falaai` e `com.sciasxp.falaai.Extension`; versão 0.3.0 (acompanhar o `package.json` à mão); macOS 14 no mínimo (não testado abaixo do 27.2); categoria Produtividade.
-   - A extensão é referenciada de `.output/safari-mv3`, sem cópia no git: rode `npm run build:safari` antes de abrir o projeto.
+   - Targets `FalaAi` e `FalaAi Extension` (sem acento); nome de exibição "Fala Aí"; bundle ids `com.sciasxp.falaai` e `com.sciasxp.falaai.Extension`; versão do `package.json` (o `npm run safari:app` a passa ao Xcode; num Archive pelo Xcode, atualizar `MARKETING_VERSION` à mão); macOS 14 no mínimo (não testado abaixo do 27.2); categoria Produtividade.
+   - A extensão é referenciada de `.output/safari-mv3`, sem cópia no git: rode `npm run build:safari` antes de abrir o projeto. Um arquivo novo na raiz do build precisa entrar no `project.xcproj`.
    - Tela do app em pt-BR, es e en (pelo idioma do sistema): estado da extensão, três passos e o botão que abre os Ajustes do Safari. Ícones gerados por `npm run icons` a partir de `assets/icon.svg`.
    - Sandbox com rede de saída: sem ela o WKWebView do app fica em branco, mesmo carregando arquivos locais.
-   - Build local sem conta: `xcodebuild -project safari/FalaAi/FalaAi.xcodeproj -scheme FalaAi -derivedDataPath safari/build CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual build`.
-   - Falta: o Team ID (definir `DEVELOPMENT_TEAM` com a conta), os menus do app seguem em inglês, e o manifest do Safari ainda declara `tts`, `offscreen` e COOP/COEP (inofensivo; o Safari ignora).
+   - Build local sem conta: `npm run safari:app`.
+   - Falta: o Team ID (definir `DEVELOPMENT_TEAM` com a conta).
+   **Revisão (2026-12-22, v0.3.6, WebKit do Safari 27.3 num app de teste com `WKWebExtension`):**
+   - Corrigido: `options.html` não ia no app (sem a página de opções, sem vozes online); com a chave do OpenRouter e nenhuma voz baixada, a leitura travava em "Preparando a voz…"; os itens do menu de contexto não eram criados quando o `onInstalled` não disparava; as dicas mandavam instalar vozes do macOS.
+   - Conferido: download, síntese na GPU, destaque de frase e palavra, aviso de áudio bloqueado, comando do ⌥⇧P, página de opções e a chave online só com o token.
+   - Corrigido: a voz natural não tocava. No Safari 27.3 nenhum clique da página libera o `AudioContext` do iframe, nem com `postMessage` síncrono. O iframe agora só sintetiza e a página toca (`lib/page-playback.ts`); um clique ou tecla na página libera o som. Conferido com cliques reais e áudio bloqueado por padrão.
+   - Sem nenhuma voz, o cartão oferece o download da natural, e a leitura começa sozinha no fim.
+   - **Vozes do Mac (decidido em 2026-12-22):** o `speechSynthesis` do Safari só libera as versões super-compactas (em pt-BR, uma Luciana), sem as Premium e Aprimoradas. Por isso o app sintetiza com o `AVSpeechSynthesizer` (`SystemSpeech.swift`), chamado pelo background com `sendNativeMessage` (permissão `nativeMessaging`, só no Safari), e a página toca. Uma frase sai em 0,2 a 0,7 s, com os tempos de cada palavra. As da Siri não são liberadas pela Apple.
+   - Falta no Safari de verdade: as teclas dos atalhos e o menu de contexto à vista.
 3. Apple Developer Program (US$ 99/ano), App Sandbox, assinatura, TestFlight, Mac App Store, questionário de privacidade ("dados não coletados").
 4. iOS fica fora da v1 (memória e áudio em segundo plano pedem outro spike).
 
@@ -58,5 +65,5 @@ Estado de partida: v0.2.30. Chrome está perto de pronto; Safari é um projeto �
 
 1. Conta pessoa física ou organização (nome do editor, declaração de trader).
 2. ~~Repositório público~~: decidido que sim (2026-11-30), por causa da GPL do eSpeak NG que vai no pacote.
-3. ~~Safari só com voz natural~~: decidido que sim, na v1.
+3. ~~Safari só com voz natural~~: decidido que sim em novembro; revisto em 2026-12-22, com as vozes do Mac pelo app.
 4. Gepard no build da loja?

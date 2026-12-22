@@ -1,6 +1,7 @@
 import { browserBus } from '@/lib/browser-bus';
 import { t } from '@/lib/i18n';
-import type { BackgroundMessage, ContentMessage, SelectionMode } from '@/lib/messages';
+import { macVoices } from '@/lib/mac-speech';
+import type { BackgroundMessage, ContentMessage, MacSynth, SelectionMode } from '@/lib/messages';
 import { relayInBackground } from '@/lib/offscreen-relay';
 import { createKeyGate } from '@/lib/online/key-gate';
 import { createOnlineSettings } from '@/lib/online/settings';
@@ -18,6 +19,9 @@ const MENU: Record<string, SelectionMode> = { 'read-selection': 'only', 'read-fr
  */
 const hasOffscreen = () => typeof chrome !== 'undefined' && typeof chrome.offscreen?.createDocument === 'function';
 let creatingOffscreen: Promise<void> | null = null;
+
+/** Uma mensagem ao app do Safari (SafariWebExtensionHandler). O Safari ignora o nome do destino. */
+const askMac = (req: MacSynth | { type: 'voices' }): Promise<unknown> => browser.runtime.sendNativeMessage('com.sciasxp.falaai', req);
 
 async function ensureOffscreen() {
   const open = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT' as chrome.runtime.ContextType] });
@@ -112,12 +116,16 @@ export default defineBackground(() => {
     if (command === 'focus-player' && tab?.id !== undefined) void run(tab.id, { type: 'focus' });
   });
 
-  browser.runtime.onInstalled.addListener(() => {
+  function createMenus() {
     // Com mais de um item, o navegador agrupa tudo num submenu "Fala Aí".
     browser.contextMenus.create({ id: 'read-page', title: t('menuReadPage'), contexts: ['page'] });
     browser.contextMenus.create({ id: 'read-selection', title: t('menuReadSelection'), contexts: ['selection'] });
     browser.contextMenus.create({ id: 'read-from-selection', title: t('menuReadFrom'), contexts: ['selection'] });
-  });
+  }
+  // O WebKit não dispara o onInstalled numa extensão carregada junto com o navegador: no Safari os itens são refeitos a
+  // cada início do background.
+  if (import.meta.env.BROWSER === 'safari') void browser.contextMenus.removeAll().then(createMenus);
+  else browser.runtime.onInstalled.addListener(createMenus);
   browser.contextMenus.onClicked.addListener((info, tab) => {
     if (tab?.id === undefined) return;
     const mode = MENU[String(info.menuItemId)];
@@ -147,10 +155,13 @@ export default defineBackground(() => {
     const fromExtension = !!sender.url && new URL(sender.url).origin === location.origin;
     switch (msg.type) {
       case 'voices':
-        // O Safari não tem chrome.tts: só as vozes naturais. Sem resposta, o leitor ficaria esperando para sempre.
-        if (!browser.tts) {
-          sendResponse([]);
-          return;
+        // O Safari não tem chrome.tts: as vozes do Mac vêm do app.
+        if (import.meta.env.BROWSER === 'safari') {
+          void askMac({ type: 'voices' }).then(macVoices).then(sendResponse, (e: unknown) => {
+            console.warn('Fala Aí: vozes do Mac', e);
+            sendResponse([]);
+          });
+          return true;
         }
         void voice.voices().then(sendResponse, () => sendResponse([]));
         return true; // resposta assíncrona
@@ -166,6 +177,9 @@ export default defineBackground(() => {
       case 'stop':
         if (tabId !== undefined) voice.stop(tabId);
         return;
+      case 'mac-synth':
+        void askMac(msg.req).then(sendResponse, (e: unknown) => sendResponse({ error: String((e as Error)?.message ?? e) }));
+        return true;
       case 'engine-kind':
         sendResponse(hasOffscreen() ? 'offscreen' : 'iframe');
         return;

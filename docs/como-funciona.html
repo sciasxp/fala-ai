@@ -226,8 +226,8 @@ noscript p{border:1px solid var(--line);padding:12px;font-family:var(--ui);font-
   <div><b>depende da voz</b><small>no macOS, as Premium e Aprimoradas mandam eventos de palavra</small></div>
   <div><b>sempre</b><small>o modelo devolve o tempo de cada palavra</small></div>
   <div class="step">Navegadores</div>
-  <div><b>Chrome, Chromium e Zigzag</b><small>o Safari não tem chrome.tts</small></div>
-  <div><b>todos, até o Safari</b><small>no Safari é a única voz</small></div>
+  <div><b>Chrome, Chromium e Zigzag</b><small>no Safari, o app da extensão sintetiza as vozes do Mac</small></div>
+  <div><b>todos, até o Safari</b><small>no Safari, a página toca o som</small></div>
   <div class="step">Se falhar</div>
   <div><b>repete a frase</b><small>o vigia da Narração recomeça</small></div>
   <div><b>passa à voz do sistema</b><small>e o Cartão avisa a troca</small></div>
@@ -270,7 +270,7 @@ noscript p{border:1px solid var(--line);padding:12px;font-family:var(--ui);font-
   <text class="m" x="702" y="214">entrypoints/engine/</text>
  </svg>
  </div>
- <figcaption>O offscreen toca som sem que a pessoa clique na página. O iframe depende desse clique, e por isso o Safari pode pedir um antes da primeira fala.</figcaption>
+ <figcaption>O offscreen toca som sem que a pessoa clique na página. No Safari, o iframe só sintetiza e a própria página toca: ela depende desse clique, e por isso o Safari pode pedir um antes da primeira fala.</figcaption>
 </figure>
 
 <section class="read" id="desempenho">
@@ -355,7 +355,7 @@ noscript p{border:1px solid var(--line);padding:12px;font-family:var(--ui);font-
   <text class="t" x="636" y="262">Próxima frase</text><text class="s" x="636" y="290">depois da pausa entre frases</text>
  </svg>
  </div>
- <figcaption>Na troca de voz, o Cartão avisa a pessoa. No Safari não há voz do sistema: se o navegador bloqueia o som, a leitura pausa e espera um clique na página.</figcaption>
+ <figcaption>Na troca de voz, o Cartão avisa a pessoa. No Safari, se o navegador bloqueia o som, a leitura pausa na mesma voz e espera um clique na página.</figcaption>
 </figure>
 
 <section class="read" id="codigo">

@@ -1,7 +1,7 @@
 // O pedido de fala ao OpenRouter e a leitura da resposta, como no OpenAISpeechProvider do webnovel-connection:
 // POST /api/v1/audio/speech com a chave da pessoa. A API aceita CORS de qualquer origem (Access-Control-Allow-Origin: *),
-// então o Motor pede direto, sem permissão de host no manifesto. A velocidade não vai no pedido: o áudio vem a 1× e o
-// Motor o acelera sem mudar o tom, como faz com as vozes naturais; trocar de velocidade não paga a frase de novo.
+// então o Motor pede direto, sem permissão de host no manifesto. A velocidade não vai no pedido: o áudio vem a 1× e a
+// reprodução o acelera sem mudar o tom, como faz com as vozes naturais; trocar de velocidade não paga a frase de novo.
 
 import { onlineModel, parseOnlineVoice } from './catalog';
 

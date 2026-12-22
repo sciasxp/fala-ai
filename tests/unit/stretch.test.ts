@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { stretch } from '../../lib/neural/stretch';
+import { createStretch } from '../../lib/neural/stretch';
 
 const SR = 24000;
 const sine = (hz: number, seconds: number) =>
   Float32Array.from({ length: Math.round(SR * seconds) }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / SR));
+
+const stretch = (a: Float32Array, sr: number, factor: number) => createStretch(sr, factor)(a, true);
 
 /** Frequência pelas passagens por zero subindo, longe das bordas. */
 function pitch(a: Float32Array): number {
@@ -37,5 +39,17 @@ describe('stretch', () => {
 
   it('áudio mais curto que uma janela também sai', () => {
     expect(stretch(sine(220, 0.01), SR, 2).length).toBe(Math.round(240 / 2));
+  });
+
+  it.each([0.75, 1.25, 1.5, 2])('a %f×, uma frase em trechos sai igual à inteira, sem emenda', (factor) => {
+    const a = sine(180, 1.3);
+    const push = createStretch(SR, factor);
+    const cuts = [0, 100, 5000, 5001, 17000, a.length];
+    const out = cuts.slice(1).flatMap((to, i) => [...push(a.slice(cuts[i], to), to === a.length)]);
+    expect(out.length).toBe(Math.round(a.length / factor));
+    expect(Float32Array.from(out)).toEqual(stretch(a, SR, factor));
+    // Uma senoide contínua não salta mais que a inclinação dela; um estalo saltaria, na emenda ou nas pontas.
+    const step = out.slice(1).reduce((m, x, i) => Math.max(m, Math.abs(x - out[i]!)), 0);
+    expect(step).toBeLessThan(0.05);
   });
 });

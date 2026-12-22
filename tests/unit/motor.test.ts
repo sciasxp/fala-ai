@@ -58,36 +58,38 @@ function setup(opts: Parameters<typeof fakeCache>[0] & { prepareFails?: string }
 describe('motor: síntese', () => {
   it('fala com o modelo da voz', async () => {
     const t = setup();
-    await t.motor.synth('Olá.', 'pt-BR', 'kt_beatriz', 1);
-    await t.motor.synth('Olá.', 'pt-BR', 'pf_dora', 1);
+    await t.motor.synth('Olá.', 'pt-BR', 'kt_beatriz');
+    await t.motor.synth('Olá.', 'pt-BR', 'pf_dora');
     expect(t.calls).toEqual(['kitten synth kt_beatriz Olá.', 'kokoro synth pf_dora Olá.']);
   });
 
-  it('acima de 1,5× o modelo fala a 1,5× e o áudio é comprimido no tempo, com as palavras antes', async () => {
+  it('pede a voz natural sempre a 1×, qualquer que seja a velocidade da leitura', async () => {
     const speeds: number[] = [];
-    const chunk = { audio: new Float32Array(24000), sampleRate: 24000, events: [{ at: 0.6, event: { type: 'word' as const } }] };
+    const made = { audio: new Float32Array(24000), sampleRate: 24000, events: [] };
     const model: NaturalModel = {
-      async synth(_t, _l, _v, speed) {
-        speeds.push(speed);
-        return [chunk];
-      },
-      async parts(_t, _l, _v, speed) {
-        speeds.push(speed);
-        return [Promise.resolve(chunk)];
-      },
-      async prepare() {},
+      synth: async () => [made],
+      parts: async (_t, _l, _v, speed) => (speeds.push(speed), [Promise.resolve(made)]),
+      prepare: async () => {},
     };
     const motor = createMotor({ models: { kokoro: model, kitten: model, gepard: model }, cache: fakeCache().cache });
-    const [whole] = await motor.synth('Olá.', 'pt-BR', 'kt_beatriz', 2);
-    expect(speeds).toEqual([1.5]);
-    expect(whole!.audio.length).toBe(18000);
-    expect(whole!.events[0]!.at).toBeCloseTo(0.45);
-    await motor.synth('Olá.', 'pt-BR', 'kt_beatriz', 1.25);
-    expect(speeds).toEqual([1.5, 1.25]);
-    // O gepard não usa velocidade e gera em fluxo: passa direto, sem compressão.
-    const [gp] = await motor.synth('Olá.', 'pt-BR', 'gp_dev', 2);
-    expect(speeds).toEqual([1.5, 1.25, 2]);
-    expect(gp!.audio.length).toBe(24000);
+    const out: EngineMessage[] = [];
+    const host = motor.createEngineHost((m) => void out.push(m));
+    for (const voice of ['kt_beatriz', 'pf_dora', 'gp_dev']) {
+      host({ to: 'fala-engine', type: 'synth', synth: 1, text: 'Olá.', lang: 'pt-BR', voice, speed: 2 });
+    }
+    await vi.waitFor(() => expect(out).toHaveLength(3));
+    expect(speeds).toEqual([1, 1, 1]);
+  });
+
+  it('entrega os trechos que o gepard acrescenta enquanto gera', async () => {
+    const made = { audio: new Float32Array(10), sampleRate: 24000, events: [] };
+    const list = [Promise.resolve(made)];
+    list[0] = Promise.resolve().then(() => (list.push(Promise.resolve(made)), made));
+    const model: NaturalModel = { synth: async () => [], parts: async () => list, prepare: async () => {} };
+    const motor = createMotor({ models: { kokoro: model, kitten: model, gepard: model }, cache: fakeCache().cache });
+    const out: EngineMessage[] = [];
+    motor.createEngineHost((m) => void out.push(m))({ to: 'fala-engine', type: 'synth', synth: 1, text: 'Olá.', lang: 'pt-BR', voice: 'gp_dev', speed: 1 });
+    await vi.waitFor(() => expect(out.map((m) => m.type === 'chunk' && m.last)).toEqual([false, true]));
   });
 
   it('encurta o silêncio das pontas da frase na reprodução do Kitten e do Kokoro, não na do gepard', async () => {
@@ -125,7 +127,7 @@ describe('motor: síntese', () => {
 
   it('recusa um nome de voz fora do formato, ainda com o prefixo, por exemplo', async () => {
     const t = setup();
-    await expect(t.motor.synth('Olá.', 'pt-BR', 'neural:pf_dora', 1)).rejects.toThrow('voz inválida: neural:pf_dora');
+    await expect(t.motor.synth('Olá.', 'pt-BR', 'neural:pf_dora')).rejects.toThrow('voz inválida: neural:pf_dora');
     expect(t.calls).toEqual([]);
   });
 });
@@ -181,5 +183,30 @@ describe('motor: host de um leitor', () => {
     t.motor.createEngineHost((m) => void out.push(m))(download);
     await until(out, 'download-failed');
     expect(out.at(-1)).toEqual({ from: 'fala-engine', type: 'download-failed', error: 'sem workers' });
+  });
+});
+
+describe('motor: só síntese (o iframe do Safari)', () => {
+  const synth = { to: 'fala-engine', type: 'synth', synth: 7, text: 'Olá.', lang: 'pt-BR', voice: 'kt_beatriz', speed: 1 } as const;
+  const chunk = (n: number) => ({ audio: new Float32Array(n), sampleRate: 24_000, events: [] });
+  const motorWith = (parts: NaturalModel['parts']) => {
+    const model = { ...fakeModel('kitten', []), parts };
+    return createMotor({ models: { kokoro: model, kitten: model, gepard: model }, cache: fakeCache().cache });
+  };
+
+  it('manda os trechos na ordem e marca o último', async () => {
+    const out: EngineMessage[] = [];
+    motorWith(async () => [Promise.resolve(chunk(10)), Promise.resolve(chunk(20))]).createEngineHost((m) => void out.push(m))(synth);
+    await vi.waitFor(() => expect(out).toHaveLength(2));
+    expect(out).toMatchObject([{ type: 'chunk', synth: 7, last: false }, { type: 'chunk', synth: 7, last: true }]);
+  });
+
+  it('frase sem fala: um trecho nulo; falha: synth-failed', async () => {
+    const out: EngineMessage[] = [];
+    motorWith(async () => []).createEngineHost((m) => void out.push(m))(synth);
+    await vi.waitFor(() => expect(out).toEqual([{ from: 'fala-engine', type: 'chunk', synth: 7, chunk: null, last: true }]));
+    out.length = 0;
+    motorWith(async () => [Promise.reject(new Error('sem memória'))]).createEngineHost((m) => void out.push(m))(synth);
+    await vi.waitFor(() => expect(out).toEqual([{ from: 'fala-engine', type: 'synth-failed', synth: 7, error: 'sem memória' }]));
   });
 });

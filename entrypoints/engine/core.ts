@@ -1,26 +1,13 @@
 // Núcleo do motor neural, comum ao iframe e ao offscreen document: escolhe o Modelo de voz natural
 // da voz (ou a voz online), baixa os arquivos de um modelo avisando o progresso e dá a cada leitor a sua reprodução. Os
-// modelos e o cache chegam montados (motor.ts); a reprodução fica em playback.ts.
+// modelos e o cache chegam montados (motor.ts); a reprodução fica em lib/playback.ts.
 import type { EngineMessage, EngineRequest } from '../../lib/messages';
 import { modelOf, MODELS, type ModelId } from '../../lib/neural/catalog';
 import { isOnlineVoice } from '../../lib/online/catalog';
 import type { ModelCache } from './model-cache';
 import type { NaturalModel, SynthChunk } from './models/model';
 import { PAUSES, trimPause } from './pause';
-import { createPlayback } from './playback';
-import { stretch } from '../../lib/neural/stretch';
-
-/** Acima disso o Kokoro perde o começo da frase e o Kitten, o fim (medido com o Whisper a 1,5, 1,75 e 2). */
-export const MAX_MODEL_SPEED = 1.5;
-
-/** O trecho `factor` vezes mais rápido, sem mudar o tom; as palavras chegam antes na mesma proporção. */
-function faster(chunk: SynthChunk, factor: number): SynthChunk {
-  return {
-    ...chunk,
-    audio: stretch(chunk.audio, chunk.sampleRate, factor),
-    events: chunk.events.map((e) => ({ ...e, at: e.at / factor })),
-  };
-}
+import { createPlayback } from '../../lib/playback';
 
 export interface MotorDeps {
   models: Record<ModelId, NaturalModel>;
@@ -47,34 +34,19 @@ export function createMotor({ models, online, cache, files: filesOf, step }: Mot
     return models[modelOf(voiceName)];
   }
 
-  /**
-   * A velocidade que vai ao modelo. O gepard não usa velocidade e a lista de `parts` dele cresce durante a geração
-   * (não dá para mapeá-la de uma vez): fica fora do limite. A voz online vem sempre a 1× e a velocidade sai toda daqui.
-   */
-  const modelSpeedOf = (voiceName: string, speed: number) =>
-    isOnlineVoice(voiceName) ? 1 : modelOf(voiceName) === 'gepard' ? speed : Math.min(speed, MAX_MODEL_SPEED);
-
-  /** Sintetiza uma frase inteira com o modelo da voz. */
-  async function synth(text: string, lang: string, voiceName: string, speed: number): Promise<SynthChunk[]> {
-    const modelSpeed = modelSpeedOf(voiceName, speed);
-    const made = await modelFor(voiceName).synth(text, lang, voiceName, modelSpeed);
-    const factor = speed / modelSpeed;
-    return factor === 1 ? made : made.map((c) => faster(c, factor));
-  }
+  /** Sintetiza uma frase inteira com o modelo da voz, a 1×. */
+  const synth = async (text: string, lang: string, voiceName: string): Promise<SynthChunk[]> =>
+    modelFor(voiceName).synth(text, lang, voiceName, 1);
 
   /**
    * Sintetiza uma frase com o modelo da voz, um trecho por promessa (a reprodução toca cada um quando fica pronto).
-   * O modelo fala no máximo a MAX_MODEL_SPEED; o que passa disso é compressão de tempo do áudio. O silêncio nas pontas
-   * da frase é encurtado (pause.ts).
+   * Sempre a 1×: a velocidade é da reprodução (lib/playback.ts). O silêncio nas pontas da frase é encurtado (pause.ts).
    */
-  async function parts(text: string, lang: string, voiceName: string, speed: number): Promise<Promise<SynthChunk>[]> {
-    const modelSpeed = modelSpeedOf(voiceName, speed);
-    const made = await modelFor(voiceName).parts(text, lang, voiceName, modelSpeed);
-    const factor = speed / modelSpeed;
-    const timed = factor === 1 ? made : made.map((p) => p.then((c) => faster(c, factor)));
+  async function parts(text: string, lang: string, voiceName: string): Promise<Promise<SynthChunk>[]> {
+    const made = await modelFor(voiceName).parts(text, lang, voiceName, 1);
     const pause = isOnlineVoice(voiceName) ? undefined : PAUSES[modelOf(voiceName)];
-    if (!pause) return timed;
-    return timed.map((p, i) => p.then((c) => trimPause(c, pause, speed, i === 0, i === timed.length - 1)));
+    if (!pause) return made;
+    return made.map((p, i) => p.then((c) => trimPause(c, pause, i === 0, i === made.length - 1)));
   }
 
   /**
@@ -108,21 +80,40 @@ export function createMotor({ models, online, cache, files: filesOf, step }: Mot
    * vozes e o pool de workers são da página toda.
    */
   function createEngineHost(send: (msg: EngineMessage) => void): (m: EngineRequest) => void {
-    // O trecho online pronto avisa o custo ao Leitor. Uma vez só: o mesmo áudio volta quando a velocidade muda.
-    const charged = async (...a: Parameters<typeof parts>) => (await parts(...a)).map((p) => p.then((c) => {
-      if (c.charge && !billed.has(c.charge)) {
-        billed.add(c.charge);
-        send({ from: 'fala-engine', type: 'charge', charge: c.charge });
-      }
-      return c;
-    }));
+    // O trecho online pronto avisa o custo ao Leitor. Uma vez só: o mesmo áudio volta quando a frase é ouvida de novo.
+    const charged = async (text: string, lang: string, voiceName: string) => {
+      const made = await parts(text, lang, voiceName);
+      if (!isOnlineVoice(voiceName)) return made; // sem copiar: a lista do gepard cresce enquanto a frase é gerada
+      return made.map((p) => p.then((c) => {
+        if (c.charge && !billed.has(c.charge)) {
+          billed.add(c.charge);
+          send({ from: 'fala-engine', type: 'charge', charge: c.charge });
+        }
+        return c;
+      }));
+    };
     const playback = createPlayback(charged, (id, event) => {
       step?.(`${id}: ${event.type}${event.errorMessage ? ` (${event.errorMessage})` : ''}`);
       send({ from: 'fala-engine', type: 'event', id, event });
-    }, step);
+    }, { trace: step });
+    /** Só sintetiza: cada trecho vai ao Leitor quando fica pronto, e quem toca é a página (lib/page-playback.ts). */
+    async function synthesize({ synth: id, text, lang, voice }: Extract<EngineRequest, { type: 'synth' }>) {
+      try {
+        const made = await charged(text, lang, voice);
+        for (const p of made) p.catch(() => {}); // a falha de um trecho já encerra a frase; a dos outros não interessa
+        if (!made.length) send({ from: 'fala-engine', type: 'chunk', synth: id, chunk: null, last: true });
+        for (let i = 0; i < made.length; i++) {
+          const chunk = await made[i]!;
+          send({ from: 'fala-engine', type: 'chunk', synth: id, chunk, last: i === made.length - 1 });
+        }
+      } catch (e) {
+        send({ from: 'fala-engine', type: 'synth-failed', synth: id, error: String((e as Error)?.message ?? e) });
+      }
+    }
     return (m) => {
       step?.(`mensagem ${m.type}${m.type === 'speak' ? ` ${m.id}` : ''}`);
       if (m.type === 'speak') playback.speak(m);
+      else if (m.type === 'synth') void synthesize(m);
       else if (m.type === 'download') {
         download(m.model, m.lang, (pct) => send({ from: 'fala-engine', type: 'progress', pct })).then(
           () => send({ from: 'fala-engine', type: 'downloaded' }),

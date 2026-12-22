@@ -91,6 +91,19 @@
     "message": "Nenhuma voz disponível. No macOS, instale vozes em Ajustes do Sistema › Acessibilidade › Conteúdo Falado.",
     "description": "Cartão de erro sem vozes, no macOS"
   },
+  "noVoicesSafari": {
+    "message": "Para ler no Safari, baixe uma voz natural, uma vez só. Ela roda no seu computador.",
+    "description": "Cartão sem vozes, no Safari: lá não há voz do sistema"
+  },
+  "noVoiceDownloaded": {
+    "message": "Nenhuma voz baixada",
+    "description": "Seletor de voz vazio, no Safari"
+  },
+  "noVoicesDownload": {
+    "message": "Baixar voz · $SIZE$",
+    "description": "Botão do cartão sem vozes, no Safari",
+    "placeholders": { "size": { "content": "$1", "example": "60 MB" } }
+  },
   "selectText": {
     "message": "Selecione um trecho de texto da página."
   },

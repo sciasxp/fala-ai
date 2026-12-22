@@ -730,3 +730,34 @@ test('idioma sem voz de qualidade: só a melhor voz e a dica de como baixar outr
   await close(page);
   await page.close();
 });
+
+// O Safari não tem voz do sistema. Aqui o Chromium responde uma lista vazia, com a chave do OpenRouter salva.
+test('sem voz do sistema: as online na lista não bastam, e o trecho pedido espera por uma voz', async () => {
+  type G = { realVoices: typeof chrome.tts.getVoices };
+  await sw.evaluate(async () => {
+    (globalThis as unknown as G).realVoices = chrome.tts.getVoices;
+    chrome.tts.getVoices = (async () => []) as unknown as typeof chrome.tts.getVoices;
+    await chrome.storage.local.set({ openrouterKey: 'sk-or-teste' });
+  });
+  try {
+    const { page, state } = await openAndToggle('artigo.html', {
+      msg: { type: 'read-selection', mode: 'only' },
+      beforeRun: (p) => p.getByText('Quando a noite chegou').selectText(),
+    });
+    expect(await state()).toMatchObject({ error: 'noVoices', playing: false, voiceName: '' });
+    await expect(page.locator('#fala-ai-host #fala-voz option:checked')).toHaveText('Sem vozes');
+
+    await sw.evaluate(() => void (chrome.tts.getVoices = (globalThis as unknown as G).realVoices));
+    const host = page.locator('#fala-ai-host');
+    await host.getByRole('button', { name: 'Tentar de novo' }).click();
+    await expect.poll(async () => (await state()).playing).toBe(true);
+    expect(await state()).toMatchObject({ error: null, n: 1 }); // só a seleção, não a página
+    await close(page);
+    await page.close();
+  } finally {
+    await sw.evaluate(async () => {
+      chrome.tts.getVoices = (globalThis as unknown as G).realVoices;
+      await chrome.storage.local.remove('openrouterKey');
+    });
+  }
+});

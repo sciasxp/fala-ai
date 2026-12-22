@@ -1,7 +1,7 @@
 // Reprodução do motor neural com um AudioContext de mentira: o relógio é avançado à mão, sem áudio de verdade.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTOPLAY_BLOCKED, type SpeechEvent } from '../../lib/messages';
-import { createPlayback, type SpeakArgs } from '../../entrypoints/engine/playback';
+import { createPlayback, type SpeakArgs } from '../../lib/playback';
 
 class FakeSource {
   buffer: { duration: number } | null = null;
@@ -171,12 +171,47 @@ describe('reprodução do motor neural', () => {
     expect(synth.mock.calls.map((c) => c[0])).toEqual(['A.', 'B.', 'C.', 'D.']); // só a D é nova
   });
 
-  it('trocar a velocidade ressintetiza, mesmo com a frase antecipada', async () => {
+  it('trocar a velocidade não sintetiza de novo: o mesmo áudio toca mais rápido, com as palavras antes', async () => {
     play.speak(args({ text: 'A.', next: ['B.'] }));
     await settle();
-    play.speak(args({ id: 2, text: 'A.', next: ['B.'], speed: 1.5 }));
+    play.speak(args({ id: 2, text: 'A.', next: ['B.'], speed: 2 }));
     await settle();
-    expect(synth.mock.calls.map((c) => [c[0], c[3]])).toEqual([['A.', 1], ['B.', 1], ['A.', 1.5], ['B.', 1.5]]);
+    expect(synth.mock.calls.map((c) => [c[0], c[3]])).toEqual([['A.', 1], ['B.', 1]]);
+    expect(ctx().sources.map((s) => s.buffer!.duration)).toEqual([2, 1]);
+    ctx().currentTime = 0.5; // a segunda palavra, a 1 s no áudio, cai em 0,55 s com a folga
+    await vi.advanceTimersByTimeAsync(20);
+    expect(types()).toEqual(['start', 'word']);
+    ctx().currentTime = 0.56;
+    await vi.advanceTimersByTimeAsync(20);
+    expect(types()).toEqual(['start', 'word', 'word']);
+  });
+
+  it('numa frase em trechos, a velocidade vale para a soma deles e para as palavras do segundo', async () => {
+    synth.mockResolvedValueOnce(ready(chunk(2), chunk(2)));
+    play.speak(args({ speed: 2 }));
+    await settle();
+    expect(ctx().sources.reduce((n, s) => n + s.buffer!.duration, 0)).toBeCloseTo(2, 5);
+    ctx().currentTime = 1.04; // a primeira palavra do segundo trecho, a 2 s no áudio, cai em 1,05 s
+    await vi.advanceTimersByTimeAsync(20);
+    expect(types()).toEqual(['start', 'word', 'word']);
+    ctx().currentTime = 1.06;
+    await vi.advanceTimersByTimeAsync(20);
+    expect(types()).toEqual(['start', 'word', 'word', 'word']);
+  });
+
+  it('a pausa de parágrafo encolhe com a velocidade', async () => {
+    synth.mockResolvedValueOnce(ready({ ...chunk(1), pad: 0.4 } as ReturnType<typeof chunk>));
+    play.speak(args({ speed: 2, paragraphEnd: true }));
+    await settle();
+    expect(ctx().sources[0]!.buffer!.duration).toBeCloseTo(0.7, 5);
+  });
+
+  it('quem já fala na velocidade pedida (vozes do Mac) a recebe, e o áudio toca como veio', async () => {
+    play = createPlayback(synth, (id, e) => events.push([id, e]), { ownSpeed: true });
+    play.speak(args({ speed: 1.5 }));
+    await settle();
+    expect(synth.mock.calls[0]![3]).toBe(1.5);
+    expect(ctx().sources[0]!.buffer!.duration).toBe(2);
   });
 
   it('erro de síntese vira evento error e não fica guardado', async () => {

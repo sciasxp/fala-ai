@@ -29,6 +29,8 @@ export interface NeuralEngine extends SpeechEngine {
    * Rejeita se o motor ficar `DOWNLOAD_STALL_MS` sem mandar notícia.
    */
   download(model: ModelId, lang: string, onProgress: (pct: number) => void): Promise<void>;
+  /** Abre o motor antes do primeiro pedido, para o clique que baixa a voz já liberar o áudio (Safari: iframeLink). */
+  warm(): void;
   /** Descarta o motor depois de uma falha; o próximo uso abre outro. */
   reset(): void;
 }
@@ -91,6 +93,7 @@ export function createNeuralEngine(
     pause: () => control('pause'),
     resume: () => control('resume'),
     stop: () => control('stop'),
+    warm: () => void (frame ??= open()).catch(() => {}),
     reset() {
       if (!frame) return;
       frame = null;

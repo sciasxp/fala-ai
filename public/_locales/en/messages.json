@@ -91,6 +91,19 @@
     "message": "No voices available. On macOS, add voices in System Settings › Accessibility › Spoken Content.",
     "description": "Cartão de erro sem vozes, no macOS"
   },
+  "noVoicesSafari": {
+    "message": "To read in Safari, download a natural voice, just once. It runs on your computer.",
+    "description": "Cartão sem vozes, no Safari: lá não há voz do sistema"
+  },
+  "noVoiceDownloaded": {
+    "message": "No voice downloaded",
+    "description": "Seletor de voz vazio, no Safari"
+  },
+  "noVoicesDownload": {
+    "message": "Download voice · $SIZE$",
+    "description": "Botão do cartão sem vozes, no Safari",
+    "placeholders": { "size": { "content": "$1", "example": "60 MB" } }
+  },
   "selectText": {
     "message": "Select some text on the page first."
   },

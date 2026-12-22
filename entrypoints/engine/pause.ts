@@ -17,21 +17,21 @@ const QUIET = 0.006;
 /**
  * O trecho com o silêncio da ponta encurtado: o do começo no primeiro trecho da frase, o do fim no último, que também
  * leva em `pad` o que a reprodução acrescenta se a frase fechar um parágrafo. Nunca alonga o áudio.
+ * Tudo a 1×: a reprodução encolhe a pausa junto com a fala.
  */
 export function trimPause(
   chunk: SynthChunk,
   pause: { sentence: number; paragraph: number },
-  speed: number,
   first: boolean,
   last: boolean,
 ): SynthChunk {
   const { audio, sampleRate } = chunk;
-  const pad = last ? { pad: (pause.paragraph - pause.sentence) / speed } : {};
+  const pad = last ? { pad: pause.paragraph - pause.sentence } : {};
   const floor = audio.reduce((peak, x) => Math.max(peak, Math.abs(x)), 0) * QUIET;
   const loud = (x: number) => Math.abs(x) > floor;
   const start = audio.findIndex(loud);
   if (start < 0) return { ...chunk, ...pad }; // sem som, não há ponta a achar
-  const keep = Math.round((Math.max(0, pause.sentence / speed - PLAYBACK_GAP) / 2) * sampleRate);
+  const keep = Math.round((Math.max(0, pause.sentence - PLAYBACK_GAP) / 2) * sampleRate);
   const from = first ? Math.max(0, start - keep) : 0;
   const to = last ? Math.min(audio.length, audio.findLastIndex(loud) + 1 + keep) : audio.length;
   return {

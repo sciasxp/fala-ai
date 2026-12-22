@@ -91,6 +91,19 @@
     "message": "No hay voces disponibles. En macOS, instala voces en Ajustes del Sistema › Accesibilidad › Contenido leído.",
     "description": "Cartão de erro sem vozes, no macOS"
   },
+  "noVoicesSafari": {
+    "message": "Para leer en Safari, descarga una voz natural, una sola vez. Funciona en tu ordenador.",
+    "description": "Cartão sem vozes, no Safari: lá não há voz do sistema"
+  },
+  "noVoiceDownloaded": {
+    "message": "Ninguna voz descargada",
+    "description": "Seletor de voz vazio, no Safari"
+  },
+  "noVoicesDownload": {
+    "message": "Descargar voz · $SIZE$",
+    "description": "Botão do cartão sem vozes, no Safari",
+    "placeholders": { "size": { "content": "$1", "example": "60 MB" } }
+  },
   "selectText": {
     "message": "Selecciona un fragmento de texto de la página."
   },

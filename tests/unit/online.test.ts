@@ -183,7 +183,7 @@ describe('voz online no Motor', () => {
     expect(requests).toHaveLength(2);
   });
 
-  it('a mesma frase não é paga duas vezes (trocar a velocidade refaz a síntese no Motor)', async () => {
+  it('a mesma frase não é paga duas vezes (voltar a uma frase refaz a síntese no Motor)', async () => {
     const { p, requests } = ports();
     const online = createOnline(p);
     await (await online.parts('Olá.', 'pt-BR', LUANA, 1))[0];
@@ -201,14 +201,14 @@ describe('voz online no Motor', () => {
     prepare: async () => {},
   });
 
-  it('o Motor manda a voz online inteira a ela, a 1×, e acelera o áudio ele mesmo', async () => {
+  it('o Motor manda a voz online inteira a ela, a 1×', async () => {
     const { p } = ports();
     const online = createOnline(p);
     const spy = vi.spyOn(online, 'synth');
     const motor = createMotor({ models: { kokoro: unused(), kitten: unused(), gepard: unused() }, online, cache: { store: async () => {} } });
-    const [chunk] = await motor.synth('Olá.', 'pt-BR', LUANA, 2);
+    const [chunk] = await motor.synth('Olá.', 'pt-BR', LUANA);
     expect(spy).toHaveBeenCalledWith('Olá.', 'pt-BR', LUANA, 1);
-    expect(chunk!.audio.length).toBe(2400); // 4800 amostras a 2×
+    expect(chunk!.audio.length).toBe(4800);
   });
 
   it('o Motor avisa o custo de cada frase ao Leitor uma vez só, mesmo que a velocidade mude', async () => {
@@ -239,6 +239,6 @@ describe('voz online no Motor', () => {
 
   it('Motor sem vozes online: a voz online falha com motivo claro', async () => {
     const motor = createMotor({ models: { kokoro: unused(), kitten: unused(), gepard: unused() }, cache: { store: async () => {} } });
-    await expect(motor.synth('Olá.', 'pt-BR', LUANA, 1)).rejects.toThrow('vozes online indisponíveis');
+    await expect(motor.synth('Olá.', 'pt-BR', LUANA)).rejects.toThrow('vozes online indisponíveis');
   });
 });

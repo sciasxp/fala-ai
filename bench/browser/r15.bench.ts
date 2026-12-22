@@ -63,7 +63,7 @@ function play(sentences: Float32Array[][], model: 'kitten' | 'kokoro'): Float32A
     if (s) parts.push(new Float32Array(0.05 * SR));
     chunks.forEach((audio, i) => {
       const chunk: SynthChunk = { audio, sampleRate: SR, events: [] };
-      parts.push(trimPause(chunk, PAUSES[model]!, 1, i === 0, i === chunks.length - 1).audio);
+      parts.push(trimPause(chunk, PAUSES[model]!, i === 0, i === chunks.length - 1).audio);
     });
   });
   const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0));

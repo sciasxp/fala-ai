@@ -15,8 +15,8 @@ export interface OnlinePorts {
 }
 
 /**
- * Frases já pagas, guardadas para não pedir de novo: a reprodução descarta a síntese quando a velocidade muda, e aqui o
- * áudio a 1× continua valendo. Poucas bastam: a frase atual e as antecipadas.
+ * Frases já pagas, guardadas para não pedir de novo: a reprodução descarta a síntese da frase que passou, e aqui o
+ * áudio continua valendo para quem volta a ela. Poucas bastam: a frase atual e as antecipadas.
  */
 const KEEP = 8;
 
@@ -61,7 +61,7 @@ export function createOnline(ports: OnlinePorts): NaturalModel {
   }
 
   return {
-    // A velocidade não vai ao provedor: o Motor acelera o áudio (core.ts).
+    // A velocidade não vai ao provedor: a reprodução acelera o áudio (lib/playback.ts).
     parts: async (text, _lang, voice) => [chunk(voice, text)],
     synth: async (text, _lang, voice) => [await chunk(voice, text)],
     prepare: async () => {},

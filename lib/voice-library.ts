@@ -5,7 +5,7 @@
 
 import type { VoiceInfo } from './messages';
 import { downloadBytes, isNeuralVoice, modelForLang, modelOfVoice, MODELS, NEURAL_VOICES, voicesOf, type ModelId } from './neural/catalog';
-import { onlineVoices } from './online/catalog';
+import { isOnlineVoice, onlineVoices } from './online/catalog';
 import { createOnlineSettings, type OnlineSettings } from './online/settings';
 import { langBase, pickVoice, PRODUCT_LANGS } from './voices';
 
@@ -84,7 +84,10 @@ export interface VoiceLibrary {
   choose(voiceName: string, restart: boolean): Promise<ChooseResult>;
   /** Oferta dos Ajustes: baixa o modelo, o adota e a leitura troca para a voz dele na frase seguinte. */
   adoptOffer(model: ModelId): Promise<ChooseResult>;
-  /** A melhor voz do sistema no idioma da voz natural que falhou. */
+  /**
+   * A melhor voz do sistema no idioma da voz natural ou online que falhou. Sem voz do sistema (Safari), a online cai para
+   * uma natural já baixada no mesmo idioma.
+   */
   fallback(current: string): VoiceInfo | undefined;
   /** Modelos que ainda podem ser baixados, o padrão do idioma da página primeiro. */
   offers(): { model: ModelId; bytes: number }[];
@@ -222,7 +225,9 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
       const natural = st.voices.find((v) => v.voiceName === current);
       const system = st.voices.filter((v) => !isNeuralVoice(v.voiceName));
       const name = pickVoice(system, natural?.lang ?? lang(), {});
-      return system.find((v) => v.voiceName === name);
+      if (name || !isOnlineVoice(current)) return system.find((v) => v.voiceName === name);
+      const base = langBase(natural?.lang ?? lang());
+      return st.voices.find((v) => isNeuralVoice(v.voiceName) && hasModel(v.voiceName) && langBase(v.lang) === base);
     },
     offers() {
       const first = modelForLang(lang());

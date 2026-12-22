@@ -158,6 +158,22 @@ describe('biblioteca: vozes online', () => {
     expect(library.fallback(LUANA)?.voiceName).toBe('Luciana');
   });
 
+  it('sem voz do sistema (Safari), a chave sozinha não escolhe uma voz: as online são pagas', async () => {
+    const { library } = setup({ prefs: { openrouterKey: 'sk-or-abc' }, system: [] });
+    await library.loadPrefs();
+    expect(await library.loadVoices()).toBe('');
+    expect(online(library.state.voices)).toHaveLength(6);
+    expect(library.fallback(LUANA)).toBeUndefined();
+  });
+
+  it('sem voz do sistema (Safari), a reserva da online é uma natural já baixada no idioma dela', async () => {
+    const { library } = setup({ prefs: { openrouterKey: 'sk-or-abc', 'voice:pt': LUANA, neuralModels: ['kokoro'] }, system: [] });
+    await library.loadPrefs();
+    await library.loadVoices();
+    expect(library.fallback(LUANA)?.voiceName).toBe('neural:pf_dora');
+    expect(library.fallback('neural:pf_dora')).toBeUndefined(); // a natural que falhou não cai para ela mesma
+  });
+
   it('loadOnline relê a chave e o modelo: o loadVoices seguinte já os usa', async () => {
     const { library, stored } = setup({ prefs: { 'voice:pt': LUANA } });
     await library.loadPrefs();

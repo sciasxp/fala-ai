@@ -317,6 +317,8 @@ function button(
 }
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+/** O Safari não tem chrome.tts: as vozes do Mac vêm do app e, se ele falhar, resta baixar uma natural. */
+const IS_SAFARI = import.meta.env.BROWSER === 'safari';
 const LANG = uiLang();
 const fmt = (n: number) => n.toLocaleString(LANG); // separador de milhar e decimal do idioma da interface
 const fmtPct = (n: number) => n.toLocaleString(LANG, { style: 'percent' });
@@ -349,7 +351,7 @@ const ONLINE_FALLBACK = { key: 'onlineFallbackKey', credits: 'onlineFallbackCred
 /** Texto da mensagem do cartão, no idioma da interface. */
 function cardText(m: CardMessage): string {
   switch (m.kind) {
-    case 'noVoices': return t(IS_MAC ? 'noVoicesMac' : 'noVoices');
+    case 'noVoices': return t(IS_SAFARI ? 'noVoicesSafari' : IS_MAC ? 'noVoicesMac' : 'noVoices');
     case 'nothingSelected': return t('selectText');
     case 'downloadFailed': return t('naturalFailed');
     case 'fallback': return t(m.online ? ONLINE_FALLBACK[m.online] : 'naturalFallback', m.voice);
@@ -533,7 +535,9 @@ export function createPlayer(
   // ---------- cartão de avisos (fim, erros) ----------
   const messageText = h('p');
   const retry = h('button', { className: 'action', type: 'button', textContent: t('retry'), hidden: true });
-  retry.onclick = () => actions.retry();
+  /** No Safari, sem voz nenhuma, tentar de novo não acha outra: o botão do cartão baixa a natural recomendada. */
+  let cardDownload: ModelId | null = null;
+  retry.onclick = () => (cardDownload ? actions.downloadNeural(cardDownload) : actions.retry());
   const readPage = h('button', { className: 'action', type: 'button', textContent: t('readPage'), hidden: true });
   readPage.onclick = () => actions.readPage();
   const gotIt = h('button', { className: 'action', type: 'button', textContent: t('hintGotIt'), hidden: true });
@@ -591,6 +595,8 @@ export function createPlayer(
     const inMore = voiceGroups.more.some((g) => g.voices.some((v) => v.voiceName === selected));
     showAllVoices ||= inMore || voiceGroups.primary.length === 0;
     voice.replaceChildren(
+      // Sem voz em uso, o seletor diz isso em vez de ficar em branco.
+      ...(selected ? [] : [h('option', { value: '', disabled: true, textContent: t(IS_SAFARI ? 'noVoiceDownloaded' : 'statusNoVoices') })]),
       ...voiceGroups.primary.map(optgroup),
       ...(showAllVoices ? voiceGroups.more.map(optgroup)
         : voiceGroups.more.length ? [h('option', { value: MORE, textContent: t('moreVoices') })] : []),
@@ -856,14 +862,14 @@ export function createPlayer(
     // Pílula: só o essencial, curto em qualquer idioma. Tempo restante enquanto lê; o motivo por extenso vai para o cartão.
     const noVoices = s.card?.kind === 'noVoices';
     const downloading = s.download.phase === 'downloading';
-    status.textContent = flash ?? (slow ? t('statusPreparingVoice') : s.loading ? t('statusLoading') : noVoices ? t('statusNoVoices')
+    status.textContent = flash ?? (slow ? t('statusPreparingVoice') : s.loading ? t('statusLoading') : noVoices && !downloading ? t('statusNoVoices')
       : downloading ? t('statusNatural', fmtPct(s.download.pct)) : s.total === 0 ? t('noText')
       : finished ? t('statusEnded') : s.remainingMs !== null ? fmtRemaining(s.remainingMs) : '')
       + (flash === null && s.costUsd !== null ? ` · ${fmtUsd(s.costUsd, LANG)}` : '');
     status.classList.toggle('quiet', flash === null && (slow || s.loading || s.total === 0));
 
     // Cartão: a mensagem vem decidida; sem ela, a dica de primeiro uso pode ocupar o lugar durante a leitura.
-    const m = s.card;
+    const m = noVoices && downloading ? null : s.card; // a voz está chegando: a pílula mostra o progresso
     const text = m ? cardText(m) : null;
     const alert = m && m.tone !== 'info' ? text : null; // erros e avisos são anunciados como estão
     noticeShowing = m?.action === 'dismiss' || m?.action === 'retryOrDismiss';
@@ -875,8 +881,11 @@ export function createPlayer(
     if (shown !== closed) closed = null;
     messageWanted = shown !== null && closed === null;
     messageText.textContent = shown ?? '';
-    message.classList.toggle('error', m?.tone === 'error');
+    const offer = IS_SAFARI && m?.kind === 'noVoices' ? s.download.offers[0] : undefined;
+    message.classList.toggle('error', m?.tone === 'error' && !offer); // o convite para baixar a 1ª voz não é um erro
     retry.hidden = m?.action !== 'retry' && m?.action !== 'retryOrDismiss';
+    cardDownload = offer?.model ?? null;
+    retry.textContent = offer ? t('noVoicesDownload', sizeOf(offer.bytes)) : t('retry');
     readPage.hidden = m?.action !== 'readPage';
     message.hidden = !messageWanted || !settings.hidden;
     if (held && (held.hidden || message.hidden)) primary().focus(); // a ação sumiu: o foco não cai na página
@@ -944,7 +953,7 @@ export function createPlayer(
       voiceGroups = groups;
       currentVoice = selected;
       renderVoices(selected);
-      voiceTip.hidden = !IS_MAC || groups.primary.some((g) => g.voices.some(isQuality));
+      voiceTip.hidden = !IS_MAC || !selected || groups.primary.some((g) => g.voices.some(isQuality));
       if (voiceTip.hidden) voice.removeAttribute('aria-describedby');
       else voice.setAttribute('aria-describedby', voiceTip.id);
     },

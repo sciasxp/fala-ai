@@ -209,20 +209,24 @@ export function createNarration(deps: NarrationDeps): Narration {
   function fallBack(reason: string) {
     console.warn('Fala Aí: a voz natural falhou', reason);
     clearTimeout(watchdog);
-    neural.reset();
     const voice = deps.useSystemVoice(reason);
-    if (!voice && reason === AUTOPLAY_BLOCKED) {
-      // Sem voz do sistema para cair (Safari), pular frases não adianta: o áudio só toca depois de um clique na página.
-      st.paused = true;
-      pendingNext = true;
-      st.error = 'autoplay';
-      deps.onChange();
-      return;
-    }
+    neural.reset();
     if (!voice) return skipFailed();
     st.voiceName = voice;
     if (!st.paused) return speakCurrent();
     pendingNext = true; // pausada: o play fala a frase atual, já com a voz do sistema
+    deps.onChange();
+  }
+
+  /**
+   * O navegador só toca depois de um clique na página (Safari), seja qual for a voz: trocar de voz ou pular a frase não
+   * adianta. A leitura pausa até o play, com o motor aberto.
+   */
+  function waitForClick() {
+    clearTimeout(watchdog);
+    st.paused = true;
+    pendingNext = true;
+    st.error = 'autoplay';
     deps.onChange();
   }
 
@@ -373,6 +377,7 @@ export function createNarration(deps: NarrationDeps): Narration {
           pendingNext = true;
           break;
         case 'error':
+          if (e.errorMessage === AUTOPLAY_BLOCKED) return waitForClick();
           if (engine === neural) return fallBack(e.errorMessage ?? '');
           // Mensagem técnica fica no console; a pessoa vê o que aconteceu e que a leitura continua.
           console.warn('Fala Aí: erro na fala', e.errorMessage);

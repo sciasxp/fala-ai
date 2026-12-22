@@ -16,12 +16,23 @@ export interface SpeechEvent {
   errorMessage?: string;
 }
 
+/** Pedido de síntese ao app do Safari (SystemSpeech.swift). */
+export interface MacSynth {
+  type: 'synth';
+  text: string;
+  voice: string;
+  lang: string;
+  speed: number;
+}
+
 export type BackgroundMessage =
   | { type: 'voices' }
   | { type: 'speak'; id: number; text: string; rate: number; volume: number; voiceName: string; lang: string }
   | { type: 'pause' }
   | { type: 'resume' }
   | { type: 'stop' }
+  /** Safari: sintetiza uma frase com uma voz do Mac, pelo app (mac-speech.ts). A resposta é a do app. */
+  | { type: 'mac-synth'; req: MacSynth }
   /** Onde roda o motor neural: offscreen document onde a API existe (toca sem gesto) ou iframe na página. */
   | { type: 'engine-kind' }
   /** Pedido do leitor ao motor no offscreen, repassado pelo background com o id da aba. Responde `{ error? }`. */
@@ -61,6 +72,17 @@ export type ContentMessage =
   | { type: 'speech-event'; id: number; event: SpeechEvent }
   | { type: 'engine'; msg: EngineMessage };
 
+/** Um trecho de uma frase sintetizada: o áudio e o instante (s, desde o começo do trecho) de cada palavra. */
+export interface SynthChunk {
+  audio: Float32Array;
+  sampleRate: number;
+  events: { at: number; event: SpeechEvent }[];
+  /** Silêncio (s) a mais depois deste trecho quando a frase fecha um parágrafo (pause.ts). */
+  pad?: number;
+  /** O custo do trecho, quando ele veio de uma voz online paga ou grátis. */
+  charge?: OnlineCharge;
+}
+
 /**
  * Mensagens entre o leitor (página) e o motor neural: por postMessage com o iframe, ou pelo background com o
  * offscreen document.
@@ -68,6 +90,9 @@ export type ContentMessage =
 export type EngineRequest =
   | { to: 'fala-engine'; type: 'speak'; id: number; text: string; lang: string; voice: string; speed: number; volume: number; next: string[]; paragraphEnd?: boolean }
   | { to: 'fala-engine'; type: 'pause' | 'resume' | 'stop' }
+  /** Só sintetiza a frase, sem tocar (o iframe do Safari: lib/page-playback.ts). `synth` numera o pedido; `speed` só
+   * serve às vozes do Mac: o Motor sintetiza sempre a 1×. */
+  | { to: 'fala-engine'; type: 'synth'; synth: number; text: string; lang: string; voice: string; speed: number }
   /** Baixa o modelo e as vozes dele para o cache e já abre a sessão, para a primeira frase natural não esperar. */
   | { to: 'fala-engine'; type: 'download'; model: ModelId; lang: string };
 
@@ -82,4 +107,7 @@ export type EngineMessage =
   | { from: 'fala-engine'; type: 'downloaded' }
   /** Uma frase online ficou pronta e custou isto (estimado). */
   | { from: 'fala-engine'; type: 'charge'; charge: OnlineCharge }
-  | { from: 'fala-engine'; type: 'download-failed'; error: string };
+  | { from: 'fala-engine'; type: 'download-failed'; error: string }
+  /** Um trecho do pedido `synth`, na ordem; `null` numa frase sem nada para falar. */
+  | { from: 'fala-engine'; type: 'chunk'; synth: number; chunk: SynthChunk | null; last: boolean }
+  | { from: 'fala-engine'; type: 'synth-failed'; synth: number; error: string };

@@ -389,8 +389,8 @@ describe('narração: falhas', () => {
     expect(narration.state).toMatchObject({ error: 'speech', i: 1, voiceName: NATURAL });
   });
 
-  it('áudio bloqueado sem voz do sistema (Safari): pausa na frase e o play fala de novo', () => {
-    const { narration, neural } = setup({ fallback: undefined });
+  it.each([undefined, SYSTEM])('áudio bloqueado (Safari), com reserva %s: pausa na frase e o play fala de novo na mesma voz', (fallback) => {
+    const { narration, neural } = setup({ fallback });
     narration.setVoice(NATURAL, false);
     narration.load(SENTENCES, 'pt-BR');
     narration.speechEvent(lastId(neural), { type: 'error', errorMessage: AUTOPLAY_BLOCKED });
@@ -399,7 +399,7 @@ describe('narração: falhas', () => {
     narration.toggle();
     expect(neural.spoken).toHaveLength(2);
     expect(neural.spoken.at(-1)!.text).toBe('Primeira frase.');
-    expect(narration.state).toMatchObject({ error: null, paused: false });
+    expect(narration.state).toMatchObject({ error: null, paused: false, voiceName: NATURAL });
   });
 
   it('natural falhou durante a pausa: o play fala a frase atual já na voz do sistema', () => {

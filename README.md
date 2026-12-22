@@ -12,6 +12,18 @@ Ouça qualquer página: o Fala Aí lê em voz alta e destaca a frase e a palavra
 
 No Zigzag, remova a versão anterior antes de instalar uma nova: ele guarda uma cópia da extensão por versão.
 
+### Safari
+
+Ainda não está na App Store: é preciso compilar o app, com o Xcode instalado.
+
+1. Rode `npm install` e `npm run safari:app`.
+2. No Safari, ative **Ajustes › Avançado › Mostrar recursos para desenvolvedores web** e, em **Ajustes › Desenvolvedor**, **Permitir extensões não assinadas** (o Safari desfaz esta opção ao fechar).
+3. Abra o app com `open safari/build/Build/Products/*/FalaAi.app` e ative o Fala Aí em **Ajustes › Extensões**.
+
+Com um certificado Apple Development, o passo 2 não é necessário: `npm run safari:app -- CODE_SIGN_IDENTITY="Apple Development" DEVELOPMENT_TEAM=<seu Team ID>`.
+
+As vozes do Mac, inclusive as Premium e Aprimoradas, vêm do app. Se o áudio não começar sozinho, clique no play: o Safari só toca depois de um clique na página.
+
 ## Usar
 
 | Ação | Como |
@@ -34,5 +46,6 @@ npm run dev          # extensão em modo de desenvolvimento
 npm test             # testes unitários
 npm run test:e2e     # testes de ponta a ponta no Chromium
 npm run zip          # gera o zip em .output/
+npm run safari:app   # compila o app do Safari em safari/build
 npm run screenshot   # atualiza docs/screenshot.png
 ```

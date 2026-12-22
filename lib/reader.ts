@@ -4,16 +4,16 @@
 import { browser } from 'wxt/browser';
 import { detectLang } from './detect-lang';
 import { buildDoc, offsetAt, pickRoot, rangeFor, spanOfRange, type ReadableDoc } from './extract';
-import type { BackgroundMessage, ContentMessage, SelectionMode } from './messages';
+import type { BackgroundMessage, ContentMessage, SelectionMode, SpeechEvent } from './messages';
 import { createNarration } from './narration';
-import { browserLink } from './engine-link';
+import { browserLink, macPageLink } from './engine-link';
 import { createCard } from './card';
 import { createNeuralEngine } from './neural-engine';
 import { isOnlineVoice } from './online/catalog';
 import { onlineProblem } from './online/openrouter';
 import { onlineSettingsChanged } from './online/settings';
 import type { OnlineCharge } from './online/spend';
-import { createTtsEngine } from './speech-engine';
+import { createTtsEngine, type SpeechEngine } from './speech-engine';
 import { t, uiLang } from './i18n';
 import { createVoiceLibrary, type ChooseResult } from './voice-library';
 import { groupVoices, textLang, voiceLabel } from './voices';
@@ -24,6 +24,12 @@ import { clipSpans, lastAtOrBefore, paragraphEnds } from './text';
 import { toneOfText, type Tone } from './tone';
 
 const send = (msg: BackgroundMessage) => browser.runtime.sendMessage(msg);
+
+/** As vozes do sistema: o chrome.tts ou, no Safari, o app da extensão, que sintetiza para a página tocar. */
+const systemEngine = (onEvent: (id: number, e: SpeechEvent) => void): SpeechEngine =>
+  import.meta.env.BROWSER === 'safari'
+    ? { ...createNeuralEngine(onEvent, macPageLink()), slowStart: false } // sem modelo para abrir: responde em menos de 1 s
+    : createTtsEngine(onEvent);
 
 export function startReader(): void {
   // Nome próprio: no Zigzag o marcador `__falaAi` do spike apareceu para esta extensão.
@@ -75,7 +81,7 @@ export function startReader(): void {
     render();
   }
   const narration = createNarration({
-    tts: createTtsEngine((id, e) => narration.speechEvent(id, e)),
+    tts: systemEngine((id, e) => narration.speechEvent(id, e)),
     neural,
     onSentence(i) {
       hlSentence.clear();
@@ -93,7 +99,7 @@ export function startReader(): void {
       if (r && reading.wordHighlight) hlWord.add(r);
     },
     onChange: () => render(),
-    // A voz natural ou online falhou: a Narração aplica a melhor do sistema e o cartão avisa (com o motivo, se online).
+    // A voz natural ou online falhou: a Narração aplica a reserva (library.fallback) e o cartão avisa (com o motivo, se online).
     useSystemVoice(reason) {
       const failed = narration.state.voiceName;
       const fallback = library.fallback(failed);
@@ -128,7 +134,6 @@ export function startReader(): void {
       online: () => t('voiceGroupOnline'),
     });
     player?.setVoices(groups, selected);
-    return groups;
   }
 
   let redownload: (() => void) | null = null;
@@ -140,10 +145,11 @@ export function startReader(): void {
     showVoices(); // sem download a voz já trocou; com download, o seletor volta para a atual até ele terminar
     const result = await pending;
     // Sem voz do sistema (Safari), a primeira voz natural baixada é a que destrava a leitura.
-    if (st.noVoices && library.state.voices.length) {
+    // Só vale com a voz escolhida: com a chave do OpenRouter, a lista já tem as online antes disso.
+    if (st.noVoices && narration.state.voiceName) {
       st.noVoices = false;
       card.voicesFound();
-      if (!doc) readDoc(pageDoc());
+      startQueued();
     }
     if (result === 'switched') card.voiceChosen(); // a pessoa já escolheu: o aviso de troca de voz perdeu o sentido
     else if (result === 'failed' || result === 'failed-first') {
@@ -209,8 +215,22 @@ export function startReader(): void {
     if (next.autoScroll) follow.resume();
   }
 
-  /** Troca o texto em leitura e começa da frase `index`. */
+  /** O trecho pedido enquanto não havia voz: é lido quando a primeira aparece. */
+  let queued: [ReadableDoc, number] | null = null;
+  function startQueued() {
+    if (queued) readDoc(...queued);
+    else if (!doc) readDoc(pageDoc());
+  }
+
+  /** Troca o texto em leitura e começa da frase `index`. Sem voz nenhuma, o texto espera por uma. */
   function readDoc(next: ReadableDoc, index = 0) {
+    if (st.noVoices) {
+      queued = [next, index];
+      player!.host.hidden = false;
+      render();
+      return;
+    }
+    queued = null;
     follow.resume();
     card.textLoaded();
     doc = next;
@@ -343,11 +363,14 @@ export function startReader(): void {
 
     async function loadVoices() {
       narration.setVoice(await library.loadVoices(), false);
-      const groups = showVoices();
+      showVoices();
       st.loading = false;
-      st.noVoices = !groups.primary.length && !groups.more.length;
-      if (st.noVoices) card.noVoices();
-      else card.voicesFound();
+      // Sem voz inicial, mesmo com as online na lista: elas são pagas, e só a pessoa as escolhe.
+      st.noVoices = !narration.state.voiceName;
+      if (st.noVoices) {
+        card.noVoices();
+        if (import.meta.env.BROWSER === 'safari') neural.warm(); // o próximo clique é o de baixar uma voz
+      } else card.voicesFound();
       render();
     }
 
@@ -356,7 +379,7 @@ export function startReader(): void {
       st.loading = true;
       render();
       await loadVoices();
-      if (!st.noVoices && !doc) readDoc(pageDoc());
+      if (!st.noVoices) startQueued();
     }
   }
 

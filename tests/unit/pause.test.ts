@@ -14,33 +14,27 @@ const seconds = (c: { audio: Float32Array }) => c.audio.length / SR;
 
 describe('pausa entre frases', () => {
   it('encurta as duas pontas, de modo que a emenda com a folga da reprodução dê a pausa alvo', () => {
-    const out = trimPause(chunk(), kokoro, 1, true, true);
+    const out = trimPause(chunk(), kokoro, true, true);
     expect(seconds(out)).toBeCloseTo(0.125 + 1 + 0.125, 3);
     expect(out.events[0]!.at).toBeCloseTo(0.125, 3);
     expect(out.pad).toBeCloseTo(0.28, 6);
   });
 
   it('num trecho do meio de uma frase cortada, só mexe na ponta que é da frase', () => {
-    const start = trimPause(chunk(), kokoro, 1, true, false);
+    const start = trimPause(chunk(), kokoro, true, false);
     expect(seconds(start)).toBeCloseTo(0.125 + 1.4, 3);
     expect(start.pad).toBeUndefined();
-    const end = trimPause(chunk(), kokoro, 1, false, true);
+    const end = trimPause(chunk(), kokoro, false, true);
     expect(seconds(end)).toBeCloseTo(1.3 + 0.125, 3);
     expect(end.events[0]!.at).toBe(0.3);
-    expect(seconds(trimPause(chunk(), kokoro, 1, false, false))).toBeCloseTo(1.7, 3);
-  });
-
-  it('a pausa encolhe com a velocidade', () => {
-    const out = trimPause(chunk(), kokoro, 2, true, true);
-    expect(seconds(out)).toBeCloseTo(0.05 + 1 + 0.05, 3);
-    expect(out.pad).toBeCloseTo(0.14, 6);
+    expect(seconds(trimPause(chunk(), kokoro, false, false))).toBeCloseTo(1.7, 3);
   });
 
   it('não alonga um silêncio curto nem mexe num trecho mudo', () => {
     const short = { audio: new Float32Array(SR).fill(0.5), sampleRate: SR, events: [] };
-    expect(trimPause(short, kokoro, 1, true, true).audio.length).toBe(SR);
+    expect(trimPause(short, kokoro, true, true).audio.length).toBe(SR);
     const mute = { audio: new Float32Array(SR), sampleRate: SR, events: [] };
-    expect(trimPause(mute, kokoro, 1, true, true).audio.length).toBe(SR);
+    expect(trimPause(mute, kokoro, true, true).audio.length).toBe(SR);
   });
 });
 

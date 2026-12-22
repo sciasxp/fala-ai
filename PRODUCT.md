@@ -54,7 +54,7 @@ O Fala Aí é uma extensão de navegador que lê em voz alta o texto da página 
 
 ## Distribution
 
-Chrome Web Store e Extensões do Safari. A publicação nas lojas exige política de privacidade e passa pela revisão de cada uma. A versão para Safari precisa de um app contêiner no Xcode. Ainda não foi iniciada nenhuma das duas.
+Chrome Web Store e Extensões do Safari. A publicação nas lojas exige política de privacidade e passa pela revisão de cada uma. A versão para Safari precisa de um app contêiner no Xcode. O app contêiner existe (`safari/FalaAi/`); nenhuma das duas foi publicada.
 
 Hoje a distribuição é manual: o zip de cada versão sai como release no repositório privado `sciasxp/fala-ai` no GitHub (a partir da v0.2.13), e o README explica como carregar a extensão sem compactação no Chrome e avisa que, no Zigzag, a versão anterior precisa ser removida antes.
 

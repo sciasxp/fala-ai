@@ -1,7 +1,7 @@
-// Reprodução do motor neural no iframe: toca o áudio sintetizado num AudioContext e emite os eventos da fala
+// Reprodução do motor neural, no offscreen ou na página lida (page-playback.ts): toca o áudio sintetizado num AudioContext e emite os eventos da fala
 // (`start`, `word`, `end`) pelo relógio dele, que para junto com o áudio quando a pessoa pausa.
-import { AUTOPLAY_BLOCKED, type EngineRequest, type SpeechEvent } from '../../lib/messages';
-import type { SynthChunk } from './models/model';
+import { AUTOPLAY_BLOCKED, type EngineRequest, type SpeechEvent, type SynthChunk } from './messages';
+import { createStretch } from './neural/stretch';
 
 /** Os trechos de uma frase, na ordem, cada um resolvendo quando fica pronto. */
 type Synth = (text: string, lang: string, voice: string, speed: number) => Promise<Promise<SynthChunk>[]>;
@@ -21,21 +21,28 @@ interface Run {
   timer?: ReturnType<typeof setInterval>;
 }
 
-/** `trace`: só no e2e, registra os passos de cada fala para diagnosticar um travamento. */
-export function createPlayback(synth: Synth, emit: (id: number, event: SpeechEvent) => void, trace?: (step: string) => void) {
+/**
+ * A síntese é pedida a 1× e a velocidade é aplicada aqui, ao tocar. `ownSpeed`: quem sintetiza já fala na velocidade
+ * pedida (as vozes do Mac). `trace`: só no e2e, registra os passos de cada fala para diagnosticar um travamento.
+ */
+export function createPlayback(
+  synth: Synth,
+  emit: (id: number, event: SpeechEvent) => void,
+  { ownSpeed = false, trace }: { ownSpeed?: boolean; trace?: (step: string) => void } = {},
+) {
   let ctx: AudioContext | null = null;
   let gain: GainNode | null = null;
   let run: Run | null = null;
   /** Pausa pedida pelo leitor: o contexto suspenso é esperado e não indica bloqueio. */
   let held = false;
-  // Síntese por texto|voz|velocidade|idioma: a antecipada fica aqui até a frase chegar. Trocar a velocidade muda a
-  // chave, então o que estava pronto na velocidade antiga é descartado.
+  // Síntese por voz|velocidade|idioma|texto: a antecipada fica aqui até a frase chegar. A velocidade é a da síntese,
+  // sempre 1 sem `ownSpeed`: trocar a da leitura reaproveita o que está pronto.
   const cache = new Map<string, Promise<Promise<SynthChunk>[]>>();
 
-  function synthesized(key: string, args: SpeakArgs, text: string): Promise<Promise<SynthChunk>[]> {
+  function synthesized(key: string, args: SpeakArgs, text: string, speed: number): Promise<Promise<SynthChunk>[]> {
     let p = cache.get(key);
     if (!p) {
-      const made = synth(text, args.lang, args.voice, args.speed);
+      const made = synth(text, args.lang, args.voice, speed);
       cache.set(key, made);
       // Falha da frase ou de um trecho não fica guardada: a próxima tentativa sintetiza de novo. Isto também dá destino
       // às falhas das antecipadas, que ninguém espera.
@@ -63,22 +70,30 @@ export function createPlayback(synth: Synth, emit: (id: number, event: SpeechEve
     run = null;
   }
 
-  async function speak(args: SpeakArgs) {
-    halt();
-    const mine: Run = (run = { id: args.id, sources: [] });
+  /** Cria o contexto, se falta, e pede para ele tocar. */
+  function unlock(): AudioContext {
     if (!ctx) {
       ctx = new AudioContext();
       gain = ctx.createGain();
       gain.connect(ctx.destination);
     }
+    void ctx.resume();
+    return ctx;
+  }
+
+  async function speak(args: SpeakArgs) {
+    halt();
+    const mine: Run = (run = { id: args.id, sources: [] });
     held = false;
-    void ctx.resume(); // falar de novo depois de uma pausa tira o contexto do estado suspenso
+    const c = unlock(); // falar de novo depois de uma pausa tira o contexto do estado suspenso
     gain!.gain.value = args.volume;
 
     // A frase entra primeiro na fila do pool; as antecipadas vêm depois.
-    const keyOf = (text: string) => `${args.voice}|${args.speed}|${args.lang}|${text}`;
+    const synthSpeed = ownSpeed ? args.speed : 1;
+    const factor = args.speed / synthSpeed;
+    const keyOf = (text: string) => `${args.voice}|${synthSpeed}|${args.lang}|${text}`;
     const wanted = [args.text, ...args.next];
-    const jobs = wanted.map((text) => synthesized(keyOf(text), args, text));
+    const jobs = wanted.map((text) => synthesized(keyOf(text), args, text, synthSpeed));
     for (const k of [...cache.keys()]) if (!wanted.some((t) => keyOf(t) === k)) cache.delete(k);
     for (const j of jobs.slice(1)) j.catch(() => {}); // uma antecipada que falha é sintetizada de novo na vez dela
 
@@ -98,11 +113,10 @@ export function createPlayback(synth: Synth, emit: (id: number, event: SpeechEve
       return;
     }
     if (run !== mine) return;
-    trace?.(`${args.id}: primeiro trecho sintetizado, contexto ${ctx.state}`);
+    trace?.(`${args.id}: primeiro trecho sintetizado, contexto ${c.state}`);
 
     // Sem gesto na página, o Chrome cria o contexto suspenso e o relógio não anda: sem isto a frase nunca começaria
     // e o leitor, que só arma o vigia depois do `start`, ficaria parado sem aviso.
-    const c = ctx;
     if (!held && c.state !== 'running') {
       const unlocked = await Promise.race([
         c.resume().then(() => true, () => false),
@@ -131,23 +145,30 @@ export function createPlayback(synth: Synth, emit: (id: number, event: SpeechEve
     }
 
     let cursor = t0;
+    const stretch = createStretch(first.sampleRate, factor);
+    let heard = 0; // segundos da frase, a 1×, nos trechos já agendados
+    let played = 0; // segundos tocados deles
     /** Agenda o trecho logo depois do anterior, ou agora, se ele chegou depois que o anterior acabou. */
-    const schedule = (chunk: SynthChunk) => {
+    const schedule = (chunk: SynthChunk, final: boolean) => {
+      const audio = stretch(chunk.audio, final);
       const at = Math.max(cursor, c.currentTime + LEAD_S);
-      const length = chunk.audio.length + (args.paragraphEnd ? Math.round((chunk.pad ?? 0) * chunk.sampleRate) : 0);
+      const pad = args.paragraphEnd ? Math.round(((chunk.pad ?? 0) / factor) * chunk.sampleRate) : 0;
+      const length = Math.max(1, audio.length + pad); // um trecho curtinho pode ficar todo para o seguinte
       const buffer = c.createBuffer(1, length, chunk.sampleRate);
-      buffer.getChannelData(0).set(chunk.audio);
+      buffer.getChannelData(0).set(audio);
       const source = c.createBufferSource();
       source.buffer = buffer;
       source.connect(gain!);
       source.start(at);
       mine.sources.push(source);
-      for (const e of chunk.events) timeline.push({ at: at + e.at, event: e.event });
+      for (const e of chunk.events) timeline.push({ at: at + (heard + e.at) / factor - played, event: e.event });
+      heard += chunk.audio.length / chunk.sampleRate;
+      played += audio.length / chunk.sampleRate;
       const seconds = length / chunk.sampleRate;
       cursor = at + seconds;
       return source;
     };
-    let last = schedule(first);
+    let last = schedule(first, parts.length === 1);
     trace?.(`${args.id}: primeiro trecho agendado em ${t0.toFixed(2)} s`);
     mine.timer = setInterval(() => flush(c.currentTime), TICK_MS);
     // Pelo índice, e não por uma cópia: num modelo em fluxo (gepard) a lista cresce enquanto a frase toca, e cada
@@ -162,7 +183,7 @@ export function createPlayback(synth: Synth, emit: (id: number, event: SpeechEve
         return;
       }
       if (run !== mine) return;
-      last = schedule(chunk);
+      last = schedule(chunk, i === parts.length - 1);
     }
     trace?.(`${args.id}: ${mine.sources.length} trecho(s) agendado(s)`);
     last.onended = () => {
@@ -188,5 +209,7 @@ export function createPlayback(synth: Synth, emit: (id: number, event: SpeechEve
       void ctx?.resume();
     },
     stop: halt,
+    /** Libera o áudio; chamado durante um clique na página. No meio de uma pausa, não mexe. */
+    unlock: () => void (held || unlock()),
   };
 }
