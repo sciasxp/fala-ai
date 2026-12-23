@@ -359,7 +359,7 @@
     "message": "Con una clave de OpenRouter, Fala Aí también lee con voces de IA en la nube. Resaltan la frase, no cada palabra."
   },
   "optionsPrivacy": {
-    "message": "Con una voz en línea, el texto leído va a OpenRouter y al fabricante del modelo, y el uso se cobra en tu cuenta de OpenRouter. Las voces del sistema y las naturales siguen en tu computadora."
+    "message": "Con una voz en línea, el texto leído va a OpenRouter y al fabricante del modelo (Microsoft, Google, Fish Audio o HeyGen), y el uso se cobra en tu cuenta de OpenRouter. Las voces del sistema y las naturales siguen en tu computadora."
   },
   "optionsKey": {
     "message": "Clave de OpenRouter"
@@ -382,7 +382,7 @@
     "message": "gratis"
   },
   "optionsSave": {
-    "message": "Guardar clave"
+    "message": "Aceptar y guardar clave"
   },
   "optionsRemove": {
     "message": "Quitar clave"
@@ -396,6 +396,24 @@
   "optionsEmpty": {
     "message": "Pega la clave antes de guardar."
   },
+  "optionsBadKey": {
+    "message": "Esta no parece una clave de OpenRouter: empieza con sk-or-. Cópiala de nuevo y pégala aquí."
+  },
+  "optionsFailed": {
+    "message": "El navegador no guardó el cambio. Inténtalo de nuevo; si continúa, recarga la página."
+  },
+  "optionsReadFailed": {
+    "message": "El navegador no abrió los datos guardados. Recarga la página."
+  },
+  "optionsRemoveConfirm": {
+    "message": "¿Quitar la clave? Las voces en línea salen del reproductor, y para volver a usarlas tendrás que pegar una clave."
+  },
+  "optionsCancel": {
+    "message": "Cancelar"
+  },
+  "spendClearFailed": {
+    "message": "El historial no se borró. Inténtalo de nuevo; si continúa, recarga la página."
+  },
   "spendTitle": {
     "message": "Gastos en voces en línea"
   },
@@ -408,10 +426,10 @@
     }
   },
   "spendNote": {
-    "message": "Cada frase entra con el precio de lista del modelo y, segundos después, con lo que cobró OpenRouter; ≈ marca lo que todavía es una estimación. El historial queda solo en este navegador."
+    "message": "Cada frase entra con el precio de lista del modelo y, segundos después, con lo que cobró OpenRouter; ≈ marca lo que todavía es una estimación. El historial queda solo en este navegador."
   },
   "spendEmpty": {
-    "message": "Todavía no hay gastos."
+    "message": "Todavía no hay gastos. Cada página leída con una voz en línea aparece aquí."
   },
   "spendDate": {
     "message": "Fecha"

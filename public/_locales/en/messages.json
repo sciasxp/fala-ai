@@ -359,7 +359,7 @@
     "message": "With an OpenRouter key, Fala Aí can also read with cloud AI voices. They highlight the sentence, not each word."
   },
   "optionsPrivacy": {
-    "message": "With an online voice, the text being read goes to OpenRouter and to the model maker, and usage is billed to your OpenRouter account. System and natural voices stay on your computer."
+    "message": "With an online voice, the text being read goes to OpenRouter and to the model maker (Microsoft, Google, Fish Audio or HeyGen), and usage is billed to your OpenRouter account. System and natural voices stay on your computer."
   },
   "optionsKey": {
     "message": "OpenRouter key"
@@ -382,7 +382,7 @@
     "message": "free"
   },
   "optionsSave": {
-    "message": "Save key"
+    "message": "Agree and save key"
   },
   "optionsRemove": {
     "message": "Remove key"
@@ -396,6 +396,24 @@
   "optionsEmpty": {
     "message": "Paste the key before saving."
   },
+  "optionsBadKey": {
+    "message": "This doesn’t look like an OpenRouter key: they start with sk-or-. Copy it again and paste it here."
+  },
+  "optionsFailed": {
+    "message": "The browser didn’t save the change. Try again; if it keeps happening, reload the page."
+  },
+  "optionsReadFailed": {
+    "message": "The browser couldn’t open the saved data. Reload the page."
+  },
+  "optionsRemoveConfirm": {
+    "message": "Remove the key? Online voices leave the player, and you’ll need to paste a key to use them again."
+  },
+  "optionsCancel": {
+    "message": "Cancel"
+  },
+  "spendClearFailed": {
+    "message": "The history wasn’t cleared. Try again; if it keeps happening, reload the page."
+  },
   "spendTitle": {
     "message": "Online voice spending"
   },
@@ -408,10 +426,10 @@
     }
   },
   "spendNote": {
-    "message": "Each sentence is counted at the model's list price and, seconds later, at what OpenRouter charged; ≈ marks what is still an estimate. The history stays in this browser only."
+    "message": "Each sentence is counted at the model’s list price and, seconds later, at what OpenRouter charged; ≈ marks what is still an estimate. The history stays in this browser only."
   },
   "spendEmpty": {
-    "message": "No spending yet."
+    "message": "No spending yet. Each page read with an online voice shows up here."
   },
   "spendDate": {
     "message": "Date"

@@ -33,9 +33,9 @@ export const onlineSettingsChanged = (changed: Iterable<string>) => [...changed]
 export function createOnlineSettings(storage: SettingsStorage) {
   return {
     read: async (): Promise<OnlineSettings> => asOnlineSettings(await storage.get({ [KEY]: '', [MODEL]: DEFAULT_ONLINE_MODEL })),
-    /** Guarda a chave (sem espaços nas pontas) junto com o modelo da tela. */
-    saveKey: async (key: string, model: string) => {
-      await storage.set({ [KEY]: key.trim(), [MODEL]: onlineModel(model).id });
+    /** Guarda a chave (sem espaços nas pontas) junto com o modelo da tela; sem `model`, o guardado fica como está. */
+    saveKey: async (key: string, model?: string) => {
+      await storage.set({ [KEY]: key.trim(), ...(model !== undefined && { [MODEL]: onlineModel(model).id }) });
     },
     removeKey: async () => {
       await storage.remove(KEY);
