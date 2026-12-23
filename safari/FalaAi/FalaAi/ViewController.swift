@@ -25,18 +25,30 @@ class ViewController: NSViewController, WKNavigationDelegate, WKScriptMessageHan
         self.webView.loadFileURL(Bundle.main.url(forResource: "Main", withExtension: "html")!, allowingReadAccessTo: Bundle.main.resourceURL!)
     }
 
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        view.window?.makeFirstResponder(webView) // para o Return chegar à tela
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        showState()
+        // A pessoa pode ativar a extensão no Safari com o app aberto e voltar.
+        NotificationCenter.default.addObserver(self, selector: #selector(showState), name: NSApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    @objc private func showState() {
         SFSafariExtensionManager.getStateOfSafariExtension(withIdentifier: extensionBundleIdentifier) { (state, error) in
             guard let state = state, error == nil else {
-                // Insert code to inform the user that something went wrong.
+                // Sem resposta do Safari, a tela volta à instrução neutra.
+                DispatchQueue.main.async { self.webView.evaluateJavaScript("show(null)") }
                 return
             }
 
             DispatchQueue.main.async {
                 if #available(macOS 13, *) {
-                    webView.evaluateJavaScript("show(\(state.isEnabled), true)")
+                    self.webView.evaluateJavaScript("show(\(state.isEnabled), true)")
                 } else {
-                    webView.evaluateJavaScript("show(\(state.isEnabled), false)")
+                    self.webView.evaluateJavaScript("show(\(state.isEnabled), false)")
                 }
             }
         }
@@ -47,8 +59,19 @@ class ViewController: NSViewController, WKNavigationDelegate, WKScriptMessageHan
             return;
         }
 
+        openSafariSettings(nil)
+    }
+
+    /// O botão da tela e o item de menu (⌘,).
+    @IBAction func openSafariSettings(_ sender: Any?) {
+        webView.evaluateJavaScript("clearAlert()")
         SFSafariApplication.showPreferencesForExtension(withIdentifier: extensionBundleIdentifier) { error in
             DispatchQueue.main.async {
+                if let error {
+                    let notFound = (error as NSError).code == SFErrorCode.noExtensionFound.rawValue
+                    self.webView.evaluateJavaScript("showOpenFailed(\(notFound))")
+                    return
+                }
                 NSApplication.shared.terminate(nil)
             }
         }

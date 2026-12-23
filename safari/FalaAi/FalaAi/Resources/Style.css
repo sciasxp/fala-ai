@@ -4,78 +4,92 @@
     cursor: default;
 }
 
-/* Cores do DESIGN.md: tinta-caneta, papel, grafite e âmbar da palavra. */
+/* Cores da A Fita (DESIGN.md › Identity), cópia de lib/tokens.ts: o app não passa pelo build da extensão. */
 :root {
     color-scheme: light dark;
 
-    --spacing: 20px;
-    --ink: #1F2A44;
-    --muted: #6E7A94;
-    --surface: #EEF1F7;
-    --amber: #FF9F1C;
+    --fita: #F7F3E8;
+    --fita-2: #EBE5D3;
+    --fita-3: #DDD5BF;
+    --tinta: #1C1A16;
+    --apoio: #5C584C;
+    --linha: #8A8470;
+    --erro: #A8321C;
+
+    --serifa: ui-serif, "Iowan Old Style", Palatino, Georgia, serif;
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --ink: #EEF1F7;
-        --muted: #A9B3C7;
-        --surface: #2C3858;
+        --fita: #1E1C17;
+        --fita-2: #2A2721;
+        --fita-3: #38342C;
+        --tinta: #F2EEE2;
+        --apoio: #B3AE9F;
+        --linha: #7F7A6B;
+        --erro: #FF9E86;
     }
 }
 
-html {
-    height: 100%;
-}
-
 body {
+    box-sizing: border-box;
     display: flex;
     align-items: center;
-    justify-content: center;
     flex-direction: column;
 
-    gap: calc(var(--spacing) * .7);
-    margin: 0 calc(var(--spacing) * 2);
-    height: 100%;
+    margin: 0;
+    padding: 64px 40px 16px;
+    min-height: 100vh;
 
     font: -apple-system-short-body;
-    color: var(--ink);
+    line-height: 1.35;
+    background: var(--fita);
+    color: var(--tinta);
     text-align: center;
 }
 
+/* Espera o estado da extensão, para a tela não trocar de texto depois de aparecer. */
+body:not(.ready) {
+    visibility: hidden;
+}
+
 h1 {
-    margin: 0;
-    font: -apple-system-title1;
-    font-weight: 700;
+    margin: 12px 0 8px;
+    font: 600 1.6923em/1.2 var(--serifa);
 }
 
 p {
     margin: 0;
-    color: var(--muted);
+}
+
+.state {
+    font: 600 1.1538em/1.3 var(--serifa);
+    text-wrap: balance;
 }
 
 ol {
-    margin: 0;
-    padding: 14px 18px 14px 36px;
-    border-radius: 12px;
-    background: var(--surface);
+    align-self: stretch;
+    margin: 24px 0;
+    padding: 16px 0 16px 24px;
+    border: solid var(--fita-3);
+    border-width: 1px 0;
     text-align: left;
-    line-height: 1.45;
 }
 
-li + li {
-    margin-top: 6px;
+li:not(:last-child) {
+    margin-bottom: 8px;
 }
 
 li::marker {
-    color: var(--amber);
-    font-weight: 700;
+    color: var(--apoio);
+    font-weight: 600;
 }
 
 body:not(.state-on, .state-off) :is(.state-on, .state-off) {
     display: none;
 }
 
-body.state-on :is(.state-off, .state-unknown) {
+body.state-on :is(.state-off, .state-unknown, .activate) {
     display: none;
 }
 
@@ -84,5 +98,32 @@ body.state-off :is(.state-on, .state-unknown) {
 }
 
 button {
-    font-size: 1em;
+    padding: 8px 16px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--tinta);
+    background: var(--fita-2);
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+}
+
+button:is(:hover, :active) {
+    background: var(--fita-3);
+}
+
+button:active {
+    border-color: var(--tinta);
+}
+
+:focus-visible {
+    outline: 2px solid var(--tinta);
+    outline-offset: 2px;
+}
+
+/* Duas linhas reservadas: o aviso aparece sem mover o resto. */
+[role="alert"] {
+    margin-top: 12px;
+    min-height: 2.7em;
+    white-space: pre-line; /* o caminho dos menus fica numa linha só */
+    color: var(--erro);
 }

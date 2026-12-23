@@ -4,7 +4,7 @@
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
 
-    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
 
     <link rel="stylesheet" href="../Style.css">
     <script src="../Script.js" defer></script>
@@ -12,14 +12,15 @@
 <body>
     <img src="../Icon.png" width="112" height="112" alt="">
     <h1>Fala Aí</h1>
-    <p class="state-unknown" data-t="unknown"></p>
-    <p class="state-on" data-t="on"></p>
-    <p class="state-off" data-t="off"></p>
+    <p class="state state-unknown" data-t="unknown"></p>
+    <p class="state state-on" data-t="on"></p>
+    <p class="state state-off" data-t="off"></p>
     <ol>
-        <li data-t="step1"></li>
+        <li class="activate" data-t="step1"></li>
         <li data-t="step2"></li>
         <li data-t="step3"></li>
     </ol>
     <button class="open-preferences" data-t="button"></button>
+    <p role="alert"></p>
 </body>
 </html>

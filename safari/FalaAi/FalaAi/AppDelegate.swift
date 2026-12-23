@@ -14,19 +14,25 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private static let menuTitles: [String: [String: String]] = [
         "es": [
             "Sobre o Fala Aí": "Acerca de Fala Aí",
+            "Encerrar e abrir os Ajustes do Safari…": "Salir y abrir los Ajustes de Safari…",
             "Ocultar Fala Aí": "Ocultar Fala Aí",
             "Ocultar Outros": "Ocultar otros",
             "Mostrar Tudo": "Mostrar todo",
             "Encerrar Fala Aí": "Salir de Fala Aí",
+            "Arquivo": "Archivo",
+            "Fechar Janela": "Cerrar ventana",
             "Ajuda": "Ayuda",
             "Ajuda do Fala Aí": "Ayuda de Fala Aí",
         ],
         "en": [
             "Sobre o Fala Aí": "About Fala Aí",
+            "Encerrar e abrir os Ajustes do Safari…": "Quit and Open Safari Settings…",
             "Ocultar Fala Aí": "Hide Fala Aí",
             "Ocultar Outros": "Hide Others",
             "Mostrar Tudo": "Show All",
             "Encerrar Fala Aí": "Quit Fala Aí",
+            "Arquivo": "File",
+            "Fechar Janela": "Close Window",
             "Ajuda": "Help",
             "Ajuda do Fala Aí": "Fala Aí Help",
         ],
@@ -44,6 +50,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             if let title = titles[item.title] { item.title = title }
             if let submenu = item.submenu { translate(submenu, with: titles) }
         }
+    }
+
+    @IBAction func openSupport(_ sender: Any?) {
+        NSWorkspace.shared.open(URL(string: "https://sciasxp.github.io/fala-ai/suporte")!)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

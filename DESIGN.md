@@ -338,7 +338,7 @@ A voz continua a de hoje, em pt-BR: estado curto na pílula ("Sem texto", até 2
 
 ### Migração
 
-Concluída em 2026-12-15, na ordem do relatório (`report.html`): papéis em `lib/tokens.ts` (`FITA_TOKENS`, `FITA_TOKENS_DARK`, `FITA_DESTAQUE`), cor do player e das opções, destaque em `lib/highlight-style.ts`, serifa, raios e movimento, página de opções em `color-scheme: light dark`, selo `#A8321C` em `entrypoints/background/index.ts`, `assets/icon.svg` e o promo da loja, e por fim a remoção dos valores antigos (`COLOR_TOKENS`, `COLOR`) e a reescrita deste arquivo. Fica de fora o app contêiner do Safari (`safari/FalaAi/FalaAi/Resources/Style.css`), ainda na paleta antiga.
+Concluída em 2026-12-15, na ordem do relatório (`report.html`): papéis em `lib/tokens.ts` (`FITA_TOKENS`, `FITA_TOKENS_DARK`, `FITA_DESTAQUE`), cor do player e das opções, destaque em `lib/highlight-style.ts`, serifa, raios e movimento, página de opções em `color-scheme: light dark`, selo `#A8321C` em `entrypoints/background/index.ts`, `assets/icon.svg` e o promo da loja, e por fim a remoção dos valores antigos (`COLOR_TOKENS`, `COLOR`) e a reescrita deste arquivo. O app contêiner do Safari (`safari/FalaAi/FalaAi/Resources/Style.css`) entrou em 2026-12-23, com os valores copiados de `lib/tokens.ts`, porque não passa pelo build da extensão.
 
 ## Waivers
 
@@ -348,3 +348,4 @@ Gates de estilo (Reflex) que o Craft UI dispensou nesta superfície, com o motiv
 |---|---|---|---|
 | R13 | Player › fim da leitura | a passada única de 0,9s do anel (Tinta para Verde) é o fecho de uma leitura de minutos, roda uma vez e some com menos movimento | 2026-12-14 |
 | R17 | Player (STYLE) | a geometria é fixa em px pelos componentes (fita 64, anel 56, play 44, ícone 32) e o ritmo de 4, 8, 12 e 16 está escrito em 27 pontos de uma folha só; não há tokens de espaçamento no CSS a que ligar | 2026-12-14 |
+| R17 | App do Safari › janela única | uma folha só (`Style.css`) com valores de 8, 12, 16, 24, 40 e 64px usados uma ou duas vezes cada; não há tokens de espaçamento no CSS a que ligar | 2026-12-23 |

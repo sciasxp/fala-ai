@@ -31,6 +31,7 @@
         },
         { "path": "Assets.xcassets", "target-membership": [ "FalaAi/resources" ] },
         { "path": "Info.plist" },
+        { "path": "InfoPlist.strings", "target-membership": [ "FalaAi/resources" ] },
         {
           "kind": "group",
           "path": "Resources",

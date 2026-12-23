@@ -1,0 +1,2 @@
+/* Nome na barra de menus: o Xcode grava CFBundleName com o nome do target. */
+CFBundleName = "Fala Aí";

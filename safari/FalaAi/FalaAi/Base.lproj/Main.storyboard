@@ -23,6 +23,12 @@
                                             </connections>
                                         </menuItem>
                                         <menuItem isSeparatorItem="YES" id="VOq-y0-SEH"/>
+                                        <menuItem title="Encerrar e abrir os Ajustes do Safari…" keyEquivalent="," id="Sfr-Aj-001">
+                                            <connections>
+                                                <action selector="openSafariSettings:" target="Ady-hI-5gd" id="Sfr-Aj-002"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem isSeparatorItem="YES" id="Sfr-Aj-003"/>
                                         <menuItem title="Ocultar Fala Aí" keyEquivalent="h" id="Olw-nP-bQN">
                                             <connections>
                                                 <action selector="hide:" target="Ady-hI-5gd" id="PnN-Uc-m68"/>
@@ -49,13 +55,25 @@
                                     </items>
                                 </menu>
                             </menuItem>
+                            <menuItem title="Arquivo" id="Arq-Me-001">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <menu key="submenu" title="Arquivo" id="Arq-Me-002">
+                                    <items>
+                                        <menuItem title="Fechar Janela" keyEquivalent="w" id="Arq-Me-003">
+                                            <connections>
+                                                <action selector="performClose:" target="Ady-hI-5gd" id="Arq-Me-004"/>
+                                            </connections>
+                                        </menuItem>
+                                    </items>
+                                </menu>
+                            </menuItem>
                             <menuItem title="Ajuda" id="wpr-3q-Mcd">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <menu key="submenu" title="Ajuda" systemMenu="help" id="F2S-fz-NVQ">
                                     <items>
                                         <menuItem title="Ajuda do Fala Aí" keyEquivalent="?" id="FKE-Sm-Kum">
                                             <connections>
-                                                <action selector="showHelp:" target="Ady-hI-5gd" id="y7X-2Q-9no"/>
+                                                <action selector="openSupport:" target="Ady-hI-5gd" id="y7X-2Q-9no"/>
                                             </connections>
                                         </menuItem>
                                     </items>
