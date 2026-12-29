@@ -4,7 +4,7 @@
 import { browser } from 'wxt/browser';
 import { detectLang } from './detect-lang';
 import { buildDoc, offsetAt, pickRoot, rangeFor, spanOfRange, type ReadableDoc } from './extract';
-import type { BackgroundMessage, ContentMessage, SelectionMode, SpeechEvent } from './messages';
+import type { BackgroundMessage, ContentMessage, SelectionMode, SpeechEvent, VoiceInfo } from './messages';
 import { createNarration } from './narration';
 import { browserLink, macPageLink } from './engine-link';
 import { createCard } from './card';
@@ -22,14 +22,38 @@ import { scrollsPage } from './viewport';
 import { createPlayer, READING_DEFAULTS, type PlayerLayout, type PlayerView, type ReadingPrefs } from './player';
 import { clipSpans, lastAtOrBefore, paragraphEnds } from './text';
 import { toneOfText, type Tone } from './tone';
+import { createWebSpeechEngine, webVoices } from './web-speech';
 
 const send = (msg: BackgroundMessage) => browser.runtime.sendMessage(msg);
 
-/** As vozes do sistema: o chrome.tts ou, no Safari, o app da extensão, que sintetiza para a página tocar. */
-const systemEngine = (onEvent: (id: number, e: SpeechEvent) => void): SpeechEngine =>
-  import.meta.env.BROWSER === 'safari'
-    ? { ...createNeuralEngine(onEvent, macPageLink()), slowStart: false } // sem modelo para abrir: responde em menos de 1 s
-    : createTtsEngine(onEvent);
+/**
+ * As vozes do sistema: o chrome.tts, o app da extensão no Safari (que sintetiza para a página tocar) ou, onde o
+ * background diz não ter chrome.tts (Orion), o speechSynthesis da página. A lista de vozes é pedida antes da 1ª fala.
+ */
+function systemSpeech(onEvent: (id: number, e: SpeechEvent) => void): { engine: SpeechEngine; voices(): Promise<VoiceInfo[]> } {
+  if (import.meta.env.BROWSER === 'safari') {
+    // Sem modelo para abrir: responde em menos de 1 s.
+    return { engine: { ...createNeuralEngine(onEvent, macPageLink()), slowStart: false }, voices: () => send({ type: 'voices' }) };
+  }
+  let current = createTtsEngine(onEvent);
+  let web = false;
+  return {
+    engine: {
+      slowStart: false,
+      speak: (req) => current.speak(req),
+      pause: () => current.pause(),
+      resume: () => current.resume(),
+      stop: () => current.stop(),
+    },
+    async voices() {
+      const listed: VoiceInfo[] | null = await send({ type: 'voices' });
+      if (listed !== null) return listed;
+      if (!web) current = createWebSpeechEngine(onEvent);
+      web = true;
+      return webVoices();
+    },
+  };
+}
 
 export function startReader(): void {
   // Nome próprio: no Zigzag o marcador `__falaAi` do spike apareceu para esta extensão.
@@ -80,8 +104,9 @@ export function startReader(): void {
     st.cost = usd;
     render();
   }
+  const system = systemSpeech((id, e) => narration.speechEvent(id, e));
   const narration = createNarration({
-    tts: systemEngine((id, e) => narration.speechEvent(id, e)),
+    tts: system.engine,
     neural,
     onSentence(i) {
       hlSentence.clear();
@@ -116,7 +141,7 @@ export function startReader(): void {
       set: (items) => void browser.storage.local.set(items),
       remove: (key) => void browser.storage.local.remove(key),
     },
-    systemVoices: () => send({ type: 'voices' }),
+    systemVoices: system.voices,
     download: (model, l, onProgress) => neural.download(model, l, onProgress),
     onChange: () => render(),
     narration,

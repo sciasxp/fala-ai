@@ -15,9 +15,10 @@ const MENU: Record<string, SelectionMode> = { 'read-selection': 'only', 'read-fr
 
 /**
  * O motor neural roda num offscreen document onde a API existe (Chrome e Zigzag): o iframe na página só toca depois
- * de um clique, e o offscreen toca sem gesto. O Safari não tem a API e fica com o iframe.
+ * de um clique, e o offscreen toca sem gesto. O Safari não tem a API e fica com o iframe. O Orion tem a API, mas o
+ * documento dele não toca áudio: ele é reconhecido pela falta do chrome.tts e fica com o iframe também.
  */
-const hasOffscreen = () => typeof chrome !== 'undefined' && typeof chrome.offscreen?.createDocument === 'function';
+const hasOffscreen = () => typeof chrome !== 'undefined' && !!chrome.tts && typeof chrome.offscreen?.createDocument === 'function';
 let creatingOffscreen: Promise<void> | null = null;
 
 /** Uma mensagem ao app do Safari (SafariWebExtensionHandler). O Safari ignora o nome do destino. */
@@ -162,6 +163,11 @@ export default defineBackground(() => {
             sendResponse([]);
           });
           return true;
+        }
+        // Sem chrome.tts (Orion), `null` manda o leitor usar o speechSynthesis da página (lib/web-speech.ts).
+        if (!browser.tts) {
+          sendResponse(null);
+          return;
         }
         void voice.voices().then(sendResponse, () => sendResponse([]));
         return true; // resposta assíncrona
