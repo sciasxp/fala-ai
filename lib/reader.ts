@@ -9,6 +9,7 @@ import { createNarration } from './narration';
 import { browserLink, macPageLink } from './engine-link';
 import { createCard } from './card';
 import { createNeuralEngine } from './neural-engine';
+import { storedModels } from './neural/downloaded-models';
 import { isOnlineVoice } from './online/catalog';
 import { onlineProblem } from './online/openrouter';
 import { onlineSettingsChanged } from './online/settings';
@@ -144,6 +145,7 @@ export function startReader(): void {
     systemVoices: system.voices,
     download: (model, l, onProgress) => neural.download(model, l, onProgress),
     onChange: () => render(),
+    register: (model) => send({ type: 'model-downloaded', model }),
     narration,
     lang: () => lang,
   }, location.hostname);
@@ -157,7 +159,7 @@ export function startReader(): void {
       word: (name) => t('voiceGroupWord', name),
       sentence: (name) => t('voiceGroupSentence', name),
       online: () => t('voiceGroupOnline'),
-    });
+    }, selected);
     player?.setVoices(groups, selected);
   }
 
@@ -450,6 +452,15 @@ export function startReader(): void {
       });
     }
   }
+
+  // Um modelo baixado em outra aba vale nesta sem recarregar, sem trocar a voz nem mexer na leitura. O aviso é ligado
+  // já na injeção, porque o modelo pode chegar com as vozes ainda carregando.
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !library.addModels(storedModels({ neuralModels: changes.neuralModels?.newValue }))) return;
+    if (st.loading) return; // o fim da carga das vozes desenha
+    showVoices();
+    render();
+  });
 
   browser.runtime.onMessage.addListener((msg: ContentMessage) => {
     if (msg.type === 'toggle') void toggle();

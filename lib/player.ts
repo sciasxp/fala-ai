@@ -905,22 +905,26 @@ export function createPlayer(
 
     // Voz natural nos Ajustes. Pronta, ela é anunciada uma vez; o anúncio de estado seguinte não a repete.
     const d = s.download;
-    natural.hidden = !downloading && !d.offers.length;
     naturalText.textContent = d.phase === 'downloading' ? t('naturalProgress', fmtPct(d.pct))
       : d.phase === 'failed' ? t('naturalFailedShort') : t('naturalOffer');
     const offers = d.offers.map((o) => `${o.model}:${o.bytes}`).join(',');
     if (offers !== naturalOffers) {
       naturalOffers = offers;
+      // A oferta muda com o foco num botão quando um modelo chega de outra aba.
+      const focused = [...naturalBtns.querySelectorAll('button')].find((b) => b === root.activeElement);
       naturalBtns.replaceChildren(...d.offers.map((o, i) => {
         const langs = t(o.model === 'kitten' ? 'naturalModelKitten' : 'naturalModelKokoro');
         // Com dois para escolher, o primeiro é o padrão do idioma: ele fala a língua da página, então "Recomendada" basta.
         const recommended = i === 0 && d.offers.length > 1;
-        const b = h('button', { type: 'button', textContent: `${recommended ? t('naturalRecommended') : langs} · ${sizeOf(o.bytes)}` });
+        const b = h('button', { type: 'button', value: o.model, textContent: `${recommended ? t('naturalRecommended') : langs} · ${sizeOf(o.bytes)}` });
         b.setAttribute('aria-label', t(recommended ? 'naturalDownloadRecommended' : 'naturalDownloadLabel', langs, sizeOf(o.bytes)));
         b.onclick = () => actions.downloadNeural(o.model);
         return b;
       }));
+      // Na mesma oferta, se ela continua; se sumiu, no seletor de voz.
+      if (focused) ([...naturalBtns.querySelectorAll('button')].find((b) => b.value === focused.value) ?? voice).focus();
     }
+    natural.hidden = !downloading && !d.offers.length; // depois de o foco sair dos botões
     // Os botões somem durante o download: o foco, se estava num deles, vai para o seletor de voz em vez de se perder.
     if (downloading && naturalBtns.contains(root.activeElement)) voice.focus();
     naturalBtns.hidden = downloading;

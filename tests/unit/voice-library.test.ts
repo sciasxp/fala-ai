@@ -1,14 +1,32 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VoiceInfo } from '../../lib/messages';
 import { NEURAL_VOICES, type ModelId } from '../../lib/neural/catalog';
+import { createModelKeeper } from '../../lib/neural/downloaded-models';
 import { onlineVoiceName } from '../../lib/online/catalog';
 import { createVoiceLibrary } from '../../lib/voice-library';
 
 const voice = (voiceName: string, lang: string): VoiceInfo => ({ voiceName, lang, remote: false, eventTypes: ['word'] });
 const SYSTEM = [voice('Luciana', 'pt-BR'), voice('Samantha', 'en-US'), voice('Monica', 'es-ES')];
 
-function setup(opts: { prefs?: Record<string, unknown>; lang?: string; system?: VoiceInfo[]; voice?: string } = {}) {
-  const stored: Record<string, unknown> = { ...opts.prefs };
+/** Um `storage.local` com o guardião de modelos do background, comuns às abas que o recebem. */
+function storageArea(prefs: Record<string, unknown> = {}) {
+  const stored: Record<string, unknown> = { ...prefs };
+  const keeper = createModelKeeper({
+    load: async () => ({ ...stored }),
+    save: async (items) => void Object.assign(stored, items),
+  });
+  return { stored, keeper };
+}
+
+/** Deixa o que ficou na fila do guardião ser gravado. */
+const flush = () => new Promise<void>((r) => setTimeout(r));
+
+function setup(opts: {
+  prefs?: Record<string, unknown>; lang?: string; system?: VoiceInfo[]; voice?: string;
+  area?: ReturnType<typeof storageArea>; register?: (model: ModelId) => Promise<unknown>;
+} = {}) {
+  const area = opts.area ?? storageArea(opts.prefs);
+  const { stored } = area;
   const removed: string[] = [];
   const downloads: { model: ModelId; resolve(): void; reject(e: Error): void; progress(p: number): void }[] = [];
   const changes = { n: 0 };
@@ -36,6 +54,7 @@ function setup(opts: { prefs?: Record<string, unknown>; lang?: string; system?: 
       downloads.push({ model, resolve, reject, progress: onProgress });
     }),
     onChange: () => void changes.n++,
+    register: opts.register ?? area.keeper.register,
     narration,
     lang: () => page.lang,
   }, 'exemplo.com');
@@ -200,6 +219,7 @@ describe('biblioteca: download', () => {
     t.downloads[0]!.resolve();
     expect(await done).toBe('ok');
     expect(t.library.state).toMatchObject({ download: 'ready', downloadModel: null, models: ['kitten'] });
+    await flush(); // quem grava é o background
     expect(t.stored).toMatchObject({ neuralModel: 'ready', neuralModels: ['kitten'] });
     expect(t.changes.n).toBeGreaterThanOrEqual(2);
   });
@@ -341,6 +361,126 @@ describe('biblioteca: escolha de voz', () => {
     t.downloads[0]!.reject(new Error('sem rede'));
     expect(await done).toBe('failed-first');
     expect(t.switched).toEqual([]);
+  });
+});
+
+describe('biblioteca: modelo baixado em outra aba', () => {
+  async function open(opts: Parameters<typeof setup>[0] = {}) {
+    const t = setup(opts);
+    await t.library.loadPrefs();
+    await t.library.loadVoices();
+    return t;
+  }
+
+  it('o download de uma aba desatualizada não apaga o modelo baixado pela outra', async () => {
+    const area = storageArea();
+    const a = await open({ area });
+    const b = await open({ area });
+    const first = a.library.download('kitten');
+    a.downloads[0]!.resolve();
+    await first;
+    await flush();
+    const second = b.library.download('kokoro');
+    b.downloads[0]!.resolve();
+    await second;
+    await flush();
+    expect(area.stored.neuralModels).toEqual(['kitten', 'kokoro']);
+  });
+
+  it('downloads de duas abas que terminam juntos ficam os dois registrados', async () => {
+    const area = storageArea();
+    const a = await open({ area });
+    const b = await open({ area });
+    const both = [a.library.download('kitten'), b.library.download('kokoro')];
+    a.downloads[0]!.resolve();
+    b.downloads[0]!.resolve();
+    await Promise.all(both);
+    await flush();
+    expect(area.stored.neuralModels).toEqual(['kitten', 'kokoro']);
+  });
+
+  it('o registro que falha não derruba o download: o modelo já está no cache', async () => {
+    const t = await open({ register: async () => { throw new Error('sem background'); } });
+    const done = t.library.download('kitten');
+    t.downloads[0]!.resolve();
+    expect(await done).toBe('ok');
+    await flush();
+    expect(t.library.state).toMatchObject({ download: 'ready', models: ['kitten'] });
+    expect(console.warn).toHaveBeenCalledWith('Fala Aí: registro da voz natural', expect.any(Error));
+  });
+
+  it('a chegada libera as vozes e tira a oferta, sem trocar a voz nem gravar preferência', async () => {
+    const t = await open();
+    expect(t.library.addModels(['kitten'])).toBe(true);
+    expect(t.library.state).toMatchObject({ models: ['kitten'], download: 'ready' });
+    expect(t.library.state.voices).toEqual([...SYSTEM, ...NEURAL_VOICES]);
+    expect(t.library.offers().map((o) => o.model)).toEqual(['kokoro']);
+    expect(t.switched).toEqual([]);
+    expect(t.stored).toEqual({});
+    expect(t.removed).toEqual([]);
+    expect(await t.library.choose('neural:kt_beatriz', true)).toBe('switched');
+    expect(t.downloads).toHaveLength(0);
+  });
+
+  it('o aviso só acrescenta: o que a aba já tem não sai, e o repetido não conta', async () => {
+    const t = await open({ prefs: { neuralModels: ['kokoro'] } });
+    expect(t.library.addModels(['kitten'])).toBe(true); // o registro do Kokoro ainda não chegou
+    expect(t.library.state.models).toEqual(['kokoro', 'kitten']);
+    expect(t.library.addModels([])).toBe(false); // a chave removida do storage
+    expect(t.library.addModels(['kitten'])).toBe(false);
+    expect(t.library.state.models).toEqual(['kokoro', 'kitten']);
+  });
+
+  it('na oferta com "tentar de novo", a chegada de um modelo deixa o player pronto', async () => {
+    const t = await open();
+    const done = t.library.download('kitten');
+    t.downloads[0]!.reject(new Error('sem rede'));
+    await done;
+    t.library.addModels(['kokoro']);
+    expect(t.library.state).toMatchObject({ download: 'ready', models: ['kokoro'] });
+  });
+
+  it('durante um download, a fase, a fração e o modelo ficam, e ele termina como terminaria', async () => {
+    const t = await open();
+    const done = t.library.download('kokoro');
+    t.downloads[0]!.progress(0.4);
+    t.library.addModels(['kitten']);
+    expect(t.library.state).toMatchObject({ download: 'downloading', downloadPct: 0.4, downloadModel: 'kokoro', models: ['kitten'] });
+    t.downloads[0]!.resolve();
+    expect(await done).toBe('ok');
+    expect(t.library.state).toMatchObject({ download: 'ready', downloadModel: null, models: ['kitten', 'kokoro'] });
+  });
+
+  it('o modelo que esta aba está baixando chega antes de ela terminar: não se repete', async () => {
+    const t = await open();
+    const done = t.library.download('kitten');
+    t.library.addModels(['kitten']);
+    t.downloads[0]!.resolve();
+    expect(await done).toBe('ok');
+    expect(t.library.state.models).toEqual(['kitten']);
+  });
+
+  it('falha depois da chegada de outro modelo conta como falha com modelo baixado', async () => {
+    const t = await open();
+    const done = t.library.download('kokoro');
+    t.library.addModels(['kitten']);
+    t.downloads[0]!.reject(new Error('sem rede'));
+    expect(await done).toBe('failed');
+    expect(t.library.state).toMatchObject({ download: 'ready', models: ['kitten'] });
+  });
+
+  it('modelo que chega enquanto a aba abre também vale nela', async () => {
+    const t = setup();
+    const prefs = t.library.loadPrefs();
+    t.library.addModels(['kitten']); // antes de a leitura das preferências voltar
+    await prefs;
+    const voices = t.library.loadVoices();
+    t.library.addModels(['kokoro']); // durante a carga das vozes
+    await voices;
+    expect(t.library.state).toMatchObject({ models: ['kitten', 'kokoro'], download: 'ready' });
+    expect(t.library.state.voices).toEqual([...SYSTEM, ...NEURAL_VOICES]);
+    expect(t.library.needsDownload('neural:kt_beatriz')).toBe(false);
+    expect(t.library.offers()).toEqual([]);
   });
 });
 

@@ -2,6 +2,7 @@ import { browserBus } from '@/lib/browser-bus';
 import { t } from '@/lib/i18n';
 import { macVoices } from '@/lib/mac-speech';
 import type { BackgroundMessage, ContentMessage, MacSynth, SelectionMode } from '@/lib/messages';
+import { createModelKeeper, isModelId } from '@/lib/neural/downloaded-models';
 import { relayInBackground } from '@/lib/offscreen-relay';
 import { createKeyGate } from '@/lib/online/key-gate';
 import { createOnlineSettings } from '@/lib/online/settings';
@@ -81,6 +82,11 @@ export default defineBackground(() => {
     now: () => Date.now(),
   });
   void spend.resume().catch((e: unknown) => console.warn('Fala Aí: gastos pendentes', e));
+  /** Os modelos naturais baixados: só o background grava, uma mudança por vez. */
+  const downloaded = createModelKeeper({
+    load: () => browser.storage.local.get(['neuralModel', 'neuralModels']),
+    save: (items) => browser.storage.local.set(items),
+  });
   /** Quem recebe a chave do OpenRouter: o offscreen, ou o iframe do Motor com o token que o Leitor lhe passou. */
   const gate = createKeyGate({
     extensionOrigin: location.origin,
@@ -202,6 +208,13 @@ export default defineBackground(() => {
       case 'open-options':
         void browser.runtime.openOptionsPage();
         return;
+      case 'model-downloaded':
+        if (!isModelId(msg.model)) return;
+        void downloaded.register(msg.model).then(() => sendResponse(true), (e: unknown) => {
+          console.warn('Fala Aí: registro da voz natural', e);
+          sendResponse(false);
+        });
+        return true;
       case 'online-charge':
         if (!isCharge(msg.charge) || typeof msg.reading?.id !== 'string') {
           sendResponse(null);

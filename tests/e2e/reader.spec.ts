@@ -731,6 +731,68 @@ test('idioma sem voz de qualidade: só a melhor voz e a dica de como baixar outr
   await page.close();
 });
 
+const removeModels = () => sw.evaluate(() => chrome.storage.local.remove(['neuralModel', 'neuralModels']));
+const savedVoices = () => sw.evaluate(async () => Object.fromEntries(
+  Object.entries(await chrome.storage.local.get(null)).filter(([key]) => /^(site)?voice:/i.test(key)),
+));
+
+// O modelo baixado em outra aba chega pelo storage.local; não precisa dos arquivos dele.
+test('modelo baixado em outra aba: entra no seletor e sai das ofertas, sem mexer na voz nem na leitura', async () => {
+  await sw.evaluate(() => chrome.storage.local.set({ hintAltClick: true })); // sem o cartão da dica
+  const { page, state } = await openAndToggle('artigo.html');
+  const host = page.locator('#fala-ai-host');
+  await expect.poll(async () => (await state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0);
+  await host.getByRole('button', { name: 'Ajustes' }).focus();
+  await page.keyboard.press('Enter');
+  const select = host.getByRole('combobox', { name: 'Voz' });
+  const kitten = host.getByRole('button', { name: /^Baixar a voz natural.*60 MB/ });
+  const kokoro = host.getByRole('button', { name: /^Baixar a voz natural.*86 MB/ });
+  await kokoro.focus(); // a oferta que continua: o foco fica nela
+  const before = await state();
+  const selected = await select.inputValue();
+  const saved = await savedVoices();
+  try {
+    await sw.evaluate(() => chrome.storage.local.set({ neuralModel: 'ready', neuralModels: ['kitten'] }));
+    await expect(select.locator('option[value="neural:kt_beatriz"]')).toHaveCount(1);
+    await expect(kitten).toHaveCount(0);
+    await expect(kokoro).toBeFocused();
+    await expect(select).toHaveValue(selected);
+    const after = await state();
+    expect(after).toMatchObject({ voiceName: before.voiceName, playing: true, paused: false, download: 'ready' });
+    expect(after.uttId - after.i).toBe(before.uttId - before.i); // nenhuma frase recomeçou
+
+    // Pausada, a leitura não começa; a oferta com o foco some, e ele vai para o seletor.
+    await host.getByRole('button', { name: 'Pausar' }).click();
+    const paused = await state();
+    await kokoro.focus();
+    await sw.evaluate(() => chrome.storage.local.set({ neuralModel: 'ready', neuralModels: ['kitten', 'kokoro'] }));
+    await expect(kokoro).toHaveCount(0);
+    await expect(select).toBeFocused();
+    await expect(select).toHaveValue(selected);
+    expect(await state()).toMatchObject({ voiceName: before.voiceName, playing: true, paused: true, i: paused.i, uttId: paused.uttId });
+    expect(await savedVoices()).toEqual(saved);
+  } finally {
+    await removeModels();
+  }
+  await close(page);
+  await page.close();
+});
+
+test('o background registra os modelos que as abas mandam, sem perder nenhum, e recusa id desconhecido', async () => {
+  const page = await ctx.newPage();
+  await page.goto(new URL('options.html', sw.url()).href); // uma página da extensão, para mandar como o Leitor
+  try {
+    await page.evaluate(() => Promise.all(
+      ['outro', 'kitten', 'kokoro', 'kitten'].map((model) => chrome.runtime.sendMessage({ type: 'model-downloaded', model })),
+    ));
+    await expect.poll(() => sw.evaluate(() => chrome.storage.local.get(['neuralModel', 'neuralModels'])))
+      .toEqual({ neuralModel: 'ready', neuralModels: ['kitten', 'kokoro'] });
+  } finally {
+    await removeModels();
+  }
+  await page.close();
+});
+
 // O Safari não tem voz do sistema. Aqui o Chromium responde uma lista vazia, com a chave do OpenRouter salva.
 test('sem voz do sistema: as online na lista não bastam, e o trecho pedido espera por uma voz', async () => {
   type G = { realVoices: typeof chrome.tts.getVoices };

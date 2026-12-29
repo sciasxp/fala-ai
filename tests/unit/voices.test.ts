@@ -68,6 +68,21 @@ describe('groupVoices', () => {
   it('página em idioma fora do produto ainda lista as vozes dele primeiro', () => {
     expect(groupVoices(voices, 'fr').primary).toEqual([{ label: 'Francês (destaca cada palavra)', voices: [voices[11]] }]);
   });
+
+  it('a voz em uso continua no grupo do idioma dela, mesmo sem qualidade; as outras sem qualidade seguem escondidas', () => {
+    const all = [...voices, ...NEURAL_VOICES];
+    const inUse = (name: string) => groupVoices(all, 'pt-BR', 'pt-BR', undefined, name);
+    expect(names(inUse('Luciana').primary)).toEqual([[
+      'neural:kt_beatriz', 'neural:kt_camila', 'neural:kt_rafael', 'neural:kt_thiago', 'neural:pf_dora', 'neural:pm_alex',
+      'Luciana (Aprimorada)', 'Luciana',
+    ]]);
+    expect(names(inUse('Paulina').more)[0]).toEqual(['neural:ef_dora', 'Paulina']);
+  });
+
+  it('idioma sem voz de qualidade: a voz em uso aparece junto da melhor', () => {
+    const plain = [v('Rocko (inglês (EUA))', 'en-US'), v('Samantha', 'en-US'), v('Alex', 'en-US')];
+    expect(names(groupVoices(plain, 'en-US', 'pt-BR', undefined, 'Samantha').primary)).toEqual([['Alex', 'Samantha']]);
+  });
 });
 
 describe('pickVoice', () => {

@@ -50,6 +50,8 @@ export type BackgroundMessage =
   | { type: 'engine-token' }
   /** O link "Vozes online" dos Ajustes: abre a página de opções, onde fica a chave. */
   | { type: 'open-options' }
+  /** Um modelo natural terminou de baixar: só o background grava a lista deles. */
+  | { type: 'model-downloaded'; model: ModelId }
   /** O Leitor soma ao histórico o custo de uma frase online; a resposta é o gasto da leitura até aqui (US$). */
   | { type: 'online-charge'; reading: Reading; charge: OnlineCharge }
   /** A página de opções apaga o histórico de gastos. */
