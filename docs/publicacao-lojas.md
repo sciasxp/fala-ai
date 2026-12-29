@@ -45,20 +45,44 @@ Estado de partida: v0.2.30. Chrome está perto de pronto; Safari é um projeto �
    - Pacote de 51 MB: o build leva os dois `.wasm` do ORT (threaded 15 MB e asyncify 29 MB). Ver se o asyncify é usado.
 2. App contêiner no Xcode com tela útil que ensina a ativar a extensão nos Ajustes do Safari (guideline 4.2).
    **Feito (2026-11-30):** projeto em `safari/FalaAi/`.
-   - Targets `FalaAi` e `FalaAi Extension` (sem acento); nome de exibição "Fala Aí"; bundle ids `com.sciasxp.falaai` e `com.sciasxp.falaai.Extension`; versão do `package.json` (o `npm run safari:app` a passa ao Xcode; num Archive pelo Xcode, atualizar `MARKETING_VERSION` à mão); macOS 14 no mínimo (não testado abaixo do 27.2); categoria Produtividade.
+   - Targets `FalaAi` e `FalaAi Extension` (sem acento); nome de exibição "Fala Aí"; bundle ids `com.sciasxp.falaai` e `com.sciasxp.falaai.Extension`; versão do `package.json` (o `npm run safari:app` a passa ao Xcode; `npm run safari:archive` também, com o número de commits como número do build); macOS 14 no mínimo (não testado abaixo do 27.2); categoria Produtividade.
    - A extensão é referenciada de `.output/safari-mv3`, sem cópia no git: rode `npm run build:safari` antes de abrir o projeto. Um arquivo novo na raiz do build precisa entrar no `project.xcproj`.
    - Tela do app em pt-BR, es e en (pelo idioma do sistema): estado da extensão, três passos e o botão que abre os Ajustes do Safari. Ícones gerados por `npm run icons` a partir de `assets/icon.svg`.
    - Sandbox com rede de saída: sem ela o WKWebView do app fica em branco, mesmo carregando arquivos locais.
    - Build local sem conta: `npm run safari:app`.
-   - Falta: o Team ID (definir `DEVELOPMENT_TEAM` com a conta).
+   - Team ID, copyright e a declaração de criptografia (só HTTPS) já estão no projeto. O Archive em Release compila para arm64 e x86_64.
    **Revisão (2026-12-22, v0.3.6, WebKit do Safari 27.3 num app de teste com `WKWebExtension`):**
    - Corrigido: `options.html` não ia no app (sem a página de opções, sem vozes online); com a chave do OpenRouter e nenhuma voz baixada, a leitura travava em "Preparando a voz…"; os itens do menu de contexto não eram criados quando o `onInstalled` não disparava; as dicas mandavam instalar vozes do macOS.
    - Conferido: download, síntese na GPU, destaque de frase e palavra, aviso de áudio bloqueado, comando do ⌥⇧P, página de opções e a chave online só com o token.
    - Corrigido: a voz natural não tocava. No Safari 27.3 nenhum clique da página libera o `AudioContext` do iframe, nem com `postMessage` síncrono. O iframe agora só sintetiza e a página toca (`lib/page-playback.ts`); um clique ou tecla na página libera o som. Conferido com cliques reais e áudio bloqueado por padrão.
    - Sem nenhuma voz, o cartão oferece o download da natural, e a leitura começa sozinha no fim.
    - **Vozes do Mac (decidido em 2026-12-22):** o `speechSynthesis` do Safari só libera as versões super-compactas (em pt-BR, uma Luciana), sem as Premium e Aprimoradas. Por isso o app sintetiza com o `AVSpeechSynthesizer` (`SystemSpeech.swift`), chamado pelo background com `sendNativeMessage` (permissão `nativeMessaging`, só no Safari), e a página toca. Uma frase sai em 0,2 a 0,7 s, com os tempos de cada palavra. As da Siri não são liberadas pela Apple.
-   - Falta no Safari de verdade: as teclas dos atalhos e o menu de contexto à vista.
-3. Apple Developer Program (US$ 99/ano), App Sandbox, assinatura, TestFlight, Mac App Store, questionário de privacidade ("dados não coletados").
+   **No Safari de verdade (27.3, 2026-12-23):**
+   - Corrigido: o background dormia e não acordava mais; depois de uns 40 s, nem o ícone, nem os atalhos respondiam numa página nova. Como service worker, o defeito se repetiu; como página de eventos (`background.scripts`, só no build do Safari), o mesmo teste passou.
+   - Corrigido: "≈ 3 h 24 min" saía cortado na pílula.
+   - Conferido: Luciana (Aprimorada) e Beatriz com destaque de palavra, ⌥⇧R, ⌥⇧P, espaço, submenu "Ler seleção" e "Ler a partir daqui", página de opções, 0,75×, 1,5× e 2×, e a voz natural ainda baixada depois de reabrir o Safari.
+   - Limites: a voz natural leva uns 10 s para começar em cada página, porque o modelo é carregado de novo no iframe.
+   - Não testado: voz online (sem chave salva no Safari), macOS 14 e Mac Intel.
+3. **Decidido (2026-12-23):** por enquanto, fora da App Store, com Developer ID e notarização; a voz natural continua no app.
+   - [x] `npm run safari:dmg`: Archive, exportação com Developer ID, DMG (com `LICENSE` e `THIRD_PARTY_NOTICES.md`), notarização e tíquete. O DMG sai em `safari/build/`.
+   - [ ] Certificado Developer ID Application, que só o titular da conta cria: Xcode › Settings › Accounts › Manage Certificates › + › Developer ID Application.
+   - [ ] Primeira notarização e instalação do DMG baixado, de preferência em outro Mac.
+   - [ ] Versão nova no GitHub com o DMG e a instalação no `README.md`.
+
+   Se um dia for para a App Store (2026-12-22):
+   - [ ] **Licença:** decidir a GPL-3.0 do eSpeak NG na App Store (os termos da loja são tidos como incompatíveis com a GPL; o VLC saiu em 2011). Pesquisa de 2026-12-23:
+     - Exceção na licença do eSpeak: descartada. O mantenedor diz que não dá para mudar a licença nem abrir exceção, porque o autor original não é localizado ([espeak-ng#908](https://github.com/espeak-ng/espeak-ng/issues/908)).
+     - `lib/neural/kitten.ts` porta trechos do `phonemizer` do Python, que também é GPL-3.0: trocar só o eSpeak não basta.
+     - Outro fonemizador: o [polyg2p](https://github.com/maxmelichov/polyg2p) (Apache-2.0, pt, es e en, símbolos do eSpeak) é o candidato, mas tem dois meses, um autor só, é em Rust (falta levar ao WASM) e pede nova banca de escuta.
+     - Fora da loja: a Apple documenta extensão do Safari com Developer ID e notarização. Mantém tudo como está.
+     - Na loja sem as naturais: só vozes do Mac e online, sem eSpeak nem `phonemizer` no pacote. O resto do código é de um autor só, que pode licenciá-lo para a loja.
+     - **Recomendado:** a última na App Store e, se quiser as naturais no Safari já, o Developer ID em paralelo. Não é parecer jurídico.
+   - [ ] Pessoa física ou organização; declaração de trader (União Europeia).
+   - [ ] Uma voz online no Safari; macOS 14 e um Mac Intel, ou subir os mínimos.
+   - [x] Capturas no Safari (`docs/loja/safari/`). Textos, notas da revisão e URLs: `ficha-loja.md`.
+   - [x] Bundle ids `com.sciasxp.falaai` e `com.sciasxp.falaai.Extension` registrados.
+   - [ ] Conta: contratos, app no App Store Connect (o nome "Fala Aí" está livre?), preço, países, classificação etária, privacidade.
+   - [ ] `npm run safari:archive`, `open safari/build/FalaAi.xcarchive`, validar e enviar; TestFlight em outro Mac; revisão com liberação manual.
 4. iOS fica fora da v1 (memória e áudio em segundo plano pedem outro spike).
 
 ## Decisões em aberto

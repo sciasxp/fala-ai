@@ -69,5 +69,10 @@ export default defineConfig({
     'build:publicAssets': (_wxt, files) => {
       files.push({ relativeDest: 'highlight.css', contents: HIGHLIGHT_CSS });
     },
+    // No Safari 27.3 o service worker dorme e não acorda mais: nem o ícone, nem os atalhos respondem. Como página de
+    // eventos, o mesmo background acorda.
+    'build:manifestGenerated': (wxt, manifest) => {
+      if (wxt.config.browser === 'safari') manifest.background = { scripts: ['background.js'], persistent: false } as typeof manifest.background;
+    },
   },
 });

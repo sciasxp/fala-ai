@@ -74,7 +74,7 @@ components:
     textColor: "{colors.tinta}"
     rounded: "{rounded.fita}"
     padding: "16px 16px 12px"
-    width: "min(calc(218px + 7.54em), calc(100vw - 32px))"
+    width: "min(calc(218px + 8.44em), calc(100vw - 32px))"
   button-play:
     backgroundColor: "{colors.verde}"
     textColor: "{colors.sobre-verde}"
@@ -187,7 +187,7 @@ Os tamanhos abaixo valem no tamanho padrão do texto do navegador (16px). O cód
 
 ## Layout
 
-Tudo mora num bloco fixo a 16px de um canto inferior (o direito por padrão), com largura de até 316px no texto padrão (cresce com o tamanho do texto; a viewport menos 32px em telas estreitas). De baixo para cima:
+Tudo mora num bloco fixo a 16px de um canto inferior (o direito por padrão), com largura de até 328px no texto padrão (cresce com o tamanho do texto; a viewport menos 32px em telas estreitas). De baixo para cima:
 1. **A fita** (64px de altura): o play de 44px dentro do anel de 56px na ponta do canto, frase anterior e próxima ao lado dele, o tempo restante no meio, e ⚙ Ajustes e ✕ na ponta de dentro. No canto direito a fita é espelhada (✕ ⚙ tempo ⏮ ⏭ play); no esquerdo, play ⏮ ⏭ tempo ⚙ ✕. "Anterior" fica sempre à esquerda de "próxima". Assim o play fica no mesmo lugar recolhida ou aberta.
 2. **Um cartão por vez**, 12px acima da fita, com uma setinha apontando para o controle de origem: o painel Ajustes (para o ⚙) ou o cartão de avisos (para o play), com o fim da leitura e os erros.
 

@@ -111,9 +111,9 @@ const STYLE = `
     /* A pílula vem primeiro no DOM, para o Tab ir do play às ações do cartão; na tela, os cartões ficam acima. */
     display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 12px;
     /* Os tamanhos de texto saem do "médio" do navegador (o :host zera para ele): 13px no padrão de 16px, e crescem com
-       a configuração de tamanho da fonte. Só o espaço do texto cresce com ela: 218px de botões e anel mais 7,54em de
-       status (316px no padrão), senão o status não cabe e a pílula ganha um vão morto. */
-    width: min(calc(218px + 7.54em), calc(100vw - 32px));
+       a configuração de tamanho da fonte. Só o espaço do texto cresce com ela: 218px de botões e anel mais 8,44em de
+       status (328px no padrão; "≈ 3 h 24 min" na serifa do Safari), senão o status não cabe e a pílula ganha um vão morto. */
+    width: min(calc(218px + 8.44em), calc(100vw - 32px));
     color: var(--tinta); color-scheme: light dark; /* menus nativos seguem o sistema */
     font: .8125em/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   }
