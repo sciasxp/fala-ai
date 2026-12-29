@@ -5,6 +5,7 @@
 
 import type { VoiceInfo } from './messages';
 import { downloadBytes, isNeuralVoice, modelForLang, modelOfVoice, MODELS, NEURAL_VOICES, voicesOf, type ModelId } from './neural/catalog';
+import { storedModels } from './neural/downloaded-models';
 import { isOnlineVoice, onlineVoices } from './online/catalog';
 import { createOnlineSettings, type OnlineSettings } from './online/settings';
 import { langBase, pickVoice, PRODUCT_LANGS } from './voices';
@@ -36,6 +37,8 @@ export interface VoiceLibraryDeps {
   download(model: ModelId, lang: string, onProgress: (pct: number) => void): Promise<void>;
   /** O estado mudou (progresso, fase do download). */
   onChange(): void;
+  /** Guarda um modelo recém-baixado em `neuralModels`. Quem grava é o background (neural/downloaded-models.ts). */
+  register(model: ModelId): Promise<unknown>;
   /** A Narração: a voz atual e a troca. */
   narration: { readonly state: { readonly voiceName: string }; setVoice(voiceName: string, restart: boolean): void };
   /** Idioma do texto; o Leitor o corrige pela detecção depois de criar a biblioteca, antes do `loadPrefs`. */
@@ -72,6 +75,11 @@ export interface VoiceLibrary {
   remember(voiceName: string): void;
   /** Baixa um modelo e o guarda nas preferências. */
   download(model: ModelId): Promise<DownloadResult>;
+  /**
+   * Modelos já baixados de que a aba soube (outra aba os registrou): só acrescenta, sem trocar a voz nem gravar nada.
+   * Diz se algum era novo.
+   */
+  addModels(models: ModelId[]): boolean;
   /**
    * Depois de baixar o modelo pedido na oferta. Baixar já é pedir por ele: a primeira voz dele em cada idioma que cobre
    * vira a preferida. Devolve a voz dele para o idioma da voz atual, se houver, para a leitura trocar.
@@ -116,9 +124,17 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
     if (!st.voices.some((v) => isNeuralVoice(v.voiceName))) st.voices = [...st.voices, ...NEURAL_VOICES];
   };
 
+  function addModels(models: ModelId[]) {
+    const added = models.filter((m) => !st.models.includes(m));
+    if (!added.length) return false;
+    st.models = [...st.models, ...added];
+    if (st.download !== 'downloading') st.download = 'ready';
+    withNatural();
+    return true;
+  }
+
   async function download(model: ModelId): Promise<DownloadResult> {
     if (st.download === 'downloading') return 'busy';
-    const first = !st.models.length;
     st.download = 'downloading';
     st.downloadPct = 0;
     st.downloadModel = model;
@@ -131,12 +147,15 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
     } catch (e) {
       console.warn('Fala Aí: download da voz natural', e);
       // Na primeira vez, a oferta fica com "tentar de novo"; com outro modelo já baixado, o player volta ao normal.
+      // Olha a lista agora: outra aba pode ter registrado um modelo durante este download.
+      const first = !st.models.length;
       st.download = first ? 'failed' : 'ready';
       st.downloadModel = null;
       return first ? 'failed-first' : 'failed';
     }
-    st.models = [...st.models, model];
-    deps.storage.set({ neuralModel: 'ready', neuralModels: st.models });
+    addModels([model]);
+    // Sem esperar: o modelo já está no cache, e a aba o usa mesmo se o registro falhar.
+    void deps.register(model).catch((e: unknown) => console.warn('Fala Aí: registro da voz natural', e));
     st.download = 'ready';
     st.downloadModel = null;
     return 'ok';
@@ -188,9 +207,8 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
       readOnline(onlineSettings);
       saved.lang = String(prefs[langVoiceKey]);
       saved.site = String(prefs[siteVoiceKey]);
-      // Quem baixou antes dos dois modelos só tem o Kokoro.
-      const models = prefs.neuralModels as ModelId[];
-      st.models = models.length ? models : prefs.neuralModel === 'ready' ? ['kokoro'] : [];
+      // Soma ao que já chegou: outra aba pode ter registrado um modelo antes de esta leitura voltar.
+      st.models = [...new Set([...storedModels(prefs), ...st.models])];
       st.download = st.models.length ? 'ready' : 'offer';
     },
     async loadOnline() {
@@ -206,6 +224,7 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
     needsDownload: (voiceName) => isNeuralVoice(voiceName) && !hasModel(voiceName),
     remember,
     download,
+    addModels,
     adopt,
     async choose(voiceName, restart) {
       if (isNeuralVoice(voiceName) && !hasModel(voiceName)) {

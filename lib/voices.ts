@@ -112,7 +112,9 @@ export interface GroupedVoices {
   more: VoiceGroup[];
 }
 
-export function groupVoices(voices: VoiceInfo[], pageLang: string, uiLang = 'pt-BR', labels = PT_LABELS): GroupedVoices {
+export function groupVoices(
+  voices: VoiceInfo[], pageLang: string, uiLang = 'pt-BR', labels = PT_LABELS, inUse = '',
+): GroupedVoices {
   const names = new Intl.DisplayNames([uiLang], { type: 'language' });
   const title = (base: string) => {
     const n = names.of(base) ?? base;
@@ -122,9 +124,10 @@ export function groupVoices(voices: VoiceInfo[], pageLang: string, uiLang = 'pt-
     [...list].sort((a, b) => rank(a) - rank(b) || voiceLabel(a, uiLang).localeCompare(voiceLabel(b, uiLang), uiLang));
   const usable = voices.filter((v) => !isNovelty(v) && !isOnlineVoice(v.voiceName));
   // Só vozes de qualidade (natural, Premium, Aprimorada). Idioma sem nenhuma: fica só a melhor voz disponível.
+  // A voz em uso (`inUse`) fica sempre: as naturais podem chegar de outra aba, e o seletor não pode ficar em branco.
   const curated = (list: VoiceInfo[]) => {
-    const good = list.filter(isQuality);
-    return good.length ? good : sorted(list).slice(0, 1);
+    const best = list.some(isQuality) ? list.filter(isQuality) : sorted(list).slice(0, 1);
+    return list.filter((v) => best.includes(v) || v.voiceName === inUse);
   };
 
   const page = langBase(pageLang);
