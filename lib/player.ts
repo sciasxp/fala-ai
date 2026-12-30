@@ -929,7 +929,7 @@ export function createPlayer(
     if (downloading && naturalBtns.contains(root.activeElement)) voice.focus();
     naturalBtns.hidden = downloading;
     // A maior espera do produto merece um fecho à vista, não só para o leitor de tela: a pílula confirma a voz nova.
-    const justReady = lastDownload === 'downloading' && d.phase === 'ready';
+    const justReady = lastDownload === 'downloading' && d.phase === 'ready' && d.ok;
     lastDownload = d.phase;
     if (justReady) showFlash(t('naturalReady'));
   }

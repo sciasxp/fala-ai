@@ -440,7 +440,7 @@ export function startReader(): void {
       remainingMs: narration.remainingMs(),
       // O gasto só aparece com a voz online, e quando ela custa: as grátis não mostram US$ 0,00.
       costUsd: isOnlineVoice(n.voiceName) && st.cost > 0 ? st.cost : null,
-      download: { phase: library.state.download, pct: library.state.downloadPct, offers: library.offers() },
+      download: { phase: library.state.download, pct: library.state.downloadPct, ok: library.state.downloadOk, offers: library.offers() },
     });
     if (import.meta.env.MODE === 'e2e') {
       const { i, playing, paused, wordEvents, latencyMs, stalls, uttId, voiceName } = n;
