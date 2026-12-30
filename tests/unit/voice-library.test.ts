@@ -484,6 +484,63 @@ describe('biblioteca: modelo baixado em outra aba', () => {
   });
 });
 
+// A fase `ready` sozinha não diz como o download acabou: com um modelo na lista, a falha também termina nela.
+describe('biblioteca: como terminou o download desta aba', () => {
+  async function open(opts: Parameters<typeof setup>[0] = {}) {
+    const t = setup(opts);
+    await t.library.loadPrefs();
+    await t.library.loadVoices();
+    return t;
+  }
+  type Tab = Awaited<ReturnType<typeof open>>;
+
+  async function end(t: Tab, model: ModelId, how: 'ok' | 'falha', meanwhile: ModelId[] = []) {
+    const done = t.library.download(model);
+    expect(t.library.state.downloadOk).toBe(false); // em andamento, ainda não terminou bem
+    t.library.addModels(meanwhile);
+    const last = t.downloads.at(-1)!;
+    if (how === 'ok') last.resolve();
+    else last.reject(new Error('sem rede'));
+    await done;
+  }
+
+  it.each([
+    ['com outro modelo já baixado', ['kitten'], []],
+    ['depois de chegar outro modelo', [], ['kitten']],
+    ['depois de chegar o mesmo modelo', [], ['kokoro']],
+  ] satisfies [string, ModelId[], ModelId[]][])('falha %s: pronta, mas o download não terminou bem', async (_, had, meanwhile) => {
+    const t = await open({ prefs: { neuralModels: had } });
+    await end(t, 'kokoro', 'falha', meanwhile);
+    expect(t.library.state).toMatchObject({ download: 'ready', downloadOk: false });
+  });
+
+  it.each([
+    ['sem outro modelo', []],
+    ['com outro modelo', ['kitten']],
+  ] satisfies [string, ModelId[]][])('sucesso %s: terminou bem', async (_, had) => {
+    const t = await open({ prefs: { neuralModels: had } });
+    await end(t, 'kokoro', 'ok');
+    expect(t.library.state).toMatchObject({ download: 'ready', downloadOk: true });
+  });
+
+  it('sucesso depois de uma falha, e falha depois de um sucesso', async () => {
+    const t = await open({ prefs: { neuralModels: ['kitten'] } });
+    await end(t, 'kokoro', 'falha');
+    await end(t, 'kokoro', 'ok');
+    expect(t.library.state.downloadOk).toBe(true);
+    const u = await open();
+    await end(u, 'kitten', 'ok');
+    await end(u, 'kokoro', 'falha');
+    expect(u.library.state).toMatchObject({ download: 'ready', downloadOk: false });
+  });
+
+  it('a chegada de um modelo sem download em andamento não é um download que terminou bem', async () => {
+    const t = await open();
+    t.library.addModels(['kitten']);
+    expect(t.library.state).toMatchObject({ download: 'ready', downloadOk: false });
+  });
+});
+
 describe('biblioteca: ofertas', () => {
   it('o padrão do idioma da página vem primeiro, com o tamanho', async () => {
     const pt = setup({ lang: 'pt-BR' });

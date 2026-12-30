@@ -18,6 +18,8 @@ export interface DownloadState {
   phase: 'offer' | 'downloading' | 'failed' | 'ready';
   /** Fração baixada, de 0 a 1. */
   pct: number;
+  /** O último download desta aba terminou bem. A fase não diz: com um modelo na lista, a falha também é `ready`. */
+  ok: boolean;
   /** Modelos que ainda podem ser baixados, com o tamanho; o padrão do idioma da página vem primeiro. */
   offers: { model: ModelId; bytes: number }[];
 }
@@ -57,6 +59,8 @@ export interface VoiceLibraryState {
   readonly models: ModelId[];
   readonly download: DownloadState['phase'];
   readonly downloadPct: number;
+  /** O último download desta aba terminou bem (`false` enquanto baixa e antes do primeiro). */
+  readonly downloadOk: boolean;
   /** Modelo baixando agora. */
   readonly downloadModel: ModelId | null;
 }
@@ -110,7 +114,7 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
   const saved = { lang: '', site: '' };
   const st = {
     voices: [] as VoiceInfo[], models: [] as ModelId[],
-    download: 'offer' as DownloadState['phase'], downloadPct: 0, downloadModel: null as ModelId | null,
+    download: 'offer' as DownloadState['phase'], downloadPct: 0, downloadOk: false, downloadModel: null as ModelId | null,
   };
   /** O modelo online, com a chave salva nas opções; `null` sem chave. A chave em si não fica aqui. */
   let online: string | null = null;
@@ -137,6 +141,7 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
     if (st.download === 'downloading') return 'busy';
     st.download = 'downloading';
     st.downloadPct = 0;
+    st.downloadOk = false; // a falha não mexe mais nisto
     st.downloadModel = model;
     deps.onChange();
     try {
@@ -157,6 +162,7 @@ export function createVoiceLibrary(deps: VoiceLibraryDeps, hostname: string): Vo
     // Sem esperar: o modelo já está no cache, e a aba o usa mesmo se o registro falhar.
     void deps.register(model).catch((e: unknown) => console.warn('Fala Aí: registro da voz natural', e));
     st.download = 'ready';
+    st.downloadOk = true;
     st.downloadModel = null;
     return 'ok';
   }

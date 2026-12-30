@@ -1,10 +1,12 @@
 import { expect, test, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { launch, type Harness } from './harness';
 
 interface ReaderState {
   i: number; n: number; playing: boolean; paused: boolean; wordEvents: number;
   latencyMs: number | null; stalls: number; error: string | null; voiceName: string; loading: boolean; uttId: number;
-  tone: 'light' | 'dark'; download: string;
+  tone: 'light' | 'dark'; download: string; notice: string | null;
 }
 
 let h: Harness;
@@ -776,6 +778,120 @@ test('modelo baixado em outra aba: entra no seletor e sai das ofertas, sem mexer
   }
   await close(page);
   await page.close();
+});
+
+/** Guarda tudo o que a Pílula e a região de anúncio disseram: os textos passam em 1,5 s ou menos. */
+async function recordTexts(page: Page) {
+  type Recorder = HTMLElement & { seen: { pill: string[]; announced: string[] } };
+  const host = page.locator('#fala-ai-host');
+  await host.evaluate((el) => {
+    const record = (selector: string) => {
+      const said: string[] = [];
+      new MutationObserver((changes) => {
+        for (const change of changes) for (const node of change.addedNodes) said.push(node.textContent ?? '');
+      }).observe(el.shadowRoot!.querySelector(selector)!, { childList: true });
+      return said;
+    };
+    (el as Recorder).seen = { pill: record('.status'), announced: record('[role="status"]') };
+  });
+  return () => host.evaluate((el) => (el as Recorder).seen);
+}
+
+/**
+ * A aba com o Kitten já baixado e a leitura numa voz do sistema, e um servidor de modelos que não responde: o download
+ * do Kokoro fica em andamento até `finish` mandar à aba o fim que o Motor mandaria.
+ */
+async function withHeldDownload(run: (t: {
+  page: Page; state: () => Promise<ReaderState>; system: string; received: () => number;
+  finish(msg: { type: 'downloaded' } | { type: 'download-failed'; error: string }): Promise<void>;
+}) => Promise<void>) {
+  let requests = 0;
+  const models = http.createServer(() => void requests++);
+  await new Promise<void>((r) => models.listen(0, '127.0.0.1', r));
+  let page: Page | undefined;
+  try {
+    let system = '';
+    // Num navegador recém-aberto (o que segue um teste que falhou), a lista de vozes pode ainda estar vazia.
+    await expect.poll(async () => (system = await sw.evaluate(async () =>
+      (await chrome.tts.getVoices()).find((v) => v.lang?.startsWith('pt') && !v.remote)?.voiceName ?? ''))).not.toBe('');
+    await sw.evaluate(async ([hf, voice]) => {
+      // O background só lê o `e2eHf` quando cria o offscreen.
+      await chrome.offscreen.closeDocument().catch(() => {});
+      // Sem os arquivos, a natural falharia como voz inicial: a leitura começa numa do sistema.
+      await chrome.storage.local.set({ e2eHf: hf, neuralModel: 'ready', neuralModels: ['kitten'], 'voice:pt': voice, hintAltClick: true });
+    }, [`http://127.0.0.1:${(models.address() as AddressInfo).port}/`, system] as const);
+    const opened = await openAndToggle('artigo.html');
+    page = opened.page;
+    const url = page.url();
+    await expect.poll(async () => (await opened.state()).wordEvents, { timeout: 20_000 }).toBeGreaterThan(0);
+    expect((await opened.state()).voiceName).toBe(system);
+    await run({
+      page, state: opened.state, system, received: () => requests,
+      finish: (msg) => sw.evaluate(async ([u, m]) => {
+        const tab = (await chrome.tabs.query({})).find((t) => t.url === u);
+        await chrome.tabs.sendMessage(tab!.id!, { type: 'engine', msg: { from: 'fala-engine', ...m } });
+      }, [url, msg] as const),
+    });
+  } finally {
+    await page?.close();
+    await sw.evaluate(async () => {
+      await chrome.offscreen.closeDocument().catch(() => {});
+      await chrome.storage.local.remove(['e2eHf', 'neuralModel', 'neuralModels', 'voice:pt', 'voice:es', 'voice:en']);
+    });
+    models.closeAllConnections();
+    models.close();
+  }
+}
+
+const FAILED = 'Não deu para baixar a voz natural.';
+const READY = 'Voz natural pronta';
+
+test('download que falha com outro modelo já baixado: só a falha, sem "Voz natural pronta"', async () => {
+  await withHeldDownload(async ({ page, state, received, finish }) => {
+    const host = page.locator('#fala-ai-host');
+    await host.getByRole('button', { name: 'Ajustes' }).focus();
+    await page.keyboard.press('Enter');
+    const seen = await recordTexts(page);
+    await host.getByRole('button', { name: /^Baixar a voz natural.*86 MB/ }).click();
+    await expect.poll(received).toBeGreaterThan(0);
+    await finish({ type: 'download-failed', error: 'sem rede' });
+    await expect.poll(async () => (await state()).notice).toBe('downloadFailed');
+
+    await expect(host.getByRole('status')).toHaveText(FAILED);
+    expect((await seen()).announced).toContain(FAILED);
+    expect((await seen()).announced).not.toContain(READY);
+    expect((await seen()).pill).not.toContain(READY);
+    await expect(host.locator('.status')).not.toHaveText(READY);
+    await expect(host.locator('.message')).toBeHidden(); // com os Ajustes abertos, o cartão espera
+    await page.keyboard.press('Escape');
+    await expect(host.locator('.message p')).toHaveText(FAILED);
+  });
+});
+
+test('download que dá certo depois de um que falhou confirma, com o aviso ainda sem dispensar', async () => {
+  await withHeldDownload(async ({ page, state, system, received, finish }) => {
+    const host = page.locator('#fala-ai-host');
+    await host.getByRole('button', { name: 'Ajustes' }).focus();
+    await page.keyboard.press('Enter');
+    const select = host.getByRole('combobox', { name: 'Voz' });
+    await select.selectOption('neural:pf_dora');
+    await expect.poll(received).toBeGreaterThan(0);
+    await finish({ type: 'download-failed', error: 'sem rede' });
+    await expect.poll(async () => (await state()).notice).toBe('downloadFailed');
+    expect((await state()).voiceName).toBe(system); // a falha não troca a voz
+
+    const seen = await recordTexts(page);
+    await select.selectOption('neural:pf_dora'); // o offscreen segue no pedido preso: o servidor não recebe outro
+    await expect.poll(async () => (await state()).download).toBe('downloading');
+    const reading = await state();
+    expect(reading).toMatchObject({ playing: true, paused: false, notice: 'downloadFailed' });
+    expect(reading.i).toBeLessThan(reading.n);
+    await finish({ type: 'downloaded' });
+
+    await expect.poll(async () => (await seen()).pill).toContain(READY);
+    expect((await seen()).announced).toContain(READY);
+    expect((await state()).voiceName).toBe('neural:pf_dora');
+  });
 });
 
 test('o background registra os modelos que as abas mandam, sem perder nenhum, e recusa id desconhecido', async () => {
