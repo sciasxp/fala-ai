@@ -3,7 +3,7 @@ import { t } from '@/lib/i18n';
 import { macVoices } from '@/lib/mac-speech';
 import type { BackgroundMessage, ContentMessage, MacSynth, SelectionMode } from '@/lib/messages';
 import { createModelKeeper, isModelId } from '@/lib/neural/downloaded-models';
-import { relayInBackground } from '@/lib/offscreen-relay';
+import { offscreenOpener, relayInBackground } from '@/lib/offscreen-relay';
 import { createKeyGate } from '@/lib/online/key-gate';
 import { createOnlineSettings } from '@/lib/online/settings';
 import { createSpendKeeper, isCharge, SPEND_KEY } from '@/lib/online/spend';
@@ -20,15 +20,13 @@ const MENU: Record<string, SelectionMode> = { 'read-selection': 'only', 'read-fr
  * documento dele não toca áudio: ele é reconhecido pela falta do chrome.tts e fica com o iframe também.
  */
 const hasOffscreen = () => typeof chrome !== 'undefined' && !!chrome.tts && typeof chrome.offscreen?.createDocument === 'function';
-let creatingOffscreen: Promise<void> | null = null;
 
 /** Uma mensagem ao app do Safari (SafariWebExtensionHandler). O Safari ignora o nome do destino. */
 const askMac = (req: MacSynth | { type: 'voices' }): Promise<unknown> => browser.runtime.sendNativeMessage('com.sciasxp.falaai', req);
 
-async function ensureOffscreen() {
-  const open = await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT' as chrome.runtime.ContextType] });
-  if (open.length) return;
-  creatingOffscreen ??= (async () => {
+const ensureOffscreen = offscreenOpener(
+  async () => (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT' as chrome.runtime.ContextType] })).length > 0,
+  async () => {
     let url = 'offscreen.html';
     // No e2e, o modelo vem do servidor local: o Playwright não intercepta os pedidos do offscreen.
     if (import.meta.env.MODE === 'e2e') {
@@ -40,13 +38,9 @@ async function ensureOffscreen() {
       // WORKERS junto: só com AUDIO_PLAYBACK, o documento fecha depois de 30 s sem som, no meio de um download.
       reasons: ['AUDIO_PLAYBACK' as chrome.offscreen.Reason, 'WORKERS' as chrome.offscreen.Reason],
       justification: 'Voz natural: sintetiza a fala com o modelo local e toca o áudio da leitura.',
-    }).catch((e: unknown) => {
-      // O getContexts do Zigzag 1.0.0 pode não listar o offscreen aberto: se o navegador diz que já há um, ele serve.
-      if (!/single offscreen/i.test(String((e as Error)?.message ?? e))) throw e;
     });
-  })().finally(() => (creatingOffscreen = null));
-  await creatingOffscreen;
-}
+  },
+);
 
 const hex = (bytes: ArrayBuffer | Uint8Array) =>
   Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
