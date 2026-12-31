@@ -407,6 +407,54 @@ test.describe('motor neural', () => {
     await page.close();
   });
 
+  // GH-3: o getContexts já lista o offscreen antes de ele ouvir; o pedido da outra aba tem de esperar a abertura.
+  test('com o offscreen fechado, dois downloads pedidos quase juntos em abas diferentes terminam', async () => {
+    test.setTimeout(120_000);
+    await h.sw.evaluate(async () => {
+      await chrome.offscreen.closeDocument().catch(() => {});
+      await caches.delete('kokoro-v1');
+      await caches.delete('kitten-mini-v1');
+      await chrome.storage.local.remove(['neuralModel', 'neuralModels', 'voice:pt', 'voice:es', 'voice:en']);
+    });
+    /** Os avisos de download que falhou, em qualquer das abas. */
+    const failures: string[] = [];
+    const tabs = [];
+    // Um modelo em cada aba: com o mesmo nas duas, o registro de uma faria a outra, que falhou, parecer pronta.
+    for (const [hash, name] of [['#a', /60 MB/], ['#b', /86 MB/]] as const) {
+      const page = await h.ctx.newPage();
+      page.on('console', (m) => { if (m.text().includes('download da voz natural')) failures.push(m.text()); });
+      const url = `${h.base}artigo.html${hash}`;
+      await page.goto(url);
+      await h.runInTab(url, { type: 'toggle' });
+      const host = page.locator('#fala-ai-host');
+      const state = async () => JSON.parse((await host.getAttribute('data-state')) ?? '{}') as { loading: boolean; download: string };
+      await expect.poll(async () => (await state()).loading, { timeout: 10_000 }).toBe(false);
+      await host.getByRole('button', { name: 'Pausar' }).click();
+      await host.getByRole('button', { name: 'Ajustes' }).click();
+      tabs.push({ page, state, button: host.getByRole('dialog', { name: 'Ajustes' }).getByRole('button', { name }) });
+    }
+    const stored = () => h.sw.evaluate(async () => ((await chrome.storage.local.get('neuralModels')).neuralModels ?? []) as string[]);
+
+    // A segunda aba pede assim que o getContexts lista o documento, ainda carregando: é onde o pedido se perdia.
+    const listed = h.sw.evaluate(async () => {
+      while (!(await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT' as chrome.runtime.ContextType] })).length) {
+        await new Promise((r) => setTimeout(r, 1));
+      }
+    });
+    await tabs[0]!.button.dispatchEvent('click'); // sem as esperas do click(), que passariam da janela
+    await listed;
+    await tabs[1]!.button.dispatchEvent('click');
+
+    // Cada download termina registrado ou avisando a falha.
+    await expect.poll(async () => (await stored()).length + failures.length, { timeout: 60_000 }).toBe(2);
+    expect(failures).toEqual([]);
+    expect((await stored()).sort()).toEqual(['kitten', 'kokoro']);
+    for (const { page, state } of tabs) {
+      await expect.poll(async () => (await state()).download).toBe('ready');
+      await page.close();
+    }
+  });
+
   /** Rastro do motor no offscreen (`falaEngine.trace`), pedido pelo background. */
   const engineTrace = () =>
     h.sw.evaluate(() => (globalThis as unknown as { falaTrace(): Promise<string[]> }).falaTrace()).then((t) => t ?? []);

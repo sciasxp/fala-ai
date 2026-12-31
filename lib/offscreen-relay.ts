@@ -42,6 +42,26 @@ export function offscreenLink(bus: Bus): EngineLink {
 }
 
 /**
+ * Background: o `ensureOffscreen` do relay, sobre o `getContexts` (`listed`) e o `createDocument` (`create`). O
+ * getContexts já lista o documento que ainda carrega, sem ouvinte: com uma abertura em curso, só o fim dela vale.
+ */
+export function offscreenOpener(listed: () => Promise<boolean>, create: () => Promise<void>): () => Promise<void> {
+  let opening: Promise<void> | null = null;
+  return async () => {
+    const open = !opening && (await listed());
+    // De novo depois da consulta: outro pedido pode ter começado a abrir enquanto ela estava pendente.
+    if (open && !opening) return;
+    opening ??= create()
+      .catch((e: unknown) => {
+        // O getContexts do Zigzag 1.0.0 pode não listar o offscreen aberto: se o navegador diz que já há um, ele serve.
+        if (!/single offscreen/i.test(String((e as Error)?.message ?? e))) throw e;
+      })
+      .finally(() => (opening = null));
+    await opening;
+  };
+}
+
+/**
  * Background: leva os pedidos do leitor ao offscreen (abrindo-o se preciso) e as mensagens do motor de volta à aba.
  * `drop` manda o offscreen esquecer a reprodução de uma aba; `trace` só responde no e2e.
  */

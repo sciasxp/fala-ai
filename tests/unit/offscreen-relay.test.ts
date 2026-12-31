@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineMessage, EngineRequest } from '../../lib/messages';
-import { offscreenLink, relayInBackground, serveInOffscreen, type Bus, type Sender } from '../../lib/offscreen-relay';
+import { offscreenLink, offscreenOpener, relayInBackground, serveInOffscreen, type Bus, type Sender } from '../../lib/offscreen-relay';
 
 type Listener = Parameters<Bus['onMessage']>[0];
 
@@ -58,6 +58,27 @@ const speak = (id: number): EngineRequest => ({ to: 'fala-engine', type: 'speak'
 const event = (id: number): EngineMessage => ({ from: 'fala-engine', type: 'event', id, event: { type: 'start' } });
 const stop: EngineRequest = { to: 'fala-engine', type: 'stop' };
 
+/** O offscreen passa a ouvir, com hosts que só anotam em `hosts` o que receberam. */
+function serveFakeHosts(bus: Bus, hosts: FakeHost[], trace?: string[]) {
+  serveInOffscreen(
+    bus,
+    (send) => {
+      const host: FakeHost = { reqs: [], emit: send };
+      hosts.push(host);
+      return (req) => void host.reqs.push(req);
+    },
+    trace,
+  );
+}
+
+/** Um leitor aberto na aba, com o que ele recebeu do motor. */
+async function openReader(browser: ReturnType<typeof createBrowser>, tabId: number) {
+  const received: EngineMessage[] = [];
+  const link = offscreenLink(browser.tab(tabId));
+  const send = await link.open((m) => void received.push(m));
+  return { link, send, received };
+}
+
 /** Monta as três pontas. O offscreen só passa a ouvir quando `ensureOffscreen` o abre, como no navegador. */
 function setup(opts: { trace?: string[]; ensureFails?: unknown } = {}) {
   const browser = createBrowser();
@@ -68,25 +89,44 @@ function setup(opts: { trace?: string[]; ensureFails?: unknown } = {}) {
     if (opts.ensureFails !== undefined) throw opts.ensureFails;
     if (state.opened) return;
     state.opened = true;
-    serveInOffscreen(
-      browser.offscreen,
-      (send) => {
-        const host: FakeHost = { reqs: [], emit: send };
-        hosts.push(host);
-        return (req) => void host.reqs.push(req);
-      },
-      opts.trace,
-    );
+    serveFakeHosts(browser.offscreen, hosts, opts.trace);
   };
   const relay = relayInBackground(browser.background, ensureOffscreen);
-  /** Um leitor aberto na aba, com o que ele recebeu do motor. */
-  const reader = async (tabId: number) => {
-    const received: EngineMessage[] = [];
-    const link = offscreenLink(browser.tab(tabId));
-    const send = await link.open((m) => void received.push(m));
-    return { link, send, received };
-  };
+  const reader = (tabId: number) => openReader(browser, tabId);
   return { browser, hosts, host: (i: number) => hosts[i]!, state, relay, reader };
+}
+
+/**
+ * Como `setup`, mas com o `offscreenOpener` de verdade sobre um `chrome.offscreen` em memória: o getContexts já lista o
+ * documento enquanto ele carrega, ele só ouve quando o teste termina a abertura, e não dá para criar um segundo.
+ */
+function setupOpening() {
+  const browser = createBrowser();
+  const hosts: FakeHost[] = [];
+  const doc = { listed: false, creates: 0 };
+  /** A consulta ao getContexts; o teste a troca para segurar ou falsear a resposta. */
+  const contexts = { query: async () => doc.listed };
+  let loading: { finish(): void; fail(e: Error): void };
+  const createDocument = () => {
+    doc.creates++;
+    if (doc.listed) return Promise.reject(new Error('Only a single offscreen document may be created.'));
+    doc.listed = true;
+    return new Promise<void>((resolve, reject) => {
+      loading = {
+        finish() {
+          serveFakeHosts(browser.offscreen, hosts);
+          resolve();
+        },
+        fail(e) {
+          doc.listed = false;
+          reject(e);
+        },
+      };
+    });
+  };
+  relayInBackground(browser.background, offscreenOpener(() => contexts.query(), createDocument));
+  const reader = (tabId: number) => openReader(browser, tabId);
+  return { hosts, doc, contexts, loading: () => loading, reader };
 }
 
 describe('relay do offscreen: pedidos do leitor', () => {
@@ -136,6 +176,77 @@ describe('relay do offscreen: pedidos do leitor', () => {
     await a.send(speak(2)); // agora este pedido passa pelo ouvinte do offscreen também
     expect(t.hosts).toHaveLength(1);
     expect(t.host(0).reqs).toEqual([speak(1), speak(2)]);
+  });
+});
+
+// GH-3: um pedido não pode seguir para o offscreen que o getContexts já lista, mas que ainda não ouve.
+describe('relay do offscreen: abertura', () => {
+  it('o pedido de outra aba que chega com o documento já listado e sem ouvinte espera a abertura', async () => {
+    const t = setupOpening();
+    const a = await t.reader(1);
+    const b = await t.reader(2);
+    const first = a.send(speak(1));
+    await flush(); // a abertura começou: o documento já é listado
+    const both = Promise.all([first, b.send(speak(2))]);
+    await flush();
+    t.loading().finish();
+    await both;
+    expect(t.doc.creates).toBe(1);
+    expect(t.hosts.map((h) => h.reqs)).toEqual([[speak(1)], [speak(2)]]);
+  });
+
+  it.each([true, false])('a abertura que começa durante a consulta pendente de outra aba vale para ela (getContexts: %s)', async (listed) => {
+    const t = setupOpening();
+    const answers: ((listed: boolean) => void)[] = [];
+    t.contexts.query = () => new Promise((r) => void answers.push(r));
+    const a = await t.reader(1);
+    const b = await t.reader(2);
+    const both = Promise.all([a.send(speak(1)), b.send(speak(2))]);
+    await flush();
+    answers[0]!(false); // a primeira aba começa a abrir
+    await flush();
+    answers[1]!(listed);
+    await flush();
+    t.loading().finish();
+    await both;
+    expect(t.doc.creates).toBe(1);
+    expect(t.hosts.map((h) => h.reqs)).toEqual([[speak(1)], [speak(2)]]);
+  });
+
+  it('a abertura que falha responde o erro a quem esperava, e o pedido seguinte abre de novo', async () => {
+    const t = setupOpening();
+    const a = await t.reader(1);
+    const b = await t.reader(2);
+    const first = a.send(speak(1));
+    await flush();
+    const both = Promise.allSettled([first, b.send(speak(2))]);
+    await flush();
+    t.loading().fail(new Error('o offscreen não abriu'));
+    expect((await both).map((r) => r.status === 'rejected' && (r.reason as Error).message)).toEqual(['o offscreen não abriu', 'o offscreen não abriu']);
+
+    const third = a.send(speak(3));
+    await flush();
+    t.loading().finish();
+    await third;
+    expect(t.doc.creates).toBe(2);
+    expect(t.hosts.map((h) => h.reqs)).toEqual([[speak(3)]]);
+  });
+
+  it('o documento aberto serve: listado, não se cria outro; fora do getContexts, o erro "single offscreen" não vai ao leitor', async () => {
+    const t = setupOpening();
+    const a = await t.reader(1);
+    const first = a.send(speak(1));
+    await flush();
+    t.loading().finish();
+    await first;
+
+    await a.send(speak(2));
+    expect(t.doc.creates).toBe(1);
+
+    t.contexts.query = async () => false; // Zigzag 1.0.0
+    await a.send(speak(3));
+    expect(t.doc.creates).toBe(2);
+    expect(t.hosts.map((h) => h.reqs)).toEqual([[speak(1), speak(2), speak(3)]]);
   });
 });
 
